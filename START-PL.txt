@@ -21,6 +21,22 @@ TASKIFY   /   Wersja lokalna na Windows
    Zarabiam 1200, chcę kupić motor
    Wydałem 18.50 na zakupy
 
+   Denerwują mnie długie odpowiedzi
+   Pokazuj mi jedno zadanie naraz
+   Wróćmy później do planowania wyjazdu
+   Do czego wrócić?
+   Co odkładam?
+
+   Na telefonie otwórz menu w prawym górnym rogu. Today pokazuje plan
+   dnia. Dotknij pola tekstowego, żeby wrócić do rozmowy.
+   W Memory możesz zmienić lub usunąć zatwierdzone ustalenia. Clear chat
+   czyści widoczne wiadomości i zostawia zapisane dane. Niepotwierdzony
+   szkic pozostaje w tej karcie do odrzucenia lub zamknięcia karty.
+   Opcję Planning patterns włączysz w Memory. Tasky zlicza przesunięcia
+   i zapamiętuje porę odhaczenia jednorazowych zadań i sesji nauki.
+   Czas wykonania wpiszesz w Actual minutes po ukończeniu zadania.
+   Wyłączenie opcji usuwa te dane i zachowuje zadania.
+
    Tasky pokazuje plan przed zapisem. Odpowiedz „tak” lub „nie”.
    W rozmowie o motocyklu możesz odpowiedzieć kolejno 5400, 950, 100.
    To cena celu, łączne wydatki miesięczne i rezerwa w funtach.
@@ -34,7 +50,16 @@ TASKIFY   /   Wersja lokalna na Windows
    Wybierz Settings > Connect local AI po zakończeniu pobierania.
    Większy model będzie korzystał też z CPU i pamięci RAM. Na tym laptopie
    pierwsza odpowiedź może potrwać. Model przeglądarkowy jest opcjonalny.
-   Cloudflare jest domyślnie wyłączony. Nie ma połączenia z kontem ChatGPT.
+   Cloudflare Workers AI korzysta z GPT-OSS 120B. Wersja HTML otwarta
+   z dysku nie ma dostępu do serwera. Na komputerze z ustawionym profilem
+   Windows otwórz Launch-Taskify-AI.cmd. Uruchamia lokalny serwer na porcie
+   4174, żeby nie przerywać pracy wersji otwartej na porcie 4173.
+   Konta serwera korzystają z tej samej bazy w tym folderze. Lokalne dane
+   gościa i zgody przeglądarki są oddzielne dla każdego portu.
+   W Settings zaloguj się do Taskify, po czym włącz Cloudflare GPT-OSS 120B.
+   Połączenie jest opcjonalne. Nie ma połączenia z kontem ChatGPT.
+   Profil workers-ai.dpapi w folderze .taskify jest powiązany z użytkownikiem
+   Windows. Archiwum aplikacji nie zawiera profilu ani danych użytkowników.
    Uważnie weryfikuj proponowane godziny i kwoty.
 
 5. Przypomnienia i telefon
@@ -55,11 +80,18 @@ TASKIFY   /   Wersja lokalna na Windows
    Otwieraj aplikację regularnie. Kolejka obejmuje do 60 najbliższych alertów
    w ciągu 90 dni. Sprawdź najpierw testowy alarm za kilka minut.
 
-   Wersja webowa instaluje się z Settings > Install Taskify. iPhone wymaga
-   użycia Safari, Udostępnij, Do ekranu początkowego, Dodaj. Telefon nie
-   połączy się z adresem 127.0.0.1 laptopa. Potrzebny będzie adres HTTPS.
-   Budzik iPhone'a wymaga kompilacji aplikacji w Xcode dla iOS 26 lub
-   skonfigurowania skrótu Taskify Alarm w aplikacji Skróty.
+   Taskify działa w przeglądarce. Adres 127.0.0.1 laptopa nie działa na
+   telefonie. Do powiadomień webowych użyj HTTPS. Na iPhonie dodaj stronę
+   do ekranu początkowego i zezwól na powiadomienia.
+
+   Zapisanie pobudki w Taskify nie włącza budzika w telefonie.
+   Na iPhonie możesz raz stworzyć w Skrótach skrót „Taskify Alarm”.
+   Użyj danych wejściowych skrótu jako godziny czynności „Utwórz alarm”.
+   Po zapisaniu pobudki w czacie wybierz „Otwórz Skróty”. Skrót dostaje
+   tylko godzinę i jest dostępny wyłącznie dla najbliższego jednorazowego
+   wystąpienia tej godziny. Upewnij się w Zegarze, że budzik jest włączony.
+   Na Androidzie ustaw godzinę w Zegarze lub poproś o to Gemini.
+   Zmiany i usunięcia w Taskify nie zmieniają budzików w Zegarze.
 
 6. Panel właściciela
 

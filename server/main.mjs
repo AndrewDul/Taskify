@@ -6,7 +6,8 @@ import {spawn} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {extname,resolve,sep} from 'node:path'
 import {empty,planSchema} from '../shared/planner.ts'
-import {instructions,decode,context,sensitiveText} from '../shared/tasky.ts'
+import {sensitiveText} from '../shared/tasky.ts'
+import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
@@ -37,7 +38,12 @@ const push=setupPush(folder,db)
 const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
 const test=process.env.TASKIFY_TEST==='yes'
 const owner=process.env.TASKIFY_OWNER?.trim().toLowerCase()
-const hasAI=!!(process.env.CF_TOKEN&&/^[a-f0-9]{32}$/i.test(process.env.CF_ACCOUNT||'')&&process.env.CF_FREE_ONLY==='yes')
+const cloud=getCloudConfig(folder)
+const hasAI=!!cloud
+if(process.argv.includes('--require-ai')&&!hasAI){
+ console.error('Workers AI is not configured for this folder and Windows user. Open the original Taskify folder or use Launch-Taskify.cmd.')
+ process.exit(1)
+}
 const today=()=>new Date().toISOString().slice(0,10)
 const max=1024*1024*2, rates=new Map()
 function limit(k,n){
@@ -169,13 +175,9 @@ export const server=createServer(async(req,res)=>{
   if(limit('ai',12)||limit('user'+uid,5))return fail(429,'Please slow down.')
   const prompt=String(b.prompt).slice(0,900)
   if(sensitiveText(prompt))return fail(400,'Use private reminders.')
-  const recent=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,250)).filter(x=>!sensitiveText(x)):[]
-  const input=JSON.stringify({data:context(open(uid,u.box)),recent,request:prompt})
-  const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CF_ACCOUNT+'/ai/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({model:'@cf/openai/gpt-oss-120b',instructions,input,stream:false,max_output_tokens:1700}),signal:AbortSignal.timeout(38000)})
-  if(!r.ok)return fail(503,'Cloud AI unavailable. Local commands still work.')
-  const result=await r.json()
-  track(0,0,Number(result.usage?.total_tokens)||0)
-  return ok(decode(result.output_text||result.output.find(v=>v.type==='message').content.find(v=>v.type==='output_text').text))
+  const result=await cloudReply(cloud,open(uid,u.box),prompt,b.history)
+  track(0,0,result.tokens)
+  return ok(result.reply)
  }
  return fail(404,'Unknown endpoint')
  }catch{return fail(400,'Could not complete the request. No action confirmed.')}

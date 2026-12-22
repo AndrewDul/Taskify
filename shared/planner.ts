@@ -21,11 +21,26 @@ export const itemSchema=z.object({
  id:z.string().uuid(),kind:z.enum(kinds),title:z.string().trim().min(1).max(160),date:day,time:z.union([z.literal(''),z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
  duration:z.number().int().min(1).max(1440),group,priority:z.enum(['High','Medium','Low']),
  repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:z.array(day).max(4000),
- remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200)
+ private:z.literal(true).optional(),remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200),
+ pattern:z.object({
+  moved:z.number().int().nonnegative().optional(),checked:z.enum(['morning','afternoon','evening','night']).optional(),
+  actual:z.number().int().min(1).max(1440).optional()
+ }).optional()
 }).refine(i=>!i.end||i.end>=i.date).refine(i=>!i.remind||!!i.time).refine(i=>!['Alarm','Medication'].includes(i.kind)||!!i.time)
 export type Item=z.infer<typeof itemSchema>
 export type Kind=Item['kind']
-export const planSchema=z.object({items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),memory:z.array(z.string().max(300)).max(150),health:z.boolean()}).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
+const projectSchema=z.object({
+ kind:z.enum(['Trip','Goal']),title:z.string().trim().min(1).max(120),due:day,
+ steps:z.array(z.string().uuid()).min(1).max(15)
+})
+export type Project=z.infer<typeof projectSchema>
+export const planSchema=z.object({
+ lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),
+ items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),
+ reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),health:z.boolean(),
+ memory:z.array(z.string().max(300)),openTopics:z.array(z.string().trim().min(1).max(300)).optional(),
+ learnPatterns:z.boolean().optional()
+}).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
 export type Plan=z.infer<typeof planSchema>
 export function blank(kind:Kind='Task',when=dateKey(),group='Personal'):Item{
  return {id:id(),kind,title:'',date:when,time:'',duration:30,group,priority:'Medium',repeat:kind==='Habit'?'Daily':'Once',end:'',checks:[],remind:false,value:0,saved:0,notes:''}
@@ -73,6 +88,29 @@ export function report(p:Plan,d=dateKey()){
  const free=p.income-p.reserve-outgoings
  return {spent,free,outgoings}
 }
+// Boundaries are inclusive for the start, exclusive for the end. The buffer
+// belongs to the appointment, so a session can finish exactly at its edge.
+export function freeSlots(p:Plan,day:string,start:number,end:number,duration:number,count:number,buffer:number){
+ if(start<0||end>1440||end<=start||duration<1||count<1||buffer<0)return []
+ const blocked=[-1,0,1].flatMap(offset=>{
+  const date=shift(day,offset)
+  return onDay(p,date).filter(i=>i.time&&!done(i,date)).map(i=>{
+   const at=offset*1440+minutes(i.time)
+   return {start:at-buffer,end:at+i.duration+buffer}
+  })
+ }).sort((a,b)=>a.start-b.start)
+ const slots:string[]=[]
+ let cursor=start
+ for(const stop of [...blocked,{start:end,end}]){
+  while(cursor+duration<=Math.min(stop.start,end)&&slots.length<count){
+   slots.push(clock(cursor))
+   cursor+=duration+buffer
+  }
+  cursor=Math.max(cursor,stop.end)
+  if(slots.length===count||cursor>=end)break
+ }
+ return slots
+}
 export function fit(p:Plan,d:string,start=540,finish=1260){
  const items=onDay(p,d).filter(i=>!done(i,d)), fixed=items.filter(i=>i.time).map(i=>[minutes(i.time),minutes(i.time)+i.duration])
  const result:Item[]=[]
@@ -94,7 +132,7 @@ export function nextAlerts(p:Plan,now=Date.now(),limit=60){
   for(const i of active){
    if(!occurs(i,d)||done(i,d))continue
    const at=new Date(d+'T'+i.time).getTime()
-   if(at>now)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.kind==='Medication'?'Private reminder':i.title})
+   if(at>now)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.private||i.kind==='Medication'?'Private reminder':i.title})
   }
  }
  return out.sort((a,b)=>a.at-b.at).slice(0,limit)
@@ -106,10 +144,10 @@ export function eventData(i:Item){
  const stop=dateKey(end)+'T'+pad(end.getHours())+':'+pad(end.getMinutes())+':00'
  const rules={Once:'',Daily:'FREQ=DAILY',Weekly:'FREQ=WEEKLY',Weekdays:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',Monthly:'FREQ=MONTHLY'}
  const rule=rules[i.repeat]
- return {title:i.kind==='Medication'?'Private reminder':i.title,start,stop,rrule:rule&&'RRULE:'+rule+(i.end?';UNTIL='+compact(i.end)+'T235959':'')}
+ return {title:i.private||i.kind==='Medication'?'Private reminder':i.title,start,stop,rrule:rule&&'RRULE:'+rule+(i.end?';UNTIL='+compact(i.end)+'T235959':'')}
 }
 export function calendarItems(p:Plan){
- return p.items.filter(i=>['Task','Habit','Study','Event'].includes(i.kind)&&i.time)
+ return p.items.filter(i=>!i.private&&['Task','Habit','Study','Event'].includes(i.kind)&&i.time)
   .map(i=>({id:i.id,...eventData(i)}))
 }
 export function ics(i:Item){

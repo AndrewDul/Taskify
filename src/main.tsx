@@ -1,12 +1,19 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeft,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sparkles,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
+import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeft,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
 import {blank,calendarItems,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,report,sample,scheduled,shift} from '../shared/planner'
 import {merge} from '../shared/tasky'
+import {profileName,observeChanges} from '../shared/memory'
+import {MemoryPanel,ProjectList} from './memory'
 import {Assistant,Orb,Ribbon} from './assistant'
+import {Teddy} from './mascot'
 import {Amount,Dialog,Editor} from './editor'
+import {askText,confirmAction} from './questions'
 import {api,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
 import './styles.css'
+import './glass.css'
+import './workspace.css'
+import './mascot.css'
 const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tasks',ListChecks],['Study',GraduationCap],['Finance',Wallet],['Shopping',ShoppingBag],['Goals',Target],['Routines',Activity]]
 const symbols:Record<Kind,LucideIcon>={Task:ListChecks,Event:CalendarDays,Study:BookOpen,Medication:Pill,Alarm:AlarmClock,Shopping:ShoppingCart,Expense:Wallet,Goal:Target,Habit:Activity}
 const colours=['#a6bde2','#c0aee1','#dbb38e','#9ac4b2','#c8c8cd','#c8909e']
@@ -17,13 +24,32 @@ type Session={email?:string;admin?:boolean;pub?:string;rev?:number;ai?:boolean;p
 const homeDay=(d:string)=>formatDay(d,{weekday:'long',day:'numeric',month:'long'})
 export function App(){
  const [p,load]=useState(getGuest),[user,setUser]=useState<Session>({}),[ready,setReady]=useState(standalone)
+ const [cheer,celebrate]=useState(0)
+ useEffect(()=>{
+  if(!cheer)return
+  const timer=window.setTimeout(()=>celebrate(0),1900)
+  return ()=>clearTimeout(timer)
+ },[cheer])
  const [demo,demoMode]=useState(!localStorage.started),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(false)
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
- const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[chat,talk]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
+ const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
  const [settings,rerender]=useState(0),[saving,busy]=useState(false),[list,scope]=useState('Open'),[accountMode,signup]=useState(false),[accessError,fail]=useState(''),[users,admin]=useState<any[]>([])
  const [focus,focusFor]=useState(0),[remain,left]=useState(1500),[custom,rename]=useState(localStorage.person||'')
+ const menu=useRef<HTMLElement>(null),menuTrigger=useRef<HTMLButtonElement>(null)
+ useEffect(()=>{
+  if(!side)return
+  const wide=window.matchMedia?.('(min-width: 941px)')
+  const collapse=()=>{if(wide?.matches)expand(false)}
+  const trigger=menuTrigger.current
+  menu.current?.querySelector<HTMLButtonElement>('[aria-label="Close menu"]')?.focus({preventScroll:true})
+  wide?.addEventListener('change',collapse)
+  return ()=>{
+   wide?.removeEventListener('change',collapse)
+   if(!document.querySelector('.shade')&&!wide?.matches)trigger?.focus({preventScroll:true})
+  }
+ },[side])
  const revision=useRef(0),writing=useRef(false),to=useRef(0),current=useRef(p)
- const signed=!!user.email,name=signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there')
+ const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
  const items=p.items,allToday=onDay(p,today),timeline=allToday.filter(i=>i.time),todayTasks=allToday.filter(i=>!i.time).sort((a,b)=>Number(done(a,today))-Number(done(b,today))||rank(a)-rank(b))
  const stats=report(p,today),incomplete=allToday.filter(i=>!done(i,today)).length
@@ -31,7 +57,12 @@ export function App(){
  const groupColour=(g:string)=>colours[Math.max(0,p.groups.indexOf(g))%colours.length]
  function flash(msg:string){clearTimeout(to.current);notify(msg);to.current=window.setTimeout(()=>notify(''),5500)}
  function close(){open('');setEdit(undefined);fail('');query('')}
- function go(section:string,g=''){close();expand(false);filter(g);scope('Open');show(section);window.scrollTo(0,0)}
+ function go(section:string,g=''){
+  close();expand(false);filter(g);scope('Open')
+  setDayOpen(section==='Today')
+  show(section==='Tasky'?'Today':section)
+  window.scrollTo(0,0)
+ }
  function account(s:Session){
   setUser(s);revision.current=s.rev||0;const state=s.plan||getGuest();current.current=state;load(state);setReady(true);demoMode(!s.email&&!localStorage.started)
   if(s.email){refresh(state,true).catch(()=>{});api('activity',{}).catch(()=>{})}
@@ -40,8 +71,12 @@ export function App(){
   if(native)void refresh(current.current,false)
   if(!standalone)api('me').then(account).catch(()=>setReady(true))
   const handle=(e:KeyboardEvent)=>{
-   if(e.key==='Escape'){close();talk(false);expand(false)}
-   if(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();talk(false);setEdit(undefined);open('Search')}
+   if(document.querySelector('dialog.question[open]'))return
+   if(e.key==='Escape'){
+    if(!document.querySelector('.shade,aside.visible'))setDayOpen(false)
+    close();expand(false)
+   }
+   if(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();expand(false);setEdit(undefined);open('Search')}
   }
   const msg=(e:Event)=>flash((e as CustomEvent).detail)
   window.addEventListener('keydown',handle);window.addEventListener('taskify',msg)
@@ -62,14 +97,16 @@ export function App(){
   if(!focus)return
   const t=setInterval(()=>{
    const sec=Math.max(0,Math.ceil((focus-Date.now())/1000));left(sec)
-   if(sec===0){focusFor(0);left(1500);flash('Focus complete · 25 minutes logged.');void change({...current.current,focus:{...current.current.focus,[today]:(current.current.focus[today]||0)+25}})}
+   if(sec===0){focusFor(0);left(1500);flash('Focus complete · 25 minutes logged.');void change({...current.current,focus:{...current.current.focus,[today]:(current.current.focus[today]||0)+25}},current.current)}
   },500)
   return ()=>clearInterval(t)
  },[focus])
- async function change(next:Plan){
+ async function change(next:Plan,base=p){
+  if(base!==current.current){flash('Your plan changed. Please review it and try again.');return false}
   if(writing.current){flash('Finishing the previous change. Try again.');return false}
   writing.current=true;busy(true)
   try{
+   next=observeChanges(current.current,next)
    if(!planSchema.safeParse(next).success)throw Error('Check the dates, times and amounts in this change.')
    if(signed){const out=await api('state',{plan:next,rev:revision.current});revision.current=out.rev}
    else localStorage.guest=JSON.stringify(next)
@@ -87,27 +124,27 @@ export function App(){
  }
  async function save(i:Item){const ok=await change(merge(p,{items:[i]}));if(ok)flash(i.remind?'Saved. Check reminder permissions in Settings.':'Saved in Taskify');return ok}
  async function remove(i:Item){
-  if(confirm('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?')&&await change({...p,items:items.filter(x=>x.id!==i.id)})){flash('Deleted');close()}
+  if(await confirmAction('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?','Delete')&&await change({...p,items:items.filter(x=>x.id!==i.id)})){flash('Deleted');close()}
  }
  async function toggle(i:Item,d:string){
   const k=i.repeat==='Once'?i.date:d
   if(i.repeat!=='Once'&&!occurs(i,d)){flash('Choose a scheduled day in Calendar.');return}
   const exists=i.checks.includes(k)
-  if(i.kind==='Medication'&&!exists&&!confirm('Mark this reminder as taken? This records your confirmation only.'))return
+  if(i.kind==='Medication'&&!exists&&!await confirmAction('Mark this reminder as taken? This records your confirmation only.','Mark as taken'))return
   const next=merge(p,{items:[{...i,checks:exists?i.checks.filter(x=>x!==k):[...i.checks,k]}]})
-  if(i.kind==='Shopping'&&!exists&&i.value&&confirm('Add '+gbp(i.value)+' to your expenses?'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value})
-  await change(next)
+  if(i.kind==='Shopping'&&!exists&&i.value&&await confirmAction('Add '+gbp(i.value)+' to your expenses?','Add expense'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value})
+  if(await change(next)&&!exists&&i.kind!=='Medication')celebrate(t=>t+1)
  }
- function addGroup(){
-  const g=prompt('Name your group')?.trim()
+ async function addGroup(){
+  const g=(await askText('Name your group','','Create group'))?.trim()
   if(!g)return
   if(g.length>42||p.groups.some(n=>n.toLowerCase()===g.toLowerCase()))return flash('Use a unique name up to 42 characters.')
   change({...p,groups:[...p.groups,g]}).then(ok=>{if(ok)go('Tasks',g)})
  }
  async function manageGroup(del=false){
-  const g=del?'Personal':prompt('New group name',group)?.trim()
+  const g=del?'Personal':(await askText('New group name',group,'Rename'))?.trim()
   if(!g||g===group||(!del&&p.groups.includes(g)))return
-  if(del&&!confirm('Move these items to Personal and remove this group?'))return
+  if(del&&!await confirmAction('Move these items to Personal and remove this group?','Remove group'))return
   if(await change({...p,items:items.map(i=>i.group===group?{...i,group:g}:i),groups:del?p.groups.filter(n=>n!==group):p.groups.map(n=>n===group?g:n)}))go('Tasks',g)
  }
  function row(i:Item,d=today,scheduledRow=false){
@@ -168,6 +205,10 @@ export function App(){
   rows=items.filter(i=>selections[tab].includes(i.kind)).sort((a,b)=>b.date.localeCompare(a.date))
   const sum=rows.filter(i=>!done(i,today)).reduce((acc,i)=>acc+i.value,0)
   return <div className="stack">
+  {tab==='Goals'&&!!p.projects?.length&&<section className="panel full"><div className="head"><h2>Goals & trips</h2>
+   <button className="soft" onClick={()=>open('Tasky memory')}>Manage</button></div>
+   <ProjectList p={p} openGroup={g=>go('Tasks',g)}/>
+  </section>}
   {tab==='Study'&&<section className="panel clockface"><Ribbon/><div><small>Focus session · {p.focus[today]||0} min logged today</small><h1>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</h1></div><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Focus'}</button><button className="icon" aria-label="Reset timer" onClick={()=>{left(1500);focusFor(0)}}><RotateCcw/></button></section>}
   {tab==='Finance'&&<section className="panel full"><div className="head"><h2>{formatDay(today,{month:'long',year:'numeric'})}</h2><button className="soft" onClick={budget}>Edit budget</button></div><div className="numbers">{[['Income',p.income],['Outgoings + reserve',stats.outgoings+p.reserve],['Logged spending',stats.spent],['Remaining',stats.free]].map(([k,v])=><div key={k}><small>{k}</small><b>{gbp(Number(v))}</b></div>)}</div></section>}
   {tab==='Shopping'&&<section className="panel full"><small>Estimated amount left to buy</small><h1>{gbp(sum)}</h1></section>}
@@ -176,10 +217,10 @@ export function App(){
  }
  async function auth(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget))
-  try{const s=await api(accountMode?'register':'login',data);account(s);go('Today');flash('Signed in on this computer.')}catch(e){fail((e as Error).message)}
+  try{const s=await api(accountMode?'register':'login',data);account(s);go('Tasky');flash('Signed in on this computer.')}catch(e){fail((e as Error).message)}
  }
  async function signout(remove=false){
-  if(remove&&prompt('Delete all account data permanently? Type your email to confirm.')!==user.email)return
+  if(remove&&await askText('Delete all account data permanently? Type your email to confirm.','','Delete account')!==user.email)return
   await api(remove?'delete':'logout',remove?{confirm:user.email}:{})
   localStorage.removeItem('pushOn');localStorage.removeItem('useAI');location.reload()
  }
@@ -190,23 +231,26 @@ export function App(){
    <div className="line"><span className="avatar">{first[0]}</span><div className="grow"><b>{user.email||'On this device'}</b><small>{signed?'Private account · local server':demo?'Explore with sample data':'Browser storage only'}</small></div>
     {!standalone&&<button className="soft" onClick={()=>signed?act(()=>signout()):open('Account')}>{signed?'Sign out':'Sign in'}</button>}
    </div>
-   {!signed&&<div className="line wrap"><button className="soft" onClick={()=>{const val=prompt('First name',custom)?.trim().slice(0,30);if(val){localStorage.person=val;rename(val)}}}>Change name</button>{demo&&<button className="soft" onClick={newPlanner}>Start empty</button>}</div>}
+   {!signed&&<div className="line wrap"><button className="soft" onClick={async()=>{const val=(await askText('First name',custom))?.trim().slice(0,30);if(val){localStorage.person=val;rename(val)}}}>Change name</button>{demo&&<button className="soft" onClick={newPlanner}>Start empty</button>}</div>}
    {user.admin&&<button className="soft" onClick={()=>act(async()=>{admin(await api('admin'));open('Usage')})}>Owner dashboard</button>}
    <hr/><b>Device & reminders</b>
    {standalone&&!native?<small>Open Launch-Taskify.cmd for device notifications, installation and account access.</small>:<div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> Enable alerts</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return 'Alerts disabled here.'})}>Disable</button>
    {native?<button className="soft" onClick={()=>sendDevice('alarms')}>Alarm permission</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> Install Taskify</button>}</div>}
    <div className="hint">{native?'Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.':localStorage.pushOn?'Push subscription saved on this browser.':localStorage.foreground?'Foreground notifications only.':'In-app reminders only. Sign in for background push. On iPhone install Taskify first.'}</div>
    {native&&<><b>Phone calendar</b><div className="hint">One-way updates for timed tasks, events, study and habits. Edits and deletions in Taskify update those calendar copies. Your calendar provider may sync these titles to its cloud. Alarms and private reminders are excluded.</div><div className="line wrap">
-    <button className="soft" onClick={()=>{if(demo)return flash('Start an empty planner first to avoid copying demo data.');if(confirm('Allow calendar access to keep timed entries updated? New entries will also sync.'))sendDevice('link',calendarItems(p))}}>Link calendar</button>
+    <button className="soft" onClick={async()=>{if(demo)return flash('Start an empty planner first to avoid copying demo data.');if(await confirmAction('Allow calendar access to keep timed entries updated? New entries will also sync.','Link calendar'))sendDevice('link',calendarItems(p))}}>Link calendar</button>
     <button className="soft" onClick={()=>sendDevice('unlink')}>Stop updates</button>
    </div></>}
    {switchLine('Private medication reminders',p.health,async()=>{
-    if(p.health&&items.some(i=>i.kind==='Medication')){if(!confirm('Revoke consent and remove all medication reminders?'))return}
-    if(!p.health&&!confirm('I explicitly agree to Taskify storing my private reminder schedule here. Guest data is unencrypted. I can withdraw this in Settings. Do not enter prescriptions in chat. Continue?'))return
+    if(p.health&&items.some(i=>i.kind==='Medication')){if(!await confirmAction('Revoke consent and remove all medication reminders?','Remove reminders'))return}
+    if(!p.health&&!await confirmAction('I explicitly agree to Taskify storing my private reminder schedule here. Guest data is unencrypted. I can withdraw this in Settings. Do not enter prescriptions in chat. Continue?','I agree'))return
     await change({...p,health:!p.health,items:p.health?items.filter(i=>i.kind!=='Medication'):items})
    })}
    <hr/><b>Tasky · Intelligence</b>
-   <div className="hint">Local commands are always available. Cloud reasoning requires a configured server and an account. No ChatGPT subscription is used. Do not send sensitive details to a model.</div>
+   <div className="hint">{standalone?'The standalone version runs local commands. Launch the Taskify server to use Workers AI.':
+    user.ai?signed?'GPT-OSS 120B is available. Enable it below for more flexible conversations.':'GPT-OSS 120B is connected. Sign in to Taskify to enable cloud planning.':
+    'Local commands are available. If you just connected Workers AI, restart Taskify to load the new profile.'} Keep sensitive details out of AI requests.</div>
+   {!signed&&user.ai&&<button className="soft" onClick={()=>open('Account')}>Sign in to use Tasky AI</button>}
    {!standalone&&<><button className="soft" onClick={()=>act(async()=>{
      if(localStorage.ollama){localStorage.removeItem('ollama');return 'Local model off.'}
      const result=await api('model',{})
@@ -219,16 +263,16 @@ export function App(){
     if(localStorage.builtinAI){localStorage.removeItem('builtinAI');return 'Browser AI off.'}
     return prepareBrowserAI()
    })}>{localStorage.builtinAI?'Disable browser AI':'Set up browser AI · English'}</button>}
-   {signed&&user.ai&&switchLine('Cloudflare GPT-OSS · optional',!!localStorage.useAI,()=>{if(localStorage.useAI)localStorage.removeItem('useAI');else if(confirm('Allow sending your prompt, recent chat excerpts, group names, saved preferences and non-medication schedule to Cloudflare for planning?'))localStorage.useAI='yes';rerender(settings+1)})}
-   {p.memory.map((m,i)=><div className="line" key={i}><span className="grow">{m}</span><button aria-label="Forget" className="icon" onClick={()=>change({...p,memory:p.memory.filter((_,k)=>k!==i)})}><Trash2/></button></div>)}
+   {signed&&user.ai&&switchLine('Cloudflare GPT-OSS 120B · optional',!!localStorage.useAI,async()=>{if(localStorage.useAI)localStorage.removeItem('useAI');else if(await confirmAction('Allow sending your prompt, up to twelve recent message excerpts, group names, relevant preferences, goals and non-private schedule to Cloudflare for planning?','Allow'))localStorage.useAI='yes';rerender(settings+1)})}
+   <button className="link" onClick={()=>open('Tasky memory')}>Tasky memory <ArrowRight/></button>
    <hr/><button className="link" onClick={()=>open('Privacy')}>Privacy & storage <ArrowRight/></button>
-   {!native&&<button className="soft" onClick={()=>{if(confirm('Export your entire plan as a readable, unencrypted file?'))download('taskify-'+today+'.json','application/json',JSON.stringify(p,null,2))}}>Export my plan</button>}
+   {!native&&<button className="soft" onClick={async()=>{if(await confirmAction('Export your entire plan as a readable, unencrypted file?','Export plan'))download('taskify-'+today+'.json','application/json',JSON.stringify(p,null,2))}}>Export my plan</button>}
    {signed&&<button className="link danger" onClick={()=>act(()=>signout(true))}>Delete account</button>}
   </div>
  }
- function newPlanner(){
-  if(!confirm('Start an empty planner? This removes the example plan and all changes to it from this device.'))return
-  localStorage.started='yes';demoMode(false);void change(empty());go('Today')
+ async function newPlanner(){
+  if(!await confirmAction('Start an empty planner? This removes the example plan and all changes to it from this device.','Start empty'))return
+  if(await change(empty())){localStorage.started='yes';demoMode(false);go('Tasky')}
  }
  function dialogs(){
   if(edit)return <Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>{close();open('Settings')}}/>
@@ -237,31 +281,43 @@ export function App(){
    {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/>{items.filter(i=>(i.title+' '+i.group+' '+i.notes).toLowerCase().includes(search.toLowerCase())).map(i=>row(i))}</>}
    {popup==='Reminders'&&<div className="stack"><div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
-   {popup==='Privacy'&&<div className="hint">This local preview stores guest data in this browser without encryption. Account plans are encrypted in a local database with the key on this computer. The operator can see activity dates, session and message counts and token use. Chats are kept in this tab. The public metrics endpoint exposes two totals only. Remove saved memories or withdraw medication consent in Settings. Disable device alerts before sharing a device. External calendar copies must be removed separately. This app cannot verify medicine intake or replace a reliable alarm.</div>}
+   {popup==='Tasky memory'&&<MemoryPanel p={p} signed={signed} change={change} openGroup={g=>go('Tasks',g)}/>}
+   {popup==='Privacy'&&<div className="hint">This local preview stores guest data in this browser without encryption. Account plans are encrypted in a local database with the key on this computer. The operator can see activity dates, session and message counts and token use. The transcript and unfinished suggestions stay in this tab. Clearing chat leaves approved memory and plans in place. Optional AI can process recent messages and relevant planner details. The public metrics endpoint exposes two totals only. Remove saved memories or withdraw medication consent in Settings. Disable device alerts before sharing a device. External calendar copies must be removed separately. This app cannot verify medicine intake or replace a reliable alarm.</div>}
    {popup==='Install Taskify'&&<div className="stack"><b>iPhone · Safari</b><p>Share → Add to Home Screen → Open as Web App → Add.</p><b>Android · Chrome</b><p>Menu → Add to Home screen → Install.</p><b>Desktop</b><p>Choose Install in your browser’s address bar or app menu.</p><small>Use a secure address or localhost. This computer’s local address cannot be reached from a phone.</small></div>}
    {popup==='Account'&&<form className="stack" onSubmit={auth}><h3>{accountMode?'Create a local account':'Welcome back'}</h3><label>Email<input type="email" autoComplete="email" name="email" required/></label><label>Password<input type="password" autoComplete={accountMode?'new-password':'current-password'} minLength={12} maxLength={150} placeholder="At least 12 characters" name="password" required/></label><small>Local server only. Guest data stays separate. Usage counts are recorded without message text.</small>{accessError&&<span className="warn">{accessError}</span>}<button className="white">{accountMode?'Create account':'Sign in'}</button><button type="button" className="link" onClick={()=>{signup(!accountMode);fail('')}}>{accountMode?'Use an existing account':'Create account'}</button></form>}
    {popup==='Usage'&&<div className="stack">{users.length===0&&'No other accounts.'}{users.map(x=><div className="panel" key={x.id}><b>Account {x.id}</b><p>{x.days} active days · {x.logins} logins · {x.messages} messages · {x.replies} replies · {x.tokens} tokens</p><small>Last active {new Date(x.last).toLocaleString()}</small><button className="soft" onClick={()=>act(async()=>admin(await api('admin',{id:x.id,locked:!x.locked})))}>{x.locked?'Unlock':'Suspend'}</button></div>)}</div>}
    {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Enter bills you do not log separately. Expected spending includes bills and purchases. We use the higher of your estimate and recorded outgoings.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Fixed bills',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
   </Dialog>
  }
+ const home=tab==='Today'
+ const currentTab=home&&!dayOpen?'Tasky':tab
+ const newItemButton=<button className="white add" aria-label={'New '+addType.toLowerCase()} onClick={()=>create(addType)}><Plus/><span>New {addType.toLowerCase()}</span></button>
  if(!ready)return <div className="loading"><Orb/> Opening Taskify</div>
- return <>{side&&<div className="scrim" onClick={()=>expand(false)}/>}<aside className={side?'visible':''}>
+ return <>{side&&<div className="scrim" onClick={()=>expand(false)}/>}<aside id="plannerMenu" ref={menu} aria-label="Planner navigation" role={side?'dialog':undefined} aria-modal={side||undefined} className={side?'visible':''}>
  <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/>Taskify<button className="icon mobile" aria-label="Close menu" onClick={()=>expand(false)}><X/></button></div>
  <button className="search" onClick={()=>{expand(false);open('Search')}}><Search/> Search <kbd>Ctrl K</kbd></button>
- <nav>{nav.map(([title,Icon])=><button key={title} className={tab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/>{title}{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
+ <nav><button className={currentTab==='Tasky'?'active':''} onClick={()=>go('Tasky')}><Orb/>Tasky</button>{nav.map(([title,Icon])=><button key={title} className={currentTab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/>{title}{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
  <div className="caption">Groups<button className="icon" title="Add group" aria-label="Add group" onClick={addGroup}><Plus/></button></div><nav className="groups">{p.groups.map(g=><button key={g} className={group===g?'active':''} onClick={()=>go('Tasks',g)}><i style={{background:groupColour(g)}}/>{g}<span>{items.filter(i=>i.group===g&&!done(i,today)).length||''}</span></button>)}</nav>
  <div className="foot"><button onClick={()=>{expand(false);open('Settings')}}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||'My planner'}</b><small>{signed?'Local account':demo?'Demo workspace':'On this device'}</small></div><Settings/></button></div>
  </aside>
- <main><div className="canvas">
- <div className="toolbar"><button className="icon mobile" onClick={()=>expand(true)} aria-label="Menu"><Menu/></button><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||tab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button></div>
- <div className="title"><div><p>{homeDay(today)}</p><h1>{tab==='Today'?greeting()+', '+first:group||tab}</h1></div><button className="white add" onClick={()=>create(addType)}><Plus/><span>New {addType.toLowerCase()}</span></button></div>
- <div className={tab!=='Today'&&!chat?'hide':''}><Assistant key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cloud={!!user.ai} open={chat} setOpen={talk}/></div>
- {content()}
- {tab!=='Today'&&<button className="floatAI desk" onClick={()=>talk(true)}><Orb/>Ask Tasky</button>}
- <footer>Taskify <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
+ <main inert={side} className={home?'home':''}><div className="canvas">
+ <div className="toolbar"><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
+  <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>expand(true)} aria-label="Menu" aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
+ </div>
+ <Assistant key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+  cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
+  greeting={greeting()+', '+first} date={homeDay(today)}>
+  {home&&content()}
+ </Assistant>
+ {!!cheer&&(!home||dayOpen)&&<div className="taskyCheer" key={cheer} role="status" aria-label="Task complete"><Teddy mood="cheer"/></div>}
+ {!home&&<>
+  <div className="title"><div><p>{homeDay(today)}</p><h1>{group||tab}</h1></div>{newItemButton}</div>
+  {content()}
+  <button className="floatAI desk" onClick={()=>go('Tasky')}><Orb/>Ask Tasky</button>
+  <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
+ </>}
  </div></main>
- <div className="mobile dock">{[...nav.slice(0,2),['Tasky',Sparkles] as [string,LucideIcon],nav[2],['More',Menu] as [string,LucideIcon]].map(([k,Icon])=><button key={k} onClick={()=>k==='Tasky'?talk(true):k==='More'?expand(true):go(k)} className={k===tab?'active':''}>{k==='Tasky'?<Orb/>:<Icon/>}{k}</button>)}</div>
- {dialogs()}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
+ {dialogs()}{!side&&alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render(<App/>)

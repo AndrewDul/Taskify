@@ -1,0 +1,77 @@
+.chatPane {
+  --bear:clamp(122px,min(24dvh,45vw),218px);
+  --corner:clamp(62px,9dvh,84px);
+  --face-offset:44px;
+}
+.orb.taskyIcon,.taskyAvatar img.orb.plush {
+  object-fit:contain;background:none;box-shadow:none;border-radius:0;
+}
+.orb.taskyIcon {filter:drop-shadow(0 2px 3px #0005)}
+.taskyAvatar {
+  position:absolute;left:50%;top:calc(50% - var(--face-offset));z-index:2;
+  width:var(--bear);aspect-ratio:1;margin:0;pointer-events:none;translate:-50% -50%;
+  transition-property:top,left,width;transition-duration:.59s;transition-timing-function:cubic-bezier(.24,.77,.18,1);
+}
+.taskyAvatar::before {
+  inset:0 -6%;background:radial-gradient(ellipse,#ffffff18,#e6e6e608 53%,transparent 72%);
+}
+.welcome {padding-top:calc(var(--bear) + 28px)}
+.docked .taskyAvatar {
+  top:calc(100% - var(--corner)/2 - 4px);left:calc(100% - var(--corner)/2 - 19px);
+  width:var(--corner);
+}
+.docked .taskyAvatar::before {opacity:.45;animation:none}
+.thread .transcript {padding-bottom:calc(var(--corner) + 16px)}
+.teddy {position:relative;width:100%;height:100%;isolation:isolate;pointer-events:none}
+.teddy::before {
+  content:'';position:absolute;inset:87% 7% -4%;
+  background:radial-gradient(ellipse,#000a,transparent 66%);z-index:-1;
+}
+.teddy canvas,.taskyAvatar .teddy img.orb.plush,.taskyCheer img.orb.plush {
+  position:absolute;inset:0;width:100%;height:100%;border-radius:0;box-shadow:none;background:none;
+}
+.teddy canvas {opacity:0}
+.taskyCheer {
+  pointer-events:none;position:fixed;bottom:calc(70px + env(safe-area-inset-bottom));
+  right:clamp(18px,4vw,58px);width:clamp(88px,11vw,114px);aspect-ratio:1;
+  z-index:8;animation:showCheer 1.9s ease both;filter:drop-shadow(0 5px 14px #0006);
+}
+.thought {
+  position:absolute;top:-8%;left:68%;display:flex;gap:3px;padding:5px 7px;
+  border-radius:20px;background:#1a1a1ae6;border:1px solid #ffffff38;
+}
+.thought i {width:4px;height:4px;border-radius:50%;background:#fff;animation:ponder 1s infinite}
+.thought i:nth-child(2) {animation-delay:.12s}
+.thought i:nth-child(3) {animation-delay:.24s}
+.sparkles i {
+  position:absolute;left:5%;top:22%;width:15%;aspect-ratio:1;background:white;
+  clip-path:polygon(50% 0,61% 38%,100% 50%,61% 60%,50% 100%,39% 61%,0 50%,38% 39%);
+  animation:twinkle .82s ease-in-out 2 both;
+}
+.sparkles i:nth-child(2) {left:79%;top:-5%;animation-delay:.16s}
+.sparkles i:nth-child(3) {left:93%;top:35%;width:10%;animation-delay:.32s}
+.sparkles i:nth-child(4) {left:21%;top:-4%;width:9%;animation-delay:.41s}
+@keyframes ponder {0%,70%,100% {opacity:.5;translate:0} 34% {opacity:1;translate:0 -2px}}
+@keyframes showCheer {0%,100% {opacity:0;translate:0 12px} 13%,84% {opacity:1;translate:0}}
+@keyframes twinkle {0%,100% {scale:0;rotate:0deg} 50% {scale:1;rotate:35deg}}
+@media(max-width:720px){
+  .chatPane {--corner:58px;--face-offset:40px}
+  .docked .taskyAvatar {left:calc(100% - var(--corner)/2 - 10px)}
+}
+@media(max-height:590px){.chatPane {--bear:76px;--corner:44px;--face-offset:31px}}
+.home.typing .chatPane {--bear:64px;--corner:42px;--face-offset:21px}
+.home.typing .welcome {padding-top:calc(var(--bear) + 15px)}
+.chatPane:has(.resume) {--face-offset:64px}
+@media(max-height:590px) {
+  .chatPane:has(.resume) {--face-offset:45px}
+  .welcome .resume {margin-top:4px}
+}
+@media(max-height:450px){
+  .chatPane,.home.typing .chatPane {--bear:48px;--corner:36px;--face-offset:0px}
+  .welcome h1,.welcome .nextPlan {display:none}
+  .chatPane:has(.resume) .taskyAvatar {display:none}
+  .welcome:has(.resume) {padding:4px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .taskyAvatar,.taskyAvatar::before,.taskyCheer,.teddy * {transition:none;animation:none}
+}

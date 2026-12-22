@@ -4,6 +4,7 @@ import {once} from 'node:events'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {merge,talk} from '../shared/tasky.ts'
 import {empty} from '../shared/planner.ts'
 
 test('HTTP server keeps accounts, usage and public counters separate',async t=>{
@@ -35,7 +36,10 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  assert.equal(a.value.ai,false)
  assert.ok(a.cookie)
  assert.deepEqual(a.value.plan,empty())
- const plan={...empty(),memory:['my private plan']}
+ const start={...empty(),memory:['my private plan']}
+ const offer=talk('I am flying to Paris tomorrow',start)
+ const plan=merge(start,talk('Yes',start,new Date(),'',offer.dialog).change)
+ assert.equal(plan.projects.length,1)
  await request('state',{rev:0,plan},a.cookie)
  await request('state',{rev:0,plan:empty()},a.cookie,409)
  await request('activity',{message:true},a.cookie)

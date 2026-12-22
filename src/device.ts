@@ -1,3 +1,4 @@
+import {confirmAction} from './questions'
 import {calendarItems,eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
 import {decode,instructions,context} from '../shared/tasky'
 declare global {
@@ -74,7 +75,7 @@ export async function refresh(p:Plan,signed:boolean){
 export async function prepareBrowserAI(){
  const model=window.LanguageModel
  if(!model||await model.availability()==='unavailable')throw Error('Device AI unavailable. Use the local model on Windows.')
- if(!confirm('Set up the browser model for English? This can download several GB.'))return
+ if(!await confirmAction('Set up the browser model for English? This can download several GB.','Set up model'))return
  const session=await model.create()
  session.destroy()
  localStorage.builtinAI='yes'
@@ -85,5 +86,5 @@ export async function localAI(p:Plan,prompt:string,history:string[]){
  const model=window.LanguageModel
  if(!model||await model.availability()!=='available')return null
  const session=await model.create({initialPrompts:[{role:'system',content:instructions}]})
- try{return decode(await session.prompt(JSON.stringify({data:context(p),recent:history.slice(-4),request:prompt})))}finally{session.destroy()}
+ try{return decode(await session.prompt(JSON.stringify({data:context(p,prompt),recent:history.slice(-4),request:prompt})),prompt,p)}finally{session.destroy()}
 }

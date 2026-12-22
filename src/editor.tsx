@@ -1,7 +1,10 @@
+import {askText} from './questions'
+import {PhoneAlarm} from './phone-alarm'
 import React,{useState} from 'react'
-import {AlarmClock,ArrowUpRight,Bell,CalendarPlus,Check,Download,Trash2,X} from 'lucide-react'
+import {AlarmClock,Bell,CalendarPlus,Check,Download,Trash2,X} from 'lucide-react'
 import {clock,dateKey,done,gbp,Item,itemSchema,kinds,minutes,Plan,scheduled,shift} from '../shared/planner'
 import {calendar,native,sendDevice} from './device'
+import {eligible} from '../shared/memory'
 export function Dialog({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
  return <div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}><section className="popup" role="dialog" aria-label={title} aria-modal="true"><div className="popupTitle"><h2>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>{children}</section></div>
 }
@@ -13,7 +16,6 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  const set=(v:Partial<Item>)=>edit(o=>({...o,...v}))
  const old=p.items.some(x=>x.id===i.id)
  const timed=scheduled(i),forceTime=['Alarm','Medication'].includes(i.kind),med=i.kind==='Medication'
- const shortcut=/iPhone|iPad/.test(navigator.userAgent)&&!native
  const validate=()=>{
   if(med&&!p.health)return 'Enable private reminders first.'
   if((i.kind==='Goal'||i.kind==='Expense')&&!i.value)return 'Enter a positive amount.'
@@ -25,10 +27,12 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  return <Dialog title={(old?'Edit ':'New ')+i.kind.toLowerCase()} close={close}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
  <label className="wide">Title<input autoFocus placeholder={i.kind==='Alarm'?'Wake up':'What would you like to do?'} value={i.title} required maxLength={160} onChange={e=>set({title:e.target.value})}/></label>
  <label>Type<select value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>
- <label>Group<select value={i.group} onChange={e=>{if(e.target.value===''){const g=prompt('New group name')?.trim();if(g&&g.length<=42)set({group:g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}<option value="">+ New group</option></select></label>
+ <label>Group<select value={i.group} onChange={async e=>{if(e.target.value===''){const g=(await askText('New group name','','Create group'))?.trim();if(g&&g.length<=42)set({group:g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}<option value="">+ New group</option></select></label>
  <label>{i.kind==='Goal'?'Target date':'Date'}<input type="date" value={i.date} required onChange={e=>set({date:e.target.value})}/></label>
  {timed?<><label>Time<input type="time" required={forceTime||i.remind} value={i.time} onChange={e=>set({time:e.target.value})}/></label>
  {!forceTime&&<label>Duration (minutes)<input type="number" min="1" max="1440" value={i.duration||''} required onChange={e=>set({duration:+e.target.value})}/></label>}
+ {p.learnPatterns&&eligible(i)&&done(i,i.date)&&<label>Actual minutes (optional)<input type="number" min="1" max="1440"
+  value={i.pattern?.actual??''} onChange={e=>set({pattern:{...i.pattern,actual:e.target.value?Number(e.target.value):undefined}})}/></label>}
  <label>Priority<select value={i.priority} onChange={e=>set({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v}>{v}</option>)}</select></label>
  <label>Repeat<select value={i.repeat} onChange={e=>set({repeat:e.target.value as Item['repeat'],end:''})}>{['Once','Daily','Weekdays','Weekly','Monthly'].map(v=><option key={v}>{v}</option>)}</select></label>
  {i.repeat!=='Once'&&<label>Repeat until<input type="date" min={i.date} value={i.end} onChange={e=>set({end:e.target.value})}/></label>}
@@ -36,11 +40,12 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  {(med||i.remind)&&<div className="wide hint">{med?'Use your own schedule. Notifications hide the name. Never rely on web push alone for a time-critical medicine. ':''}{native?'Allow phone alerts in Settings.':'Browser reminders need permission. A web reminder cannot guarantee a wake-up alarm.'} <button type="button" className="link" onClick={settings}>Settings</button></div>}
  </>:<><Amount label={i.kind==='Goal'?'Target amount':'Amount'} v={i.value} set={value=>set({value})}/>{i.kind==='Goal'&&<Amount label="Already saved" v={i.saved} set={saved=>set({saved})}/>}</>}
  <label className="wide">Notes<textarea rows={2} placeholder="Optional details" maxLength={1200} value={i.notes} onChange={e=>set({notes:e.target.value})}/></label>
- {timed&&<div className="wide line wrap">
+ {i.private&&<small className="wide">Private routine · excluded from AI context and calendar sharing.</small>}
+ {timed&&!i.private&&<div className="wide line wrap">
  <button className="soft" type="button" onClick={()=>{if(check())calendar(i,'google')}}><CalendarPlus/>{native?'Phone calendar':'Google Calendar'}</button>
  {!native&&<button type="button" className="soft" onClick={()=>{if(check())calendar(i,'ics')}}><Download/> Export .ics</button>}
  {i.kind==='Alarm'&&native==='Android'&&<button className="soft" type="button" onClick={()=>{if(check())sendDevice('clock',i.time)}}><AlarmClock/>Open Clock</button>}
- {i.kind==='Alarm'&&shortcut&&<button className="soft" type="button" onClick={()=>{if(check()&&confirm('Requires your installed Taskify Alarm shortcut. Send this time to Shortcuts?'))location.href='shortcuts://run-shortcut?name=Taskify%20Alarm&input=text&text='+encodeURIComponent(i.time)}}>Shortcuts <ArrowUpRight/></button>}
+ {i.kind==='Alarm'&&<PhoneAlarm key={i.date+i.time+i.repeat} item={i} check={check}/>}
  <small>Calendar export creates a separate copy{!i.time?' at 09:00':''}. Save changes here too.</small>
  </div>}
  {err&&<p role="alert" className="wide warn">{err}</p>}<div className="wide line bottom">{old&&<button type="button" className="icon danger" onClick={remove} aria-label="Delete item"><Trash2/></button>}<span className="grow"/><button type="button" className="soft" onClick={close}>Cancel</button><button type="submit" className="white" disabled={busy}><Check/>{old?'Save changes':'Save'}</button></div>

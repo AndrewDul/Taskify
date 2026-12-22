@@ -1,9 +1,9 @@
-const CACHE='taskify-shell-v1'
+const CACHE='taskify-shell-teddy'
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const shell=await caches.open(CACHE)
  const page=await fetch('/',{cache:'reload'})
  const text=await page.clone().text()
- await shell.addAll(['/mark.svg','/apple.png','/icon192.png','/icon512.png','/manifest.webmanifest',...Array.from(text.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),m=>m[1])])
+  await shell.addAll(['/mark.svg','/tasky.png','/apple.png','/icon192.png','/icon512.png','/manifest.webmanifest',...Array.from(text.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),m=>m[1])])
  await shell.put('/',page)
  await self.skipWaiting()
 })()))

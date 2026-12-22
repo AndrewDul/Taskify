@@ -15,12 +15,12 @@ export async function infer(p,prompt,history){
  try{
   const model=await detect()
   if(!model)throw Error('No local model')
-  const messages=[{role:'system',content:instructions},{role:'user',content:JSON.stringify({data:context(p),recent:history,request:prompt})}]
+  const messages=[{role:'system',content:instructions},{role:'user',content:JSON.stringify({data:context(p,prompt),recent:history,request:prompt})}]
   const r=await fetch(base+'chat',{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
    body:JSON.stringify({model,stream:false,format:'json',think:false,messages,options:{temperature:0.15,num_ctx:8192,num_predict:1700}}),
    signal:AbortSignal.timeout(150000)})
   if(!r.ok)throw Error('Model could not respond')
   const out=await r.json()
-  return {reply:decode(out.message.content),tokens:(+out.prompt_eval_count||0)+(+out.eval_count||0)}
+  return {reply:decode(out.message.content,prompt,p),tokens:(+out.prompt_eval_count||0)+(+out.eval_count||0)}
  }finally{running=false}
 }

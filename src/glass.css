@@ -1,0 +1,116 @@
+/* One neutral surface for the planner, the conversation and the menus. */
+:root {
+  --frost:blur(18px) grayscale(1);
+  --glass-edge:#ffffff24;
+  --glass-inset:inset 0 1px 1px #ffffff17,inset 0 -1px 2px #0002;
+  --glass-pane:linear-gradient(115deg,#ffffff14,transparent 24%,#ffffff05 65%,#ffffff0c),#ffffff06;
+  --glass-button:linear-gradient(155deg,#ffffff14,#ffffff04);
+  --glass-raised:linear-gradient(155deg,#ffffff32,#ffffff0e);
+  --glass-light:linear-gradient(145deg,#fffffff5,#edededc9);
+  --well-shadow:inset 0 0 0 1px #ffffff12,inset 0 2px 4px #0003,0 1px 0 #ffffff0e;
+}
+@media(max-width:520px) { :root {--frost:blur(15px) grayscale(1)} }
+
+.composer,.panel,.toolbar,.popup,.preview,.patternSummary,.toast,.floatAI,aside {
+  background:var(--glass-pane);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-inset),0 6px 22px #0003;
+  -webkit-backdrop-filter:var(--frost);
+  backdrop-filter:var(--frost);
+}
+.toolbar {
+  height:58px;margin:12px 0 8px;padding:0 12px 0 18px;border-radius:20px;
+}
+aside {
+  border-width:0 1px 0 0;
+  background:linear-gradient(160deg,#ffffff0f,transparent 42%),#ffffff03;
+}
+.popup,.toast,.floatAI,aside.visible {
+  background:linear-gradient(130deg,#ffffff10,transparent 50%,#ffffff06),#181818bc;
+  border-color:#ffffff30;
+  box-shadow:var(--glass-inset),0 12px 40px #0005;
+}
+.popup {box-shadow:var(--glass-inset),0 24px 78px #0008}
+.scrim,.shade,.question::backdrop {
+  background:#0006;
+  -webkit-backdrop-filter:blur(7px) grayscale(1);
+  backdrop-filter:blur(7px) grayscale(1);
+}
+.question {
+  margin:auto;width:min(410px,calc(100% - 28px));color:inherit;
+  max-height:calc(100dvh - 32px);padding:22px;
+}
+.question form {display:grid;gap:16px}
+.question p {line-height:1.55;overflow-wrap:anywhere;color:#eee}
+.question .line {justify-content:flex-end;flex-wrap:wrap}
+body:has(.question[open]) {overflow:hidden}
+
+/* Dense grids and task rows share their parent's blur. Avoid a filter per cell. */
+.composer button,.white,.soft,.glass,.demo,.nextPlan,.search,.segment,
+.icon,.tile,.priority,.empty,.gridDates button,.smallTag {
+  background:var(--glass-button);
+  border:1px solid #ffffff24;border-top-color:#ffffff40;
+  box-shadow:inset 0 1px 1px #ffffff0a,0 2px 5px #0002;
+}
+.composer button,.white,.soft,.glass,.demo,.nextPlan,.search,.segment,.toolbar .icon {
+  -webkit-backdrop-filter:blur(10px) grayscale(1);
+  backdrop-filter:blur(10px) grayscale(1);
+}
+.search,.icon,.demo {color:#d5d5d5}
+.nextPlan {color:white}
+.empty {border-style:dashed}
+.segment,.switch input {
+  background:linear-gradient(#0002,transparent),#0003;box-shadow:var(--well-shadow);
+}
+.segment .chosen,nav button.active {
+  color:white;background:var(--glass-raised);box-shadow:var(--glass-inset),0 1px 4px #0002;
+}
+.gridDates .today {border-color:#ffffff73}
+.white,.gridDates .selected,.current .tile,.switch input:checked {
+  color:#151515;background:var(--glass-light);border-color:#fffb;
+  box-shadow:inset 0 1px 1px white,0 3px 13px #0003;
+}
+.gridDates .selected small {color:#353535}
+.switch input:checked::after {background:#191919}
+.danger,.warn {color:#ffb1a6}
+.priority {border-color:currentColor;border-color:color-mix(in srgb,currentColor 22%,transparent)}
+.rowBody,.foot button,.memoryRow .nextStep {border-radius:10px}
+.foot button {padding:8px;background:var(--glass-button);border:1px solid var(--glass-edge);border-radius:16px}
+.check {border-radius:50%}
+
+input:not([type=checkbox]),textarea:not(.ask textarea),select {
+  background:#00000038;color:#fafafa;border:1px solid #ffffff20;
+  box-shadow:inset 0 1px 3px #0004,0 1px 0 #ffffff0a;
+}
+option {background:#202020}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible {outline-color:#eeeeee}
+@media (hover:hover) {
+  :is(.soft,.glass,.icon,.demo,.nextPlan,.search,.tile,.priority,.empty,.floatAI,.link):not(:disabled):hover,
+  .gridDates button:not(.selected):hover,.segment button:not(.chosen):hover,
+  nav button:not(.active):hover,.foot button:hover,.memoryRow .nextStep:hover {
+    background-color:#ffffff14;border-color:#ffffff4d;
+  }
+  .rowBody:hover {background:linear-gradient(90deg,transparent,#ffffff08,transparent)}
+  .check:hover {color:#fff;filter:drop-shadow(0 0 4px #fff5)}
+  .white:not(:disabled):hover,.gridDates .selected:hover,.current .tile:hover {color:#111;background-color:white}
+}
+@media(max-width:940px) {
+  .toolbar {height:50px;margin-block:6px 4px;padding-inline:12px 8px;border-radius:17px}
+  aside {border-width:0 0 0 1px}
+  .toolbar .openMenu {margin:0;height:36px;width:36px}
+  .toolbar .openMenu svg {width:20px;height:20px;color:white}
+}
+@media(max-width:520px) {
+  .toolbar {padding-inline:9px 6px}
+  .toolbar .demo {flex-shrink:0;margin-right:1px}
+  .toolbar .icon,.toolbar .openMenu {height:34px;width:34px}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .popup,.toast,.floatAI,aside.visible {background-color:#191919}
+}
+@media(prefers-reduced-transparency:reduce) {
+  .composer,.panel,.toolbar,.popup,.preview,.patternSummary,.toast,.floatAI,aside,aside.visible {
+    background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  .composerWrap>.ribbon {display:none}
+}

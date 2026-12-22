@@ -1,0 +1,140 @@
+import {dateKey,done,rank,scheduled,type Item,type Plan,type Project} from './planner.ts'
+import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
+
+export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
+export const wellbeingText=(s:string)=>/\b(?:wellbeing|well-being|mental|health|zdrow\w*|psych\w*|stres\w*|leki|lekow\w*|depres\w*|anxi\w*|panic\w*|panik\w*|terapi\w*|therap\w*|burnout|wypalon\w*|bezsenn\w*|insomnia|sleep\w*|sen|snem|snu|spie|spac|sypiam|zasnac|zasyp\w*|wysp\w*|oddech\w*|breathing|lekarz\w*|doctor|diagnos\w*)\b/.test(clean(s))
+export const sensitiveText=(s:string)=>wellbeingText(s)||/medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]/.test(clean(s))
+export const memoryRequest=(s:string)=>/^(?:co (?:o mnie )?(?:pamietasz|wiesz o mnie)|co mi ostatnio (?:dodales|zaplanowales)|nad czym pracujemy|co planowalismy|do czego wracamy|co masz w pamieci|kim jestem|who am i|jaki jest moj cel|czy pamietasz|do you remember|o czym (?:rozmawialismy|mowilismy)|co ustalilismy|jakie (?:mam|sa moje) cele|pokaz moje cele|what do you (?:know about me|remember)|what did we (?:discuss|agree|talk about)|what are my goals|show my goals)/.test(clean(s))
+export const requestsMemory=(s:string)=>/^(?:zapamietaj\b|remember\b)/.test(clean(s))
+export function profileName(memory:string[]){
+ return memory.map(m=>m.match(/^(?:mam na imi[ęe]|nazywam si[ęe]|my name is|call me|mów mi|mow mi)\s+([\p{L}'-]+)/iu)?.[1]).filter(Boolean).at(-1)
+}
+function preferenceDomain(text:string){
+ const s=clean(text)
+ return /nauk|uczy|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
+}
+function timeOfDay(entry:string){
+ const s=clean(entry)
+ if(/wieczor|evening|po poludniu|afternoon/.test(s))return 'evening'
+ if(/\brano\b|porank|morning/.test(s))return 'morning'
+}
+export function preferredTime(memory:string[],activity?:'study'|'work'){
+ const ordered=memory.slice().reverse()
+ if(activity){
+  const match=ordered.find(x=>preferenceDomain(x)===activity&&timeOfDay(x))
+  if(match)return timeOfDay(match)
+ }
+ for(const entry of ordered){
+  if(activity&&preferenceDomain(entry)!=='general')continue
+  const time=timeOfDay(entry)
+  if(time)return time
+ }
+}
+function topic(note:string){
+ const key=adjustmentFor(note)
+ if(key)return adjustments[key][0]
+ if(profileName([note]))return 'name'
+ if(preferredTime([note])&&/wole|najlepiej|prefer|work best|study best|best in/.test(clean(note)))return 'time-'+preferenceDomain(note)
+ return ''
+}
+export function remember(notes:string[],entry:string){
+ const note=entry.trim()
+ const key=topic(note)
+ const keep=notes.filter(m=>clean(m)!==clean(note)&&(!key||key!==topic(m)))
+ return [...keep,note]
+}
+export function projectProgress(p:Plan,project:Project){
+ const tasks=p.items.filter(i=>project.steps.includes(i.id))
+ const open=tasks.filter(i=>!done(i,i.date)).sort((a,b)=>a.date.localeCompare(b.date)||rank(a)-rank(b))
+ return {total:tasks.length,completed:tasks.length-open.length,next:open[0]}
+}
+export function activeProjects(p:Plan){
+ return (p.projects||[]).filter(project=>projectProgress(p,project).next).sort((a,b)=>a.due.localeCompare(b.due))
+}
+export function lastTasks(p:Plan){
+ if(!p.lastTasks?.length)return []
+ const ids=new Set(p.lastTasks)
+ return p.items.filter(i=>ids.has(i.id)&&scheduled(i)&&!i.private&&i.kind!=='Medication'&&!sensitiveText(i.title+' '+i.group))
+}
+export function recall(p:Plan,pl:boolean,onlyProjects=false){
+ const lines=onlyProjects?[]:p.memory.slice()
+ if(!onlyProjects&&p.openTopics?.length)lines.push((pl?'Do omówienia':'To revisit')+'\n'+p.openTopics.join('\n'))
+ for(const project of (p.projects||[])){
+  const {total,completed,next}=projectProgress(p,project)
+  const status=next?(pl?'Następny krok — ':'Next step — ')+(next.private||next.kind==='Medication'?'Private reminder':next.title)
+   :total?(pl?'Gotowe':'Complete'):(pl?'Brak zadań':'No tasks')
+  lines.push(project.title+' · '+project.due+' · '+completed+'/'+total+'\n'+status)
+ }
+ const tasks=lastTasks(p)
+ if(!onlyProjects&&tasks.length){
+  lines.push((pl?'Ostatnio ustaliliśmy':'Recently planned')+'\n'+tasks.map(i=>
+   [i.title,i.date,i.time,done(i,i.date)?'✓':''].filter(Boolean).join(' · ')).join('\n'))
+ }
+ return lines.join('\n\n')||(pl?'Nie mam jeszcze zapisanych ustaleń.':'No saved plans or preferences yet.')
+}
+
+// Only a small, relevant selection of previously approved notes reaches a model.
+export function relevantNotes(notes:string[],query:string){
+ const words=new Set(clean(query).split(/\W+/).filter(x=>x.length>=4))
+ return notes.filter(note=>!sensitiveText(note)&&!profileName([note])).map((note,i)=>{
+  const wordsInNote=clean(note).split(/\W+/)
+  const score=wordsInNote.filter(w=>words.has(w)).length+(topic(note).startsWith('time-')?1:0)+(adjustmentFor(note)?10:0)
+  return {note,i,score}
+ }).filter(x=>!query||x.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,5).reverse().map(x=>x.note)
+}
+export function planningContext(p:Plan){
+ const today=dateKey()
+ return activeProjects(p).filter(x=>x.due>=today&&!sensitiveText(x.title)).slice(0,4)
+  .map(({title,due})=>({title,due}))
+}
+
+// One small summary per eligible task. Moving, reopening or deleting a task
+// updates the same record. No separate history or transcript is kept.
+export function eligible(i:Item){
+ return (i.kind==='Task'||i.kind==='Study')&&i.repeat==='Once'&&!i.private&&!sensitiveText([i.title,i.group,i.notes].join(' '))
+}
+function withoutPattern({pattern,...item}:Item){return item}
+export function setLearning(p:Plan,on:boolean):Plan{
+ return {...p,learnPatterns:on,items:on?p.items:p.items.map(withoutPattern)}
+}
+export function observeChanges(p:Plan,next:Plan,now=new Date()):Plan{
+ if(!p.learnPatterns||!next.learnPatterns)return next
+ const previous=new Map(p.items.map(i=>[i.id,i]))
+ const hour=now.getHours()
+ return {...next,items:next.items.map(i=>{
+  const old=previous.get(i.id)
+  if(!old||!eligible(old)||!eligible(i)||old.kind!==i.kind)return i.pattern?withoutPattern(i):i
+  if(old===i)return i
+  const wasDone=done(old,old.date),isDone=done(i,i.date)
+  const pattern={...i.pattern}
+  if(!wasDone&&!isDone&&(i.date>old.date||i.date===old.date&&!!old.time&&i.time>old.time)){
+   pattern.moved=(old.pattern?.moved||0)+1
+  }
+  if(!wasDone&&isDone)pattern.checked=hour<5?'night':hour<12?'morning':hour<17?'afternoon':hour<22?'evening':'night'
+  if(!isDone){delete pattern.checked;delete pattern.actual}
+  return Object.keys(pattern).length?{...i,pattern}:withoutPattern(i)
+ })}
+}
+export function patterns(p:Plan,today=dateKey()){
+ const tasks=p.learnPatterns?p.items.filter(eligible):[]
+ const due=tasks.filter(i=>i.date<=today||done(i,i.date))
+ const completed=due.filter(i=>done(i,i.date))
+ const delayed=tasks.filter(i=>!done(i,i.date)&&(i.pattern?.moved||0)>=2)
+  .sort((a,b)=>b.pattern!.moved!-a.pattern!.moved!)[0]
+ const counts={morning:0,afternoon:0,evening:0,night:0}
+ for(const i of completed)if(i.pattern?.checked)counts[i.pattern.checked]++
+ const leading=Object.keys(counts).find(k=>{
+  const n=counts[k as keyof typeof counts]
+  return n>=3&&n>Object.values(counts).reduce((a,b)=>a+b,0)/2
+ })
+ const times=completed.filter(i=>i.kind==='Study'&&i.pattern?.actual).map(i=>i.pattern!.actual!).sort((a,b)=>a-b)
+ const middle=Math.floor(times.length/2)
+ const typical=times.length>=3?Math.round((times[middle]+times[times.length-1-middle])/2):undefined
+ return {total:due.length,completed:completed.length,leading,delayed,typical,samples:times.length}
+}
+export function studyMinutes(p:Plan){
+ if(hasRule(p.memory,'shortStudy'))return 25
+ if(hasRule(p.memory,'regularStudy'))return 45
+ const typical=patterns(p).typical
+ return typical?Math.min(180,Math.max(10,typical)):45
+}

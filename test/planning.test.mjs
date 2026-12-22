@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {calendarItems,blank,empty,fit,ics,nextAlerts,occurs,planSchema,report,sample,shift} from '../shared/planner.ts'
+import {calendarItems,blank,dateKey,empty,fit,freeSlots,ics,nextAlerts,occurs,planSchema,report,sample,shift} from '../shared/planner.ts'
 import {context,decode,merge,revise,talk} from '../shared/tasky.ts'
 
 const date='2026-12-21',now=new Date(date+'T17:00:00')
@@ -106,4 +106,52 @@ test('calendar rejects impossible dates and times',()=>{
  const p={...empty(),items:[{...blank('Task','2027-02-29'),title:'Test'}]}
  assert.ok(!planSchema.safeParse(p).success)
  assert.throws(()=>planSchema.parse({...p,items:[{...p.items[0],date,time:'25:00'}]}))
+})
+
+test('both study sessions fit around an appointment, including the exact boundaries',()=>{
+ const tomorrow=shift(date,1)
+ const meeting={...blank('Event',tomorrow),title:'Project',time:'18:00',duration:60}
+ const p={...empty(),items:[meeting]}
+ const question='Zaplanuj na jutro dwie sesje nauki ROS po 45 minut w grupie University. Mogę się uczyć wyłącznie między 17:00 a 20:00. Zostaw 15 minut przerwy przed każdym spotkaniem i po każdym spotkaniu. Nie zmieniaj spotkań. Włącz przypomnienia.'
+ const draft=call(question,p)
+ assert.deepEqual(draft.change.items.map(i=>i.time),['17:00','19:15'])
+ assert.ok(draft.change.items.every(i=>i.kind==='Study'&&i.title.startsWith('ROS')&&i.group==='University'&&i.remind&&i.duration===45&&i.date===tomorrow))
+ assert.equal(p.items.length,1)
+ const saved=planSchema.parse(merge(p,draft.change))
+ assert.deepEqual(saved.items[0],meeting)
+ assert.equal(call(question.replace('20:00','19:59'),p).change,undefined)
+ assert.equal(call(question,saved).change,undefined)
+})
+test('English study requests and a recurring appointment from the previous night',()=>{
+ const p={...empty(),items:[{...blank('Event',date),title:'Work',time:'23:30',duration:60,repeat:'Daily'}]}
+ const result=call('Schedule two 45-minute study sessions for ROS tomorrow from 00:00 to 03:00 with a 15-minute buffer.',p)
+ assert.deepEqual(result.change.items.map(i=>i.time),['00:45','01:45'])
+ assert.equal(result.change.items[0].remind,false)
+ assert.deepEqual(freeSlots(p,date,9*60,9*60+29,30,1,0),[])
+ assert.deepEqual(freeSlots(p,date,9*60,9*60+30,30,1,0),['09:00'])
+})
+test('What’s next skips past and completed activities and protects private titles',()=>{
+ const p=sample(date)
+ assert.match(call('What’s next?',p).text,/18:00.*Pick up groceries/)
+ p.items.find(i=>i.time==='18:00').checks.push(date)
+ assert.match(call("What's next?",p).text,/22 Dec.*08:00/)
+ p.items.push({...blank('Medication',date),time:'17:20',title:'Not for chat'})
+ assert.match(call('Co dalej?',p).text,/Prywatne przypomnienie/)
+ assert.doesNotMatch(call('What’s next?',p).text,/Not for chat/)
+})
+test('cloud replies must be proposals, never a claim that the plan was changed',()=>{
+ for(const text of [
+  'Zadanie zostało dodane do planu.', 'Zadanie „Przygotować raport” zostało usunięte z planu.',
+  'Zadanie zaplanowane na jutro.', 'I have removed your meeting.', 'The alarm has been set.'
+ ])assert.throws(()=>decode(JSON.stringify({text,groups:[],items:[]})),/Unconfirmed action/)
+ const proposal={text:'Czy zapisać tę propozycję?',groups:[],items:[{
+  title:'Przygotować raport',group:'University',date:shift(dateKey(),1),time:'14:30',
+  kind:'Task',duration:30,priority:'High',repeat:'Once',remind:true
+ }]}
+ const answer=decode(JSON.stringify(proposal))
+ assert.equal(answer.change.items[0].time,'14:30')
+ assert.equal(answer.change.items[0].priority,'High')
+ delete proposal.items[0].kind
+ assert.throws(()=>decode(JSON.stringify(proposal)))
+ assert.equal(decode('{"text":"Na jaką godzinę ustawić budzik jutro?","groups":[],"items":[]}').change,undefined)
 })
