@@ -12,6 +12,7 @@ import {checkConversation} from './check-conversation.mjs'
 import {checkDialogue} from './check-dialogue.mjs'
 import {mailbox} from './test-mailbox.mjs'
 import {checkBundle} from './check-bundle.mjs'
+import {checkInitiative} from './check-initiative.mjs'
 import {checkPolish} from './check-polish.mjs'
 import {checkIntelligence} from './check-intelligence.mjs'
 import {checkCoach} from './check-coach.mjs'
@@ -166,6 +167,7 @@ try{
  await checkConversation(browser,url,errors)
  await checkCoach(browser,url,errors,smtp)
  await checkIntelligence(browser,url,errors)
+ await checkInitiative(browser,url,errors)
  await checkPolish(browser,url,errors)
  await checkBundle(browser,url,errors)
  await checkReminders(browser,url,errors)

@@ -1,3 +1,4 @@
+.composer button,.thread button{touch-action:manipulation}
 .finance .numbers b {font-size:clamp(16px,2.1vw,28px);overflow-wrap:anywhere}
 .finance .numbers {gap:14px}
 .subtle {color:var(--muted);font-size:13px;margin:10px 0 14px}

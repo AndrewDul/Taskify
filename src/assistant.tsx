@@ -1,10 +1,11 @@
+import {constraints} from '../shared/constraints'
 import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
 import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
 import {knowledge} from '../shared/knowledge'
 import {replacedNotes} from '../shared/memory'
 import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
-import {personal,social,chatStyle,type Support} from '../shared/guidance'
+import {initiative,guidance,personal,social,chatStyle,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
 import {lookup,recallAnswer,recalledNote,followMemory} from '../shared/recall'
@@ -54,7 +55,7 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
- revision:number;
+ interrupted:boolean;revision:number;
  emailStatus:'off'|'available'|'enabled';editItem:(i:Item)=>void;advice:number;onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
@@ -62,7 +63,7 @@ type Props={
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
@@ -167,6 +168,10 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   if(!active||!scroll.current)return
   scroll.current.scrollTop=scroll.current.scrollHeight
  },[messages,proposal,dialog,busy,active,survey,step,editing])
+ useLayoutEffect(()=>{
+  if(active&&proposal&&!editing&&document.activeElement===area.current&&window.matchMedia('(max-width: 940px), (pointer: coarse)').matches)
+   area.current?.blur()
+ },[active,proposal,editing])
  useEffect(()=>{
   if(!active||!window.visualViewport)return
   const viewport=window.visualViewport
@@ -178,6 +183,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
    root.classList.toggle('typing',keyboard)
    if(keyboard)root.style.setProperty('--visible-height',viewport.height+'px')
    else root.style.removeProperty('--visible-height')
+   if(scroll.current&&!scroll.current.contains(document.activeElement))scroll.current.scrollTop=scroll.current.scrollHeight
   }
   const root=stage.current?.closest('main')
   update()
@@ -192,6 +198,27 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   if(!me)setTone(reaction)
   log(prev=>appendTurn(prev,{text,me,omit}))
  }
+ const invitation=useRef<{pl:boolean,plan:Plan}|undefined>(undefined)
+ useEffect(()=>{
+  if(!active||interrupted||messages.length||dayOpen||survey||step||menu||prompt||busy||listening||proposal||missing||support||dialog||follow||pick||routine||reviewState||helpOffer||p.suggestions!=='on')return
+  const check=()=>{
+   if(document.hidden||document.activeElement===area.current||document.querySelector('.shade')||invitation.current)return
+   const now=new Date(),pl=lang.code==='pl-PL'
+   try{
+    const key='tasky.offer.'+(signed?'account':'guest')
+    if(sessionStorage.getItem(key)===dateKey(now))return
+    const text=initiative(p,now,pl)
+    if(!text)return
+    sessionStorage.setItem(key,dateKey(now))
+    invitation.current={plan:p,pl}
+    add(text,false,true)
+    suggest(pl?['Tak, pomóż','Nie teraz']:['Yes, help','Not now'])
+   }catch{return}
+  }
+  const timer=setTimeout(check,1800)
+  const again=setInterval(check,60000)
+  return ()=>{clearTimeout(timer);clearInterval(again)}
+ },[p,active,interrupted,messages.length,dayOpen,survey,step,menu,prompt,busy,listening,proposal,missing,support,dialog,follow,pick,routine,reviewState,helpOffer,lang.code,signed])
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
  function present(result:Reply,pl:boolean){
   explanation.current=result.explanation
@@ -214,7 +241,13 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   const result=askReview([feedback],lang.code==='pl-PL')
   setReview(result.next);present(result,result.pl)
  },[feedback])
+ const committing=useRef(false)
  async function apply(){
+  if(committing.current)return
+  committing.current=true
+  try{await saveDraft()}finally{committing.current=false}
+ }
+ async function saveDraft(){
   if(!proposal||busy||editing)return
   if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
   for(const item of proposal.items||[]){
@@ -244,7 +277,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   wait(false)
  }
  async function run(value:string,shortcut=false){
-  const input=value.trim().normalize('NFC');if(!input||busy)return
+  const input=value.trim().normalize('NFC');if(!input||busy||committing.current)return
   const q=missing||routine||reviewState||pick||dialog||follow?input:repairInput(conversationalInput(input))
   if(!shortcut){
    set('')
@@ -252,6 +285,20 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   }
   setDayOpen(false)
   showMenu(false);puzzle(false);react(undefined)
+  const invitationNow=invitation.current
+  if(invitationNow){
+   invitation.current=undefined
+   suggest(undefined)
+   const reply=clean(q).replace(/[.!?]$/,'')
+   const accept=/^(tak|tak,? pomoz|yes|yes,? help|ok)$/.test(reply)
+   if(accept||/^(nie|nie teraz|no|not now)$/.test(reply)){
+    const {pl,plan}=invitationNow
+    add(input,true,true)
+    if(accept&&p===plan)present(guidance(p,new Date(),pl),pl)
+    else add(accept?(pl?'Plan się zmienił. Sprawdź go ponownie.':'Your plan changed. Check it again.'):(pl?'Jasne. Dzisiaj już nie zapytam.':'Sure. I won’t ask again today.'),false,true)
+    return
+   }
+  }
   const confirm=!!proposal&&(exact(q,lang.save)||/^(tak|ok|yes|save|zapisz|zatwierdz|zatwierdź|apply)[.!]?$/i.test(q))
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
@@ -281,7 +328,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
    }
    const remembered=!proposal&&!missing&&timelineTurn(input,p)
    if(remembered){add(input,true,true);present(remembered,remembered.pl);return}
-   const interruption=!proposal&&!missing&&(multiDay(q,p)??disruption(q,p))
+   const interruption=!proposal&&!missing&&(constraints(q,p)??multiDay(q,p,new Date(),pulse)??disruption(q,p))
    if(interruption){add(input,true,true);present(interruption,interruption.pl);return}
    const turn=requestTurn(q,p,new Date(),proposal,missing)
    if(turn){puzzle(!!turn.missing);setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
@@ -479,6 +526,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  invitation.current=undefined
   localTurns.current=[]
   entity.current=undefined
   calendar.current=undefined
@@ -591,7 +639,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
        onFocus={()=>setDayOpen(false)} onClick={()=>setDayOpen(false)}
        onChange={e=>set(e.target.value)}
        onKeyDown={e=>{
-        if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){
+        if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){
          e.preventDefault();void run(prompt)
         }
        }}

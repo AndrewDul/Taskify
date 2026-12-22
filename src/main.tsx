@@ -11,6 +11,7 @@ import {conflictCount,horizon,planIssue,sameSchedule} from '../shared/schedule'
 import {merge} from '../shared/tasky'
 import {profileName,observeChanges} from '../shared/memory'
 import {MemoryPanel,ProjectList} from './memory'
+import {foregroundAlerts} from '../shared/reminders'
 import {promptLine} from '../shared/guidance'
 import {reviewable} from '../shared/coach'
 import {dueCheck} from '../shared/wellbeing'
@@ -150,18 +151,24 @@ function Planner({user,guest,initial}:Workspace){
   }
   const msg=(e:Event)=>flash((e as CustomEvent).detail)
   window.addEventListener('keydown',handle);window.addEventListener('taskify',msg)
-  const syncOnResume=()=>{if(native&&!document.hidden)void refresh(current.current,false)}
-  document.addEventListener('visibilitychange',syncOnResume)
-  const timer=setInterval(()=>{
+  const dueSince=foregroundAlerts()
+  let disposed=false
+  const checkAlerts=()=>{
    setToday(dateKey());tick(when())
-   const last=Number(sessionStorage.lastCheck)||Date.now()-10000,time=Date.now();sessionStorage.lastCheck=String(time)
-   const upcoming=nextAlerts(current.current,Math.max(time-65000,last),Infinity,time)
+   const upcoming=dueSince(current.current)
    if(upcoming.length)flash(upcoming.map(a=>a.title).join(' · '))
    for(const a of upcoming){
-    if(!standalone&&!pushEnabled()&&localStorage.foreground&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Taskify',{body:a.title,icon:'/icon192.png',tag:a.id}))
+    if(!standalone&&!pushEnabled()&&localStorage.foreground&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>{if(!disposed)return r.showNotification('Taskify',{body:a.title,icon:'/icon192.png',tag:a.id})}).catch(()=>{})
    }
-  },12000)
-  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',syncOnResume);window.removeEventListener('keydown',handle);window.removeEventListener('taskify',msg)}
+  }
+  const syncOnResume=()=>{
+   if(document.hidden)return
+   checkAlerts()
+   if(native)void refresh(current.current,false).catch(()=>flash('Device reminders need a refresh.'))
+  }
+  document.addEventListener('visibilitychange',syncOnResume)
+  const timer=setInterval(checkAlerts,12000)
+  return ()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',syncOnResume);window.removeEventListener('keydown',handle);window.removeEventListener('taskify',msg)}
  },[])
  useEffect(()=>{
   if(!focus)return
@@ -494,7 +501,7 @@ function Planner({user,guest,initial}:Workspace){
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?'Collapse sidebar':'Expand sidebar'} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
   <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||area?.name||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
  </div>
- <Assistant revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant interrupted={!!(popup||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}
