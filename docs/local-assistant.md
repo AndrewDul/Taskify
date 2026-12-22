@@ -1,6 +1,16 @@
 # Local conversation, memory and planning
 
-## Latest local checks
+## Current dialogue and language review
+
+Tasky recognises selected misspellings in questions and scheduling commands. These rules leave draft confirmations alone. A message such as “Zmieńmy temat. Jak zacząć naukę fotografii?” starts a new dialogue immediately. The earlier messages remain visible but are left out of the next prompt. Approved memory stays available unless the user requests a reply without memory. The command does not silently approve a pending draft. Tasky also distinguishes a question about learning to speak English from an explicit request to answer in English. When asked for one practical tip, the local model gets a shorter output instruction. It can still suggest several actions.
+
+On this computer the 100 bilingual cases passed again, with all 200 turns routed to the expected language. Mean input before instructions was 316 bytes. Median latency was 331 ms and p95 was 2,136 ms during concurrent local checks. These times include direct answers and model switching. We also checked the 24 longer dialogue turns and the ten local model prompts.
+
+Run `node scripts/check-open-chat.mjs` for three additional conversations about photography, a book club and autumn leaves. The script prints the fictional dialogue for review. Check whether the answer reflects the changed constraint, whether it is a reasonable length, and whether it carries details across unrelated topics. A pass only checks routing, topic boundaries and the absence of unexpected edits. The models can still recommend a camera setting the phone does not have or put several suggestions into one sentence.
+
+Run `node scripts/audit-copy.mjs` for a local inventory of text in the client, shared modules and server. It produced 216 JSX text entries, 60 literal labels and 1,857 candidate strings in 59 files. These are occurrences, including technical text and fragments. The inventory cannot identify every runtime string or verify a translation. All 39 dictionaries have distinct save and cancel actions. Polish dialogue now covers budget labels, progress, changes of plan, chat clearing and speech input failures. The wider workspace still uses English in forms, navigation, accessibility labels and recovery messages.
+
+## Previous local checks
 
 The same bilingual test that previously passed 94 cases now passed all 100 on this computer. All 200 turns selected the expected language. Of these, 120 used generation. Median response time was 292 ms and the 95th percentile was 1,221 ms, including direct replies. Mean input before instructions stayed at 317 bytes. These numbers describe a single local run.
 

@@ -2,11 +2,21 @@
 
 A useful test is to agree on a deadline, talk about other things, correct the deadline and ask for a plan in a new conversation. Tasky should use the correction, respect existing appointments and ask about any missing details. Clearing a chat should leave only information the user chose to keep.
 
+## Finding notes in larger plans
+
+Active notes, the keyword index and the timeline have separate snapshots. They are held in weak maps keyed by the plan object and remain local to the process. They are rebuilt as needed after loading a different plan. The active list also checks the current day and confirmation dates, so a fact can expire without a new save. A change to a project title, an open topic or a note invalidates the keyword list. Editing an archived entry invalidates the timeline.
+
+In a synthetic local comparison we created 2,000 notes, one containing “teatr”. We requested the active notes and the single search result, alternating builds for 13 pairs. First reads took 146 and 72 ms respectively. Median time across the next 12 pairs fell from about 87 ms to 0.18 ms. This measures just the two functions on one machine. Language generation, database access and network time are excluded. Comparing the input arrays still takes work proportional to their length.
+
+The recovery test uses 5,000 tasks, 2,000 notes and 10,000 check-ins. It simulates a failed final write, confirms the damaged source survives, retries and rejects a stale writer. Browser coverage uses 5,000 tasks and confirms that searching, completing and reloading the final entry leaves all the others intact.
+
 ## Changing circumstances
 
 Tasky can propose a new home or job from a direct statement such as “I just moved to York” or “Zaczęłam pracę jako grafik”. Confirmation replaces the matching current fact. Only an enabled history keeps its previous value. Asking where you used to live reads the previous entry, and “And before that?” steps back again. An expired note still needs review before Tasky can use it as current context.
 
-“Moja siostra lubi teatr” needs one active, confirmed relationship. When several people match, Tasky asks for a name. “Moja siostra już nie lubi teatru” can only remove an interest after confirmation and an exact match of the stored interest after case and accent folding. Different grammatical forms may require manual review. A follow-up about interests uses the person identified in the preceding answer. No new relationship is inferred from shared interests.
+“Moja siostra lubi teatr” needs one active, confirmed relationship. When several people match, Tasky asks for a name. A reply such as “Chodzi mi o Olę” selects one unambiguous match for the previous statement. Tasky rechecks the current role before offering a change. Switching topics, clearing chat or replacing the plan discards this clarification.
+
+“Moja siostra już nie lubi teatru” can match “Ola lubi teatr”. Tasky compares known grammatical forms and requests confirmation before removing a single matching note. Unknown forms and multiple matching notes need review. A follow-up about interests uses the person identified in the preceding answer. No new relationship is inferred from shared interests.
 
 After recalling the current main goal, a direct creative follow-up can pass its title to the local model as a single line of history. This excludes previous goals and unrelated turns. The usual planner context still depends on the question and the account. “Without memory” skips that history. A goal from the archive cannot supply the title.
 

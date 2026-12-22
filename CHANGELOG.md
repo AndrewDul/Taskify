@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Everyday conversation and large plans
+
+- Clarify an ambiguous relative, recognise common Polish interest forms and follow a change of language or subject. Repair selected typos in commands and questions while preserving the original message.
+- Reuse recently checked notes within one plan. Refresh the results when notes or dates change. Respect requests to leave memory out of personal fact and relationship replies.
+- Keep long search results and task lists responsive by rendering them in batches. Searching without Polish accent marks finds matching titles, groups and notes.
+- Reduce repeated glass effects when opening desktop settings and moving the sidebar. Localise more Polish chat messages, including speech errors and budget previews.
+
 ### Touch controls and personal history
 
 - Give task controls more room and keep the layout save button in reach while scrolling. Move the desktop chat shortcut to the toolbar and reuse the glass backdrop when opening settings.

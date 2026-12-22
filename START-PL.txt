@@ -6,6 +6,12 @@ Przy konflikcie zapisu możesz zachować edycję lub pobrać propozycję przed
 odświeżeniem. Jeżeli plan gościa jest nieczytelny, pobierz oryginał i przywróć
 wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan.
 
+W wyszukiwarce możesz wpisać „lodz”, aby znaleźć „Łódź”.
+Jeśli Tasky zapyta, o którą osobę chodzi, podaj imię w następnej wiadomości.
+Żeby przejść do innego tematu, napisz np. „Zmieńmy temat. Jak robić zdjęcia
+telefonem?”. Nowe pytanie nie korzysta z wcześniejszych wypowiedzi.
+Zatwierdzone notatki zostają w pamięci. Możesz poprosić o odpowiedź bez pamięci.
+
 Na komputerze skrót Ask Tasky znajdziesz na górnym pasku modułu.
 W ustawieniach układu przewijaj listę nad przyciskiem Save layout.
 Po przeprowadzce możesz napisać „Przeprowadziłem się do Gdańska”.

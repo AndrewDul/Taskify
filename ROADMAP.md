@@ -12,7 +12,9 @@ The browser planner is available as a local preview. These are planned checks an
 
 ## Before a hosted pilot
 
-- **Local conversation.** Review fluency and helpfulness with human readers. Test inflected interests and names that differ by a single letter in independent dialogues.
+- **Local conversation.** Review open dialogue samples with human readers. Measure how often short answers respect the requested length and how reliably a new constraint changes the next reply.
+- **Language coverage.** Review the source inventory against the rendered forms. Translate remaining English-only workspace strings and check assistive labels for each supported locale.
+- **Large plans.** Measure sustained scrolling through every row and recovery from real device storage pressure. The synthetic quota test cannot reproduce all browser storage policies.
 - **Interface.** Repeat the [layout measurements](docs/ux-audit.md) on physical phones and desktops. Check long translated labels, enlarged fonts, a real keyboard and frame timing with hardware acceleration.
 
 - **Accounts and synchronisation.** Test edits from two devices, offline changes, conflict recovery, account deletion and restoring a backup.

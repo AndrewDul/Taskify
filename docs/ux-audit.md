@@ -1,5 +1,30 @@
 # Taskify · audyt interfejsu
 
+## Etap XIII · listy i animacje
+
+Powtórzyliśmy 252 kontrole w siedmiu rozmiarach. Wśród 4 877 wystąpień kontrolek nie znaleźliśmy przycisku lub pola z bokiem poniżej 24 px, widocznych przecięć ani zakrytych środków po przewinięciu. Pozostało 14 par o odstępie poniżej 4 px. Pomiary dotyczą danych testowych. Nie obejmują wszystkich rozmiarów czcionek i tłumaczeń.
+
+Wyszukiwanie i lista zadań wyświetlają kolejne partie po 80 wpisów. Wyszukiwarka sprawdza cały plan niezależnie od liczby wyrenderowanych wierszy. W teście z 5 000 zadaniami przewinięcie listy i przejście klawiaturą do ostatniego widocznego wiersza wczytały dalsze pozycje. Fraza „lodz koncowa” odnalazła „Łódź końcowa” na końcu planu. Po wykonaniu zadania i odświeżeniu zmienił się tylko wskazany wpis. Przy wyłączonej obsłudze IntersectionObserver pozostaje pełna lista.
+
+Przy otwieraniu okna na komputerze ograniczyliśmy powielanie filtrów szkła pod rozmytym tłem. Widok zadań przy 1440 × 900 px był identyczny w porównaniu zrzutów przed i po zmianie. W ustawieniach średnia bezwzględna różnica składowej koloru wyniosła 0,077 w skali 0–255. Różnica przekroczyła 5 w około 0,4% składowych. Układ i styl szkła pozostały takie same.
+
+W pierwszej próbie na komputerze przy ustawieniach odnotowaliśmy 17 długich odstępów na 76 przed zmianą oraz 15 na 120 po niej. Przy przełączaniu panelu liczba wzrosła z 4 na 146 do 11 na 145. Dlatego w trakcie zmiany szerokości panelu zatrzymujemy na krótko animację sieci i ograniczamy rozmywanie przycisków. Test po zakończeniu przejścia sprawdza, czy stan tymczasowy zniknął i animacja działa.
+
+Poniżej wyniki końcowego porównania z poprzednim etapem. Uruchomiliśmy trzy pary prób w Chromium bez okna, odwracając kolejność w drugiej parze. Próg długiej przerwy między wywołaniami requestAnimationFrame wynosił 50,1 ms. To pomiar na jednym komputerze, przy zmiennym obciążeniu. Wersja mobilna korzystała z emulacji.
+
+| Okno | Czynność | Długie / wszystkie przed | Długie / wszystkie po | Maksimum przed → po (ms) |
+| --- | --- | ---: | ---: | ---: |
+| 390 × 844 | Spoczynek | 0 / 156 | 0 / 156 | 16,8 → 16,8 |
+| 390 × 844 | Odpowiedź czatu | 1 / 166 | 0 / 172 | 100 → 33,4 |
+| 390 × 844 | Ustawienia | 0 / 153 | 0 / 163 | 50,1 → 33,4 |
+| 390 × 844 | Panel boczny | 0 / 154 | 0 / 165 | 33,5 → 16,8 |
+| 1440 × 900 | Spoczynek | 0 / 156 | 0 / 156 | 16,8 → 16,8 |
+| 1440 × 900 | Odpowiedź czatu | 0 / 167 | 0 / 170 | 33,4 → 50,0 |
+| 1440 × 900 | Ustawienia | 6 / 122 | 0 / 132 | 66,7 → 50,1 |
+| 1440 × 900 | Panel boczny | 0 / 202 | 0 / 211 | 50,0 → 33,4 |
+
+W całej końcowej próbie liczba przerw przekraczających próg spadła z 7 na 1276 do 0 na 1325. Maksimum przy odpowiedzi czatu na komputerze wzrosło do 50 ms, mimo poprawy 95. percentyla. Wcześniejsza próba przy innym obciążeniu pokazała wyraźnie dłuższe przerwy. Wynik nie gwarantuje stałej płynności na innych urządzeniach.
+
 ## Etap XII · wyniki po poprawkach
 
 W tym samym zestawie 36 stanów i siedmiu rozmiarów okna przeszło 252 z 252 prób. Sprawdziliśmy Chromium na danych demonstracyjnych. W tym przebiegu liczba pomiarów spadła o cztery, ponieważ na najwęższych ekranach skrót do wyczyszczenia wersji demonstracyjnej ustępuje miejsca narzędziom. Dostęp do tej czynności pozostaje w ustawieniach.
