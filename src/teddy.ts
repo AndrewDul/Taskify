@@ -1,6 +1,13 @@
 // The front of the plush is a textured relief. Coordinates use a 440-unit
 // reference square. Only small head turns are allowed because there is no back view.
-export type Mood='idle'|'listening'|'thinking'|'reply'|'cheer'
+export type Mood='idle'|'listening'|'send'|'thinking'|'reply'|'cheer'
+const gestures=['look','tilt','stretch','doze'] as const
+type Gesture=typeof gestures[number]
+export const gestureSeconds=2.2
+export function pickGesture(previous?:Gesture){
+ const choices=gestures.filter(gesture=>gesture!==previous)
+ return choices[Math.floor(Math.random()*choices.length)]
+}
 const clamp=(a:number)=>Math.max(0,Math.min(1,a))
 const ease=(a:number)=>{const t=clamp(a);return t*t*(3-2*t)}
 const sq=(x:number)=>x*x
@@ -16,20 +23,28 @@ const surface=Array.from({length:(side+1)**2},(_,n)=>{
  return {x,y,z:Math.max(skull+glass,ear),head,arm}
 })
 
-export function pose(mood:Mood,age:number,blink=0){
+export function pose(mood:Mood,age:number,blink=0,gesture?:Gesture){
  const thinking=mood==='thinking',listening=mood==='listening'
  const active=ease(age/.18)
  const reply=mood==='reply'?Math.sin(clamp(age/.93)*Math.PI):0
  const happy=mood==='cheer'?Math.sin(clamp(age/1.68)*Math.PI):0
- const nod=reply*Math.sin(age*7.4)
+ const send=mood==='send'?Math.sin(clamp(age/.51)*Math.PI):0
+ const idle=mood==='idle'?Math.sin(clamp(age/gestureSeconds)*Math.PI)**2:0
+ const look=gesture==='look'?idle*Math.sin(age*3.8):0
+ const tilt=gesture==='tilt'?idle:0
+ const stretch=gesture==='stretch'?idle:0
+ const doze=gesture==='doze'?idle:0
+ const track=listening?active*Math.sin(age*5):0
+ const nod=reply*Math.sin(age*7.4)-send*.85
  return {
-  yaw:active*(thinking?-.108+.04*Math.sin(age*3):listening?.052:0)+happy*.06*Math.sin(age*8),
-  pitch:active*(thinking?-.077:listening?.056:0)+nod*.084,
-  roll:active*(thinking?-.075:listening?.05:0)+happy*.09*Math.sin(age*8)-reply*.04,
-  gazeX:active*(thinking?-7+4*Math.sin(3*age):listening?2:0),
-  gazeY:active*(thinking?-5:listening?4:0)+nod*2,
-  blink:clamp(blink),happy,reply,
-  jump:happy*18*Math.abs(Math.sin(5.6*age))
+  yaw:active*(thinking?-.108+.04*Math.sin(age*3):listening?-.125:0)+track*.027+happy*.06*Math.sin(age*8)+look*.17-tilt*.055,
+  pitch:active*(thinking?-.077:listening?.108:0)+nod*.11+doze*.125-stretch*.07,
+  roll:active*(thinking?-.075:listening?-.085:0)+happy*.09*Math.sin(age*8)-reply*.04+tilt*.175+look*.04-doze*.09,
+  gazeX:active*(thinking?-7+4*Math.sin(3*age):listening?-8:0)+track*3+look*10-tilt*5,
+  gazeY:active*(thinking?-5:listening?8:0)+nod*4-stretch*5+doze*5,
+  blink:clamp(Math.max(blink,doze*1.15)),happy,reply,
+  lift:happy+stretch+send*.65,
+  jump:happy*18*Math.abs(Math.sin(5.6*age))+send*24
  }
 }
 type Pose=ReturnType<typeof pose>
@@ -92,8 +107,8 @@ export function renderTeddy(source:Uint8ClampedArray,textureSize:number,size:num
   for(let i=0;i<surface.length;i++){
    const {x,y,z,head,arm}=surface[i],dx=x-220,dy=y-192
    const rx=dx*cy+z*sy,ry=dy*cp+(z*cy-dx*sy)*sp
-   px[i]=scale*(x+head*(rx*cr-ry*sr-dx)+arm*Math.sign(dx)*p.happy*9)
-   py[i]=scale*(y+head*(rx*sr+ry*cr-dy)-arm*p.happy*12)
+   px[i]=scale*(x+head*(rx*cr-ry*sr-dx)+arm*Math.sign(dx)*p.lift*10)
+   py[i]=scale*(y+head*(rx*sr+ry*cr-dy)-arm*p.lift*14)
   }
   const step=side+1
   for(let y=0;y<side;y++)for(let x=0;x<side;x++){
