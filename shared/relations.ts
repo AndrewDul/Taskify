@@ -1,3 +1,4 @@
+import {namedRelative} from './life.ts'
 import {activeMemory,briefKey,clean,linkKey,namedTopics,topicMatcher,readLink,sensitiveText} from './memory.ts'
 import {dateKey,done,scheduled,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
@@ -38,7 +39,11 @@ function relatedPlan(p:Plan,names:string[],today:string,notes:string[]){
 // Local model only. Resolve fresh edges against the current plan on every request.
 export function relationContext(p:Plan,query:string){
  if(sensitiveText(query))return []
- const rows=links(activeMemory(p))
+ const notes=activeMemory(p)
+ const relatives=clean(query).match(/\b(?:moj|moja|mojego|mojej|my) [a-z]+\b/g)?.flatMap(part=>namedRelative(notes,part))||[]
+ if(relatives.length>1)return []
+ if(relatives.length===1)query+=' '+relatives[0].split(' · ')[1]
+ const rows=links(notes)
  const g=graph(rows)
  const hits=namedTopics(query,[...g.aliases.keys()])
  const ids=[...hits].slice(0,3).map(name=>g.resolve(name))
@@ -80,10 +85,13 @@ export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):
  const projectNames=projects(rows)
  const names=[...new Map(rows.filter(person).map(r=>[clean(r.from),r.from])).values()]
  const asked=member?.[1]||interest?.[1]||likes?.[1]||works?.[1]||connections?.[1]||personQuery?.[1]||''
- const name=asked.replace(/^(?:projekcie |projektu |projekt |project )/,'')
+ const relatives=likes||works||personQuery?namedRelative(notes,asked):[]
+ if(relatives.length>1)return {pl,text:t('Kogo masz na myśli? ','Who do you mean? ')+relatives.map(n=>n.split(' · ')[1]).join(', ')}
+ const targetName=relatives.length?clean(relatives[0].split(' · ')[1]):asked
+ const name=targetName.replace(/^(?:projekcie |projektu |projekt |project )/,'')
  const possible=names.filter(n=>pl?personNames(n).has(name):same(name,n)||clean(n).split(' ')[0]===name)
- const project=member||projectNames.some(n=>same(name,n))||name!==asked
- if(personQuery&&name!==asked&&notes.some(n=>briefKey(n)===name))return
+ const project=member||projectNames.some(n=>same(name,n))||name!==targetName
+ if(personQuery&&name!==targetName&&notes.some(n=>briefKey(n)===name))return
  if(personQuery&&!possible.length&&!projectNames.some(n=>same(name,n)))return
  if(last&&follow&&!rows.some(r=>same(r.from,last.name)||same(r.to,last.name)))return {pl,text:t('Nie widzę już tego powiązania.','I can no longer find that connection.')}
  if(!follow&&!project&&!interest&&possible.length>1)return {pl,text:t('O którą osobę pytasz? ','Which person do you mean? ')+possible.join(', ')}

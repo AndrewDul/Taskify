@@ -8,15 +8,30 @@ export type RecallThread={key:string,index:number,pl:boolean}
 type Response=Reply&{pl:boolean,thread?:RecallThread}
 const roles='siostra|brat|mama|tata|partner|partnerka|przyjaciel|przyjaciolka|kolega|kolezanka|mentor|mentorka|sister|brother|mother|father|partner|friend|colleague|mentor'
 const family=new RegExp('^([a-z]+(?: [a-z]+)?) (?:to (?:moj|moja)|is my) ('+roles+')$')
+const aliases=[
+ ['siostra','siostry','siostre','siostrze','sister'],['brat','brata','bratu','brother'],
+ ['mama','mamy','mame','mamie','mother'],['tata','taty','tate','tacie','father'],
+ ['przyjaciel','przyjaciela','przyjaciolka','przyjaciolki','friend'],
+ ['kolega','kolegi','kolezanka','kolezanki','colleague'],['partner','partnera','partnerka','partnerki'],
+ ['mentor','mentora','mentorka','mentorki']
+]
+export function namedRelative(notes:string[],query:string){
+ const word=clean(query).match(/^(?:moj|moja|mojego|mojej|my) ([a-z]+)$/)?.[1]
+ if(!word)return []
+ const terms=aliases.find(group=>group.includes(word))
+ if(!terms)return []
+ return notes.filter(n=>lifeKey(n).startsWith('life-person-')&&!sensitiveText(n)&&terms.includes(clean(n.split(' · ')[2])))
+}
 // Resolve only explicit references to approved facts. Avoid guessing between namesakes.
 export function lifeContext(p:Plan,query:string){
  const s=clean(query)
  if(sensitiveText(s)||/\b(?:bez pamieci|bez moich danych|without memory|ignore my preferences)\b/.test(s))return []
  const notes=activeMemory(p).filter(n=>lifeKey(n)&&!sensitiveText(n))
  const people=notes.filter(n=>lifeKey(n).startsWith('life-person-'))
+ const related=s.match(/\b(?:moj|moja|mojego|mojej|my) [a-z]+\b/g)?.flatMap(fragment=>namedRelative(people,fragment))||[]
  const matches=people.filter(n=>{
-  const [,name,role]=n.split(' · ')
-  return namedTopics(s,[clean(name),clean(role)]).size>0
+  const [,name]=n.split(' · ')
+  return related.includes(n)||namedTopics(s,[clean(name)]).size>0
  })
  const context=matches.length===1?matches:[]
  for(const n of notes){

@@ -5,11 +5,21 @@ import {writeNote} from '../shared/memory.ts'
 import {lifeTurn,lifeContext} from '../shared/life.ts'
 import {timelineTurn} from '../shared/timeline.ts'
 import {correctedWording,localInput} from '../server/local-model.mjs'
+import {relationContext,relationTurn} from '../shared/relations.ts'
 import {guestContext} from '../shared/guest-context.ts'
 test('literal follow-up preserves unrelated text and whole words',()=>{
  assert.equal(correctedWording('Zamień Łódź na Gdańsk',['Tasky: Łódź i Łódźka']),'Gdańsk i Łódźka')
  assert.equal(correctedWording('Replace Star with Moon',['Tasky: Stardust']),undefined)
  assert.equal(correctedWording('Replace Star with Moon',['User: Star']),undefined)
+})
+test('a family reference resolves interests across languages but asks about ambiguity',()=>{
+ const p={...empty(),memory:['Relacja · Ola · siostra','Ola lubi astronomię','Marek lubi muzykę']}
+ assert.match(relationTurn('Co lubi moja siostra?',p).text,/astronom/)
+ assert.match(relationTurn('What does my sister like?',p).text,/astronom/)
+ assert.deepEqual(relationContext(p,'Pomysl na prezent dla mojej siostry'),['Ola lubi astronomię'])
+ const q={...p,memory:p.memory.concat('Relacja · Ewa · siostra')}
+ assert.match(relationTurn('Co lubi moja siostra?',q).text,/Ola, Ewa/)
+ assert.deepEqual(relationContext(q,'My sister wants an idea'),[])
 })
 const today='2026-05-13'
 const ask=(p,s,thread)=>lifeTurn(s,p,thread,today)
