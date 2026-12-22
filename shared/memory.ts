@@ -90,14 +90,32 @@ export function relevance(text:string,query:Set<string>){
  for(const word of terms(text))if(query.has(word))score+=word.length>=5?3:2
  return score
 }
+// Match whole names, keeping short names and numbers that general keyword
+// ranking drops. Prefer the longest matching name at each position.
+export function namedTopics(text:string,names:string[]){
+ const words=(s:string)=>clean(s).match(/[\p{L}\p{N}]+/gu)||[]
+ const tokens=words(text),matches=new Set<string>()
+ const candidates=names.map(name=>({name,parts:words(name)})).filter(x=>x.parts.length)
+  .sort((a,b)=>b.parts.length-a.parts.length)
+ for(let pos=0;pos<tokens.length;pos++){
+  const match=candidates.find(({parts})=>parts[0]===tokens[pos]&&parts.every((part,n)=>part===tokens[pos+n])&&
+   !/^\d+$/.test(tokens[pos+parts.length]||''))
+  if(match){matches.add(match.name);pos+=match.parts.length-1}
+ }
+ return matches
+}
 // Only a small, relevant selection of previously approved notes reaches a model.
-export function relevantNotes(notes:string[],query:string){
- const words=terms(query)
+export function relevantNotes(notes:string[],query:string,followUp=''){
+ const names=notes.map(briefKey).filter((key):key is string=>!!key)
+ let matches=namedTopics(query,names)
+ if(!matches.size&&!/\b(?:projekt\w*|project)\b/.test(clean(query)))matches=namedTopics(followUp,names)
+ const focus=(query+' '+followUp).trim()
+ const words=terms(focus)
  return notes.filter(note=>!sensitiveText(note)&&!profileName([note])).map((note,i)=>{
   const key=briefKey(note)
-  const score=key?(relevance(key,words)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)
+  const score=key?(matches.has(key)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)
   return {note,i,score}
- }).filter(x=>!query||x.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,5).reverse().map(x=>x.note)
+ }).filter(x=>!focus||x.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,5).reverse().map(x=>x.note)
 }
 export function planningContext(p:Plan,query=''){
  const today=dateKey()

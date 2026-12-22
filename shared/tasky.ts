@@ -1,7 +1,7 @@
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
 import {z} from 'zod'
-import {blank,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
+import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
 import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,studyMinutes,terms} from './memory.ts'
@@ -336,11 +336,12 @@ export function context(p:Plan,query='',followUp=''){
  const words=terms(focus)
  const day=when(clean(query),today)
  const byDate=(a:Item,b:Item)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)
+ const overnight=new Set(carried(p,day).filter(i=>!done(i,shift(day,-1))))
  const eligible=p.items
   .filter(i=>!i.private&&!sensitiveText(i.title+' '+i.group)&&scheduled(i)&&i.kind!=='Medication')
-  .filter(i=>i.repeat==='Once'?i.date>=today&&!done(i,i.date):!i.end||i.end>=today)
+  .filter(i=>overnight.has(i)||(i.repeat==='Once'?i.date>=today&&!done(i,i.date):!i.end||i.end>=today))
  const ranked=eligible.map(i=>{
-  const onDate=occurs(i,day)&&!done(i,day)
+  const onDate=overnight.has(i)||occurs(i,day)&&!done(i,day)
   const fixed=onDate&&!!i.time
   const score=(fixed?100:onDate?10:0)+relevance(i.title+' '+i.group,words)*5+(i.priority==='High'?2:0)
   return {i,score,fixed}
@@ -352,7 +353,7 @@ export function context(p:Plan,query='',followUp=''){
   .map(({title,group,date,time,duration,priority,repeat,end})=>({title,group,date,time,duration,priority,repeat,...end?{end}:{}}))
  const groups=p.groups.filter(g=>!sensitiveText(g)).map(g=>({g,score:relevance(g,words)}))
   .sort((a,b)=>b.score-a.score).slice(0,10).map(x=>x.g)
- return {today,localTime:clock(now.getHours()*60+now.getMinutes()),groups,preferences:relevantNotes(p.memory,focus),
+ return {today,localTime:clock(now.getHours()*60+now.getMinutes()),groups,preferences:relevantNotes(p.memory,query,followUp),
   projects:planningContext(p,focus),schedule,...eligible.length>limit?{partialSchedule:true}:{}}
 }
 export function modelInput(p:Plan,prompt:string,history:unknown){

@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeftClose,PanelLeftOpen,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
 import {blank,calendarItems,correctDate,listDate,dateKey,done,empty,finishAt,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,sample,scheduled,shift} from '../shared/planner'
-import {carried} from '../shared/planner'
+import {carried,removeItem} from '../shared/planner'
 import {formatDuration} from './duration'
 import {conflictCount,horizon,planIssue,sameSchedule} from '../shared/schedule'
 import {merge} from '../shared/tasky'
@@ -187,7 +187,7 @@ function Planner({user,guest,initial}:Workspace){
   return ok
  }
  async function remove(i:Item){
-  if(await confirmAction('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?','Delete')&&await change({...p,items:items.filter(x=>x.id!==i.id)})){flash('Deleted');close()}
+  if(await confirmAction('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?','Delete')&&await change(removeItem(p,i.id))){flash('Deleted');close()}
  }
  async function toggle(i:Item,d:string){
   const k=i.repeat==='Once'?i.date:d

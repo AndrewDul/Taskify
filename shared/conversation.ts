@@ -1,4 +1,4 @@
-import {briefKey,clean,memoryRequest,profileName,relevance,requestsMemory,sensitiveText,terms} from './memory.ts'
+import {briefKey,clean,memoryRequest,namedTopics,profileName,relevance,requestsMemory,sensitiveText,terms} from './memory.ts'
 import {dateKey} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
@@ -14,9 +14,12 @@ function safe(text:string){
   &&!/^(\d+|tak|nie|yes|no|ok|apply|anuluj|cancel)[.!]?$/i.test(line)
   &&!/(?:nie zapamietuj|nie zapisuj|prywatne|do not (?:save|remember)|don['’]t (?:save|remember)|keep this private)/.test(clean(line))
 }
+function namedProject(line:string){
+ return clean(line).match(/\b(?:projekt\w*|project)\s+([\p{L}\d-]+(?: +[\p{L}\d-]+){0,10}?)\s+(?:to|jest|is|ma|has|deadline|due|termin)\b/u)?.[1]
+}
 function keyFor(line:string){
  const s=clean(line)
- const project=s.match(/\b(?:projekt\w*|project)\s+([a-z0-9-]+)/)?.[1]
+ const project=namedProject(s)??s.match(/\b(?:projekt\w*|project)\s+([a-z0-9-]+(?: +\d+)?)\b/)?.[1]
  return project&&deadline.test(s)?'due/'+project:s
 }
 function latest(lines:string[]){
@@ -103,7 +106,11 @@ export function decisionDraft(chat:Chat,query:string,memory:string[]):Reply|null
  const prior=previous?.split('\n').slice(1)||[]
  const label=(pl?'Ustalenia':'Decisions')+' · '+subject
  const entries=lines(chat).filter(line=>line.startsWith('User: ')&&safe(line)).map(line=>line.slice(6).trim())
-  .filter(s=>clean(s).includes(name)&&facts.test(clean(s))&&!relative.test(clean(s))&&!/[?\r\n]/.test(s)&&s.length<=299-label.length)
+  .filter(s=>facts.test(clean(s))&&!relative.test(clean(s))&&!/[?\r\n]/.test(s)&&s.length<=299-label.length)
+  .filter(s=>{
+   const explicit=namedProject(s)
+   return explicit?explicit===name:namedTopics(s,[name,...memory.flatMap(m=>briefKey(m)||[])]).has(name)
+  })
  if(!entries.length)return {text:pl?'Nie widzę ustaleń z nazwą tego tematu. Podaj nazwę i konkretne ustalenie, np. termin z datą.':'I need a statement naming the topic, such as a deadline with a date.'}
  const chosen:string[]=[]
  let remaining=300-label.length

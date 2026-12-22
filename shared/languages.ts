@@ -66,7 +66,7 @@ export function detectLanguage(raw:string,preferred=''){
    const found=list.find(term=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Hangul}]/u.test(term)?s.includes(term):(' '+s+' ').includes(' '+term+' '))
    if(found)rank+=key==='identity'||key==='tired'?18:found===s?10:key==='hello'?5:3
   }
-  if(lang.code==='pl-PL'&&/\b(jak|co|jestem|moje|mam|ustaw|zadanie|zaplanuj|chce|nauki|zmeczony|zmeczona|spalem|spalam|padam|czesc|jutro|prosze|ile|pokaz|dodaj|przesun|rachunki|zapamietaj|finanse|wydalem|wydalam|zarabiam|wydatki)\b/.test(s))rank+=5
+  if(lang.code==='pl-PL'&&/\b(jak|co|jestem|moje|mam|ustaw|zadanie|zaplanuj|chce|nauki|zmeczony|zmeczona|spalem|spalam|padam|czesc|jutro|prosze|ile|pokaz|dodaj|przesun|rachunki|zapamietaj|finanse|wydalem|wydalam|zarabiam|wydatki|termin projektu|ustalilismy)\b/.test(s))rank+=5
   if(lang.code==='en-GB'&&/\b(what|i'm|my|i am|please|show|plan my|i have|bills|can you)\b/.test(s))rank+=4
   if(rank>score||rank===score&&rank>0&&lang.code===preferred){best=lang;score=rank}
  }

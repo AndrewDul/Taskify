@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {blank,dateKey,empty,shift} from '../shared/planner.ts'
+import {blank,dateKey,empty,monday,shift} from '../shared/planner.ts'
 
 export async function checkModules(browser,url,errors){
  const context=await browser.newContext({serviceWorkers:'block',locale:'en-GB'})
@@ -16,7 +16,10 @@ export async function checkModules(browser,url,errors){
  const night={...blank('Event',past),title:'Night shift',time:'23:00',duration:120}
  const week={...blank('Event',shift(tomorrow,7)),title:'Private appointment',private:true,time:'15:30'}
  const other={...blank('Event',week.date),title:'Meeting',time:'18:00'}
- const data={...empty(),learnPatterns:true,items:[study,night,week,other],lastTasks:[study.id]}
+ const target=monday(past)===past?today:monday(past)
+ const blocker={...blank('Event',target),title:'Calendar conflict',time:'14:30'}
+ const movable={...blank('Event',past),title:'Movable event',time:'14:30'}
+ const data={...empty(),learnPatterns:true,items:[study,night,week,other,blocker,movable],lastTasks:[study.id]}
  await page.goto(url)
  await page.evaluate(p=>{localStorage.guest=JSON.stringify(p);localStorage.started='yes'},data)
  await page.reload()
@@ -54,10 +57,15 @@ export async function checkModules(browser,url,errors){
  await button('Reopen Control lab').waitFor()
  await click('Week')
  const dest=page.locator('.gridDates button:not(.selected)').first()
- await page.locator('.row').filter({hasText:'Control lab'}).dragTo(dest)
+ const source=page.locator('.row').filter({hasText:movable.title})
+ await source.dragTo(dest)
+ const warning=page.locator('dialog.question')
+ await warning.getByRole('button',{name:'Cancel'}).click()
+ assert.equal((await stored()).items.find(i=>i.id===movable.id).date,past)
+ await page.locator('.row').filter({hasText:study.title}).dragTo(dest)
  await button('Undo last change').waitFor()
  const dragged=(await stored()).items.find(i=>i.id===study.id)
- assert.notEqual(dragged.date,past)
+ assert.equal(dragged.date,target)
  assert.deepEqual(dragged.checks,[dragged.date])
  assert.equal(dragged.pattern.actual,270)
  await click('Undo last change')
@@ -81,7 +89,6 @@ export async function checkModules(browser,url,errors){
  await field('Minutes').fill('30')
  await page.getByRole('combobox',{name:'Repeat',exact:true}).selectOption('Weekly')
  await click('Save')
- const warning=page.locator('dialog.question')
  assert.match(await warning.innerText(),/appointments: 2/)
  assert.doesNotMatch(await warning.innerText(),/Private appointment/)
  await warning.getByRole('button',{name:'Cancel'}).click()
@@ -170,6 +177,12 @@ export async function checkModules(browser,url,errors){
   await field('Ask Tasky').fill(text)
   await click('Send message')
  }
+ await ask('Przypomnij mi o spotkaniu jutro o 12:00')
+ await page.locator('.draftCard button').first().click()
+ await field('Data').fill(past)
+ await click('Zmień szkic')
+ await page.getByText(/Wybierz przyszły termin/).waitFor()
+ await page.reload()
  await ask('Wydałem 25 zł na obiad')
  await page.getByText(/Podaj kwotę w funtach/).waitFor()
  assert.equal(await page.locator('.draftCard').count(),0)

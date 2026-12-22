@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {blank,done,empty,fit,freeSlots,listDate,nextAlerts,onDay,planSchema,shift} from '../shared/planner.ts'
+import {blank,done,empty,fit,freeSlots,listDate,nextAlerts,onDay,planSchema,removeItem,shift} from '../shared/planner.ts'
 import {conflictCount,itemIssue,overlaps,planIssue} from '../shared/schedule.ts'
 import {observeChanges,patterns,projectProgress,recall} from '../shared/memory.ts'
 import {overview,replan,suggestTask} from '../shared/day.ts'
@@ -32,6 +32,20 @@ test('date corrections preserve one completion, actual minutes and project progr
  assert.ok(done(off.items[0],date))
 })
 function planWithChecks(p,checks){return {...p,items:p.items.map(i=>({...i,checks}))}}
+
+test('removing linked items keeps the project and recorded purchase without dangling links',()=>{
+ const task=at('10:00'),shopping={...blank('Shopping',day),title:'Cable'}
+ const expense={...blank('Expense',day),title:'Cable',value:1200,purchase:shopping.id}
+ const project={kind:'Goal',title:'Workshop',due:day,steps:[task.id]}
+ const p={...plan(task,shopping,expense),lastTasks:[task.id],projects:[project]}
+ const saved=planSchema.parse(removeItem(removeItem(p,task.id),shopping.id))
+ assert.deepEqual(saved.projects,[{...project,steps:[]}])
+ assert.deepEqual(saved.lastTasks,[])
+ assert.equal(saved.items[0].value,1200)
+ assert.equal(saved.items[0].purchase,undefined)
+ assert.equal(p.projects[0].steps[0],task.id)
+ assert.equal(p.items[2].purchase,shopping.id)
+})
 
 test('day planning, rescheduling and study use the same overnight and touching boundaries',()=>{
  const night=at('23:00',{private:true,date:shift(day,-1),duration:720})

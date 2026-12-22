@@ -33,6 +33,12 @@ With Planning patterns enabled, Tasky looks at up to twelve eligible completed s
 
 ## Conversation and project decisions
 
+The current tab holds at most 59 visible messages. Up to 24 older short user statements can survive in temporary context when they contain planning facts and pass the privacy filters. Clearing chat removes both lists. The current unapproved proposal is separate and can still be resumed or discarded. A reload discards temporary conversation state.
+
+Decision notes use the full project name, including numbers. For example, “ROS” and “ROS 2” can have separate deadlines. When preparing model input, an explicitly named topic takes priority over topics in recent conversation. A direct question about a named decision looks up that name locally. This is text matching and can still miss aliases or ambiguous wording.
+
+Project progress and the recent tasks shortcut refer to task identifiers. Removing a task clears those links while retaining the project, even after its last step is removed. Undo restores the links. An expense recorded from the shopping list stays in Finance when the shopping item is deleted. Overnight activities can be relevant on both dates, subject to the same privacy filters.
+
 Try “Termin projektu Latarnia to 2027-06-09.” followed by “Zapamiętaj ustalenia o projekcie Latarnia”. Review the candidate, approve, clear chat and ask “Co ustaliliśmy o projekcie Latarnia?”. English commands include “Remember decisions about project Lighthouse” and “What did we agree about project Lighthouse?”. A named lookup uses local rules. An unknown topic returns no saved decisions.
 
 The chat displays up to 59 messages and keeps up to 24 earlier user statements with planning cues in the tab. Clear chat drops both. A pending draft can still be reviewed separately. A decision note uses the user's own short statements containing the named topic. It skips questions, private turns and common relative dates. The new note replaces the previous note for that topic only after approval. Review the preview carefully, especially for multiple deadlines or ambiguous dates. Edit or delete the result in Memory. Clear the current chat as well to remove any mentions from temporary context.

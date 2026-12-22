@@ -30,6 +30,8 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 ### Chat
 
+- Kept similarly named projects separate in decision notes and model context. Updated task links in memory and goals after deleting an entry.
+
 - Kept one Tasky above the message box and added idle gestures and reactions to typing and sending.
 - Added a small network orb beside replies to show when Tasky is checking a request, answering or confirming a save.
 - Added a shortcut menu, sleep, pointer tracking, a clock glance and a puzzled gesture.

@@ -24,6 +24,8 @@ When a bundled dependency changes, check its upstream licence, update the packag
 
 For local browser regression tests, build the app, install the matching Chromium with `npx playwright-core install chromium` if needed, then run `npm run test:browser`. The script uses a separate browser context, a temporary database and synthetic data. It does not use a live model.
 
+These scenarios cover concurrent saves, account changes, date corrections, calendar dragging, actual study minutes, conflicts, reminder validation, shopping, bills, savings goals and memory. The memory check follows a correction through chat clearing, reload and deletion, then checks a renamed group, focus completion and project progress. The HTTP test checks simultaneous alert payloads without contacting a push provider.
+
 The planner workflow runs on pull requests and updates to the default branch. Windows and Linux jobs use Node.js 24, install from the lockfile, run the offline tests and synthetic memory comparison, then build the browser and standalone versions. The Windows profile test runs on Windows only. The workflow has read-only repository access and uses no provider credentials. Live AI tests remain manual.
 
 If the live conversation fails, the test reports whether the provider was reached and whether the response contained structured data. A successful HTTP status alone does not prove that a proposal passed local validation. Keep the fixture fictional and check both the language and the proposed calendar entries.

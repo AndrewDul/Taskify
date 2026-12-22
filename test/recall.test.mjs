@@ -7,6 +7,33 @@ import {appendTurn,chatHistory,compactHistory,decisionDraft,emptyChat} from '../
 const say=(chat,text,me=true,omit=false)=>appendTurn(chat,{text,me,omit})
 const save='Zapamiętaj ustalenia o projekcie Latarnia'
 const query='Co ustaliliśmy o projekcie Latarnia?'
+test('similarly named projects keep distinct deadlines in drafts, compressed history and model context',()=>{
+ const first='Termin projektu ROS to 2028-01-15'
+ const second='Termin projektu ROS 2 to 2028-04-15'
+ const chat=say(say(emptyChat(),first),second)
+ let p=empty()
+ for(const [name,statement] of [['ROS',first],['ROS 2',second]]){
+  const r=decisionDraft(chat,'Zapamiętaj ustalenia o projekcie '+name,p.memory)
+  assert.equal(r.change.memory,'Ustalenia · '+name+'\n'+statement)
+  p=approve(p,r.change)
+ }
+ assert.equal(chatHistory(chat,'Jakie są terminy?').length,2)
+ assert.deepEqual(context(p,'Zaplanuj ROS 2','Wczoraj ROS').preferences,[p.memory[1]])
+ assert.deepEqual(context(p,'Plan na projekt ROS','ROS 2').preferences,[p.memory[0]])
+ for(const name of ['ROS 3','ROSA','Orion']){
+  assert.deepEqual(context(p,'Kiedy kończymy projekt '+name+'?','ROS').preferences,[])
+ }
+ assert.equal(decisionDraft(say(emptyChat(),second),'Zapamiętaj ustalenia o projekcie ROS',[]).change,undefined)
+})
+test('only public overnight work reaches the next day model context',()=>{
+ const date=shift(dateKey(),-1)
+ const overnight={...blank('Event',date),title:'Night shift',time:'23:00',duration:120}
+ const hidden={...blank('Study',date),title:'Quiet time',time:'21:00',duration:240,private:true}
+ const p={...empty(),items:[overnight,hidden]}
+ assert.deepEqual(context(p,'Plan today').schedule.map(i=>i.title),['Night shift'])
+ overnight.checks=[date]
+ assert.deepEqual(context(p,'Plan today').schedule,[])
+})
 test('a clear date triggers a local offer, never a silent change or a hidden calendar entry',()=>{
  const today=new Date('2027-03-20T08:00')
  const p=empty()

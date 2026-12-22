@@ -6,11 +6,11 @@ import {lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,st
 
 type OpenGroup=(group:string)=>void
 export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,forget?:(project:Project)=>void}){
- return <div className="projectList">{p.projects?.map(project=>{
+ return <div className="projectList">{p.projects?.map((project,index)=>{
   const {completed,total,next}=projectProgress(p,project)
   const Icon=project.kind==='Trip'?Plane:Milestone
   const due=formatDay(project.due,{day:'numeric',month:'short',year:'numeric'})
-  return <div className="memoryRow" key={project.steps[0]}>
+  return <div className="memoryRow" key={project.steps[0]??'empty-'+index}>
    <Icon/>
    <div className="memoryBody">
     <strong>{project.title}</strong>
