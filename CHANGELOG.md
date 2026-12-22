@@ -4,6 +4,12 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Touch controls and personal history
+
+- Give task controls more room and keep the layout save button in reach while scrolling. Move the desktop chat shortcut to the toolbar and reuse the glass backdrop when opening settings.
+- Review a change of home or job, ask about earlier entries and follow up on a relative’s interests. Keep names in short Polish and English edits.
+- Exercise a fictional leap year of bills, savings, study, reminders and moves, reloading the guest plan each month.
+
 ### Conversation and everyday organisation
 
 - Review several supported personal facts together. Resolve conflicting statements and correct a recently recalled goal or habit.

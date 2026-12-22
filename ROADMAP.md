@@ -12,8 +12,8 @@ The browser planner is available as a local preview. These are planned checks an
 
 ## Before a hosted pilot
 
-- **Local conversation.** Resolve the remaining Polish name changes. Extend the bilingual check with independently written dialogues and human ratings of fluency and helpfulness.
-- **Interface.** Review small touch targets, sticky controls and long frames with the owner before visual changes. Repeat the [layout measurements](docs/ux-audit.md) on actual devices.
+- **Local conversation.** Review fluency and helpfulness with human readers. Test inflected interests and names that differ by a single letter in independent dialogues.
+- **Interface.** Repeat the [layout measurements](docs/ux-audit.md) on physical phones and desktops. Check long translated labels, enlarged fonts, a real keyboard and frame timing with hardware acceleration.
 
 - **Accounts and synchronisation.** Test edits from two devices, offline changes, conflict recovery, account deletion and restoring a backup.
 - **Reminders and email.** Verify SMTP delivery with a real provider once configured. Test background notifications on physical phones and record what happens after a reboot. Local checks cover SMTP on loopback and an Android emulator.

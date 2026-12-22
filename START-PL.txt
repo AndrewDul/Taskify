@@ -6,6 +6,12 @@ Przy konflikcie zapisu możesz zachować edycję lub pobrać propozycję przed
 odświeżeniem. Jeżeli plan gościa jest nieczytelny, pobierz oryginał i przywróć
 wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan.
 
+Na komputerze skrót Ask Tasky znajdziesz na górnym pasku modułu.
+W ustawieniach układu przewijaj listę nad przyciskiem Save layout.
+Po przeprowadzce możesz napisać „Przeprowadziłem się do Gdańska”.
+Sprawdź i zatwierdź propozycję. Poprzedni wpis będzie dostępny, jeśli
+przed zmianą włączysz historię pamięci.
+
 1. Jeśli używasz paczki ZIP, rozpakuj cały folder. Uruchom Launch-Taskify.cmd.
    Wymagany jest Node.js 24. Ten komputer ma już odpowiednią wersję.
    Nie zamykaj okna podczas korzystania z aplikacji.

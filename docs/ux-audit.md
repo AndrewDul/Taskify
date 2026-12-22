@@ -1,6 +1,47 @@
 # Taskify · audyt interfejsu
 
-## Zakres i sposób pomiaru
+## Etap XII · wyniki po poprawkach
+
+W tym samym zestawie 36 stanów i siedmiu rozmiarów okna przeszło 252 z 252 prób. Sprawdziliśmy Chromium na danych demonstracyjnych. W tym przebiegu liczba pomiarów spadła o cztery, ponieważ na najwęższych ekranach skrót do wyczyszczenia wersji demonstracyjnej ustępuje miejsca narzędziom. Dostęp do tej czynności pozostaje w ustawieniach.
+
+| Miara | Przed | Po |
+| --- | ---: | ---: |
+| Wystąpienia kontrolek | 4 881 | 4 877 |
+| Bok poniżej 24 px | 484 | 0 |
+| Pary w odległości od 0 do poniżej 4 px | 582 | 14 |
+| Pary przecinających się prostokątów przed uwzględnieniem przewijania | 148 | 131 |
+| Widoki z początkowo zakrytym środkiem kontrolki | 39 | 34 |
+| Kontrolki nadal niedostępne po przewinięciu do środka | 0 | 0 |
+| Widoczne przecięcia po uwzględnieniu granic przewijania | brak pomiaru | 0 |
+
+W edytorze szkicu przy szerokości 320 px przycisk dodawania ma 38 × 39 px. Wcześniej miał 20,5 × 34 px. Pole trafienia znacznika wykonania zadania ma 42 × 42 px na telefonie i 40 × 40 px na komputerze. W panelu bocznym, kalendarzu i przełącznikach dodaliśmy odstępy. Skrót Ask Tasky znajduje się na górnym pasku modułu na komputerze. W konfiguracji przestrzeni lista i przycisk zapisu mają osobne obszary. Rozmowa przewija się nad polem wpisywania.
+
+W 20 widokach prostokąty nadal przecinają się w pełnych współrzędnych dokumentu. Nowy pomiar ogranicza każdy z nich do widocznej części okna i kontenerów przewijania. Nie wykazał przecięć większych niż 1 px na obu osiach. Pozostałe małe odległości dotyczą rozwiniętych suwaków samopoczucia, konfiguracji przestrzeni i szkicu. Test sprawdza też środek początkowo zasłoniętej kontrolki po przewinięciu. Nie ocenia każdego punktu dotyku ani czytelności wszystkich tekstów. W całym zestawie nie było poziomego przepełnienia ani przyciętych przycisków według kryteriów poniżej.
+
+Po kompilacji uruchom `node scripts/audit-layout.mjs` i osobno `node scripts/audit-layout.mjs --motion`. Audyt zatrzymuje się z błędem m.in. przy widocznym przecięciu, polu poniżej 24 px, niedostępnym środku po przewinięciu lub przycisku dodawania poniżej 38 px. Pełny test przeglądarkowy sprawdza również ograniczenie ruchu przy 320 × 568 px.
+
+## Etap XII · animacje
+
+Usunęliśmy powtarzane rozmycie z okien i ich przycisków. Nadal widać szkło oraz rozmycie tła pod oknem. Animacje sieci wstrzymują się po jego otwarciu i wznawiają po zamknięciu.
+
+Pierwsza osobna próba dała niestabilne wyniki. Przy 1440 × 900 najdłuższa przerwa w ustawieniach wyniosła 250 ms. W pobliżu pomiaru występowało też duże obciążenie komputera innymi procesami. Aby porównać wersje, uruchomiliśmy kompilacje sprzed i po zmianach w tej samej sesji Chromium, na tym samym serwerze testowym, w osobnych kontekstach. Dla każdego rozmiaru wykonaliśmy po trzy pary prób, odwracając kolejność w środkowej parze. Próg długiego odstępu między wywołaniami requestAnimationFrame to 50,1 ms. Kolumna p95 przedstawia zakres 95. percentyla z trzech prób.
+
+| Okno | Czynność | p95 przed (ms) | p95 po (ms) | Długie / wszystkie przed | Długie / wszystkie po |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 390 × 844 | Spoczynek | 16,7 | 16,8 | 0 / 156 | 0 / 157 |
+| 390 × 844 | Odpowiedź czatu | 16,7–16,8 | 16,7–16,8 | 0 / 171 | 0 / 171 |
+| 390 × 844 | Ustawienia | 33,3–33,4 | 16,8 | 0 / 147 | 0 / 165 |
+| 390 × 844 | Panel boczny | 16,7 | 16,8 | 0 / 166 | 0 / 164 |
+| 1440 × 900 | Spoczynek | 16,7–16,8 | 16,7–16,8 | 0 / 156 | 0 / 156 |
+| 1440 × 900 | Odpowiedź czatu | 33,3–33,4 | 16,8–33,3 | 0 / 145 | 0 / 167 |
+| 1440 × 900 | Ustawienia | 66,6–66,7 | 50,0 | 12 / 123 | 4 / 125 |
+| 1440 × 900 | Panel boczny | 33,3–33,4 | 33,3–33,4 | 0 / 207 | 0 / 200 |
+
+W ustawieniach na komputerze najdłuższy odstęp w próbach porównawczych spadł z 83,3 do 66,7 ms. Nadal zdarzają się wyraźne opóźnienia. W obu wersjach zakończyliśmy wszystkie 48 pomiarów animacji. Końcowa kontrola wielkości przycisku prawidłowo zgłosiła starszą wersję z wysokością 34 lub 35 px. Nowa miała 39 px we wszystkich sześciu próbach. Wyniki dotyczą Chromium bez okna i emulowanych wymiarów ekranu. Warto je powtórzyć na telefonie i komputerze z akceleracją sprzętową.
+
+W dodatkowej serii obejmującej wyłącznie nową wersję przy otwieraniu ustawień na komputerze 11 ze 116 odstępów przekroczyło próg, a maksimum wyniosło 66,8 ms. W pozostałych siedmiu kombinacjach nie było przekroczeń. Wynik 4 ze 125 z porównania nie jest stałą gwarancją płynności.
+
+## Etap XI · pomiar przed poprawkami
 
 W Chromium sprawdziliśmy 36 stanów w siedmiu rozmiarach okna. Pomiary objęły 4 881 wystąpień aktywnych kontrolek. Ten sam przycisk może wystąpić w wielu widokach. Test działa na danych demonstracyjnych i w osobnej sesji przeglądarki, w języku angielskim. Wymiary podano w pikselach CSS.
 
