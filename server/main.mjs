@@ -115,7 +115,7 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/local'&&write){
   if(!b.consent||typeof b.prompt!=='string'||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
   const plan=u?plans.read(u):planSchema.parse(b.plan)
-  const history=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,350)):[]
+  const history=Array.isArray(b.history)?b.history:[]
   const {reply,tokens}=await infer(plan,b.prompt,history)
   if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),tokens)
   return ok(reply)
@@ -175,7 +175,8 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/ask'){
   if(!hasAI||b.consent!==true)return fail(503,'Cloud AI is off.')
   if(limit('ai',12)||limit('user'+uid,5))return fail(429,'Please slow down.')
-  const prompt=String(b.prompt).slice(0,900)
+  if(typeof b.prompt!=='string'||b.prompt.length>900)return fail(400,'Check the prompt length.')
+  const prompt=b.prompt
   if(sensitiveText(prompt))return fail(400,'Use private reminders.')
   const result=await cloudReply(cloud,plans.read(u),prompt,b.history)
   track(0,0,result.tokens)

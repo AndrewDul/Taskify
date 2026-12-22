@@ -33,6 +33,15 @@ TASKIFY   /   Wersja lokalna na Windows
    jeśli regularnie odhaczasz sesje rano lub wieczorem. Potwierdź lub odrzuć.
    „Pomóż mi zacząć” szuka 10 minut na pierwszy krok po kilku przesunięciach.
 
+   Pamięć ustaleń po zamknięciu czatu
+   „Termin projektu Latarnia to 2027-06-09.”
+   „Zapamiętaj ustalenia o projekcie Latarnia”
+   Sprawdź krótką notatkę i zatwierdź. Po Clear chat zapytaj
+   „Co ustaliliśmy o projekcie Latarnia?”. Zmienisz lub usuniesz ją w Memory.
+
+   Przy aktualizacji zamknij starsze serwery Taskify i wykonaj prywatną kopię
+   całego folderu .taskify. Starsza wersja nie odczyta pamięci po nowym zapisie.
+
    Na telefonie otwórz menu w prawym górnym rogu. Today pokazuje plan
    dnia. Dotknij pola tekstowego, żeby wrócić do rozmowy.
    W Memory możesz zmienić lub usunąć zatwierdzone ustalenia. Clear chat

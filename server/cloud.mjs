@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {context,decode,instructions,sensitiveText} from '../shared/tasky.ts'
+import {modelInput,decode,instructions,sensitiveText} from '../shared/tasky.ts'
 
 export const model='@cf/openai/gpt-oss-120b'
 export const profileName='workers-ai.dpapi'
@@ -51,12 +51,12 @@ export async function requestAI(config,body){
  const text=result.output_text||result.output?.filter(part=>part.type==='message')
   .flatMap(part=>part.content||[]).filter(part=>part.type==='output_text').map(part=>part.text).join('')
  if(!text?.trim())throw Error('Empty model response.')
- return {text,tokens:Number(result.usage?.total_tokens)||0}
+ return {text,tokens:Number(result.usage?.total_tokens)||0,inputTokens:Number(result.usage?.input_tokens)||0}
 }
+export const cloudInstructions=instructions+'\nUse the recent conversation in order. Follow corrections. Keep all proposals tentative. Respond directly with the requested JSON. Reasoning: low.'
 export async function cloudReply(config,plan,prompt,history){
  if(!prompt?.trim()||sensitiveText(prompt))throw Error('Use local commands.')
- const recent=Array.isArray(history)?history.slice(-12).map(x=>String(x).slice(0,350)).filter(x=>!sensitiveText(x)):[]
- const input=JSON.stringify({data:context(plan,prompt),recent,request:prompt})
- const result=await requestAI(config,{instructions:instructions+'\nUse the recent conversation in order. Follow corrections. Keep all proposals tentative. Respond directly with the requested JSON. Reasoning: low.',input,max_output_tokens:2600})
+ const input=modelInput(plan,prompt,history)
+ const result=await requestAI(config,{instructions:cloudInstructions,input,max_output_tokens:2600})
  return {reply:decode(result.text,prompt,plan),tokens:result.tokens}
 }

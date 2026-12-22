@@ -1,5 +1,5 @@
 import {blank,dateKey,done,fit,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
-import {activeProjects,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,studySuggestion,wellbeingText} from './memory.ts'
+import {activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,studySuggestion,wellbeingText} from './memory.ts'
 import {feedback,hasRule} from './feedback.ts'
 import type {Reply} from './tasky.ts'
 
@@ -165,6 +165,11 @@ export function organise(raw:string,p:Plan,now:Date,dialog?:Question):Reply|null
  const s=clean(raw.trim().replace(/^tasky[ ,!]+/i,''))
  const today=dateKey(now)
  if(dialog&&!/^(?:tasky |dodaj |ustaw |utworz |zapamietaj |add |set |remember |plan my day|co (?:mam|pamietasz)|what (?:is|do|are) )/.test(s))return continuePlanning(dialog,raw,p,now)
+ const about=s.match(/^(co ustalilismy|co pamietasz|what did we (?:agree|decide)|what do you remember) (?:o |dla |about |for )(?:projekcie |projektu |project )?(.+?)[?.!]?$/)
+ if(about&&about[2]!=='mnie'&&about[2]!=='me'){
+  const note=p.memory.find(m=>briefKey(m)===about[2])
+  return {text:note||(/^co /.test(s)?'Nie mam zapisanych ustaleń dla tego tematu.':'I have no saved decisions for this topic.')}
+ }
  if(memoryRequest(s))return {text:recall(p,!/^what|^show/.test(s),/cele|goals/.test(s))}
  if(/^(?:do czego (?:mamy )?wrocic|otwarte tematy|what should we revisit|open topics)\b/.test(s)){
   return {text:p.openTopics?.join('\n')||(/^(open|what)/.test(s)?'No open topics.':'Nie ma otwartych tematów.')}

@@ -31,6 +31,14 @@ With Planning patterns enabled, Tasky looks at up to twelve eligible completed s
 
 “What do I put off?” identifies a task moved at least twice. “Help me start” looks for a ten-minute gap today or tomorrow, including private appointments in the conflict check. The proposed task waits for confirmation. Switching learning off erases observations. Approved preferences remain editable in Memory.
 
+## Conversation and project decisions
+
+Try “Termin projektu Latarnia to 2027-06-09.” followed by “Zapamiętaj ustalenia o projekcie Latarnia”. Review the candidate, approve, clear chat and ask “Co ustaliliśmy o projekcie Latarnia?”. English commands include “Remember decisions about project Lighthouse” and “What did we agree about project Lighthouse?”. A named lookup uses local rules. An unknown topic returns no saved decisions.
+
+The chat displays up to 59 messages and keeps up to 24 earlier user statements with planning cues in the tab. Clear chat drops both. A pending draft can still be reviewed separately. A decision note uses the user's own short statements containing the named topic. It skips questions, private turns and common relative dates. The new note replaces the previous note for that topic only after approval. Review the preview carefully, especially for multiple deadlines or ambiguous dates. Edit or delete the result in Memory. Clear the current chat as well to remove any mentions from temporary context.
+
+The browser, local model server and cloud client use a common context builder. Short exchanges stay together. Longer ones retain the last four lines and up to six earlier lines ranked for relevance within a 1,850-character history budget. The budget is measured in characters, not model tokens. The planner selects up to five notes and four active projects. The calendar starts with ten entries and expands for busy days up to sixty. It favours timed appointments on the requested date and marks an incomplete selection. The final overlap check uses the full plan, including private appointments, before presenting a task proposal.
+
 ## Limits
 
 Account data lives on the local server. Guests use browser storage. No third-party memory service is required. The existing request-size limit still applies. A word-based search can miss paraphrases, especially across languages. Filters cannot recognise every private detail. Deployment, simultaneous editing on several devices and a production security review are separate work.
