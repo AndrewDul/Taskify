@@ -19,6 +19,12 @@ A useful test is to agree on a deadline, talk about other things, correct the de
 4. Learn only from eligible activity after opt-in. Give the current request priority over a saved preference and a saved preference priority over an observed pattern.
 5. Compare like-for-like fictional requests using provider-reported input tokens. Check details in the reply separately. A shorter request alone does not demonstrate correct recall.
 
+## Storage and upgrades
+
+The local server keeps account notes and topics in SQLite pages of up to 32 entries per row. The primary key selects one account and orders its pages. Each encrypted page is bound to its account and position. The encrypted plan contains counts, tasks and project references. Calendar-only edits reuse existing memory pages. A stale revision or a failed write rolls back the entire change. Removing an account cascades to its pages.
+
+Existing accounts are read in their original format until the next successful save. Before upgrading, stop all older launchers sharing the folder and back up the complete private data folder while the server is stopped. Keep the backup private. Older builds cannot read the new split format. Restore the matching backup to roll back. Never run old and new servers against the same database.
+
 ## Limits
 
 Account data lives on the local server. Guests use browser storage. No third-party memory service is required. The existing request-size limit still applies. A word-based search can miss paraphrases, especially across languages. Filters cannot recognise every private detail. Deployment, simultaneous editing on several devices and a production security review are separate work.

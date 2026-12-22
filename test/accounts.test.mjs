@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
+import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -41,6 +42,12 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  const plan=merge(start,talk('Yes',start,new Date(),'',offer.dialog).change)
  assert.equal(plan.projects.length,1)
  await request('state',{rev:0,plan},a.cookie)
+ const db=new DatabaseSync(join(folder,'planner.db'),{readOnly:true})
+ try{
+  const pages=db.prepare('SELECT box FROM tasky_memory').all()
+  assert.equal(pages.length,1)
+  assert.ok(!Buffer.from(pages[0].box).includes('my private plan'))
+ }finally{db.close()}
  await request('state',{rev:0,plan:empty()},a.cookie,409)
  await request('activity',{message:true},a.cookie)
  await request('ask',{consent:true,prompt:'Hi'},a.cookie,503)
