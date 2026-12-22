@@ -16,6 +16,12 @@ Tasky sits above the right edge of the composer, including on the welcome screen
 
 The [network orb](../src/neural.tsx) pulses lilac while waiting and turns blue when Tasky replies. A confirmed save flashes mint and a validation warning flashes amber. Older replies remain silver. The visual cues never delay a reply or block typing. With reduced motion enabled, the character stays still and the orb changes colour without pulsing.
 
+## Bills and spending
+
+Finance shows the selected month. A named bill has an amount in pounds, a first due date, an optional end date and an optional reminder. Payment marks belong to individual dates. A monthly charge on the last few days of the month moves to the last available day in a shorter month. Ending a series and adding a new one preserves earlier prices. Editing a series changes it throughout.
+
+Keep only unlisted amounts in Other fixed costs. The monthly total uses the higher of the spending estimate and the sum of purchases, named charges and other fixed costs. Marking a charge paid does not add an expense. Reminders hide the bill name. Ask “Show my bills” or “Dodaj rachunek za internet £35 co miesiąc 15 dnia” to review records or create a draft.
+
 ## Where data lives
 
 **Guest workspace.** Plans and approved notes use local browser storage without additional encryption. Each browser origin has separate guest data. A different port can therefore show a different guest workspace.

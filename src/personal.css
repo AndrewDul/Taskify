@@ -1,0 +1,12 @@
+.finance .numbers b {font-size:clamp(16px,2.1vw,28px);overflow-wrap:anywhere}
+.finance .numbers {gap:14px}
+.subtle {color:var(--muted);font-size:13px;margin:10px 0 14px}
+.billRow .meta {flex-wrap:wrap}
+.paid {color:#91d5b7}
+.late {color:#f2b99b}
+.billOther {display:block;text-align:left;padding:10px 0}
+.finance details {margin:16px 0}
+.finance summary {cursor:pointer}
+.finance .rowBody strong,.billOther {overflow-wrap:anywhere}
+.finance .head,.finance .line {row-gap:10px}
+@media(max-width:740px){.finance .numbers {grid-template-columns:repeat(2,minmax(0,1fr))}.finance .full {padding:16px}}
