@@ -4,7 +4,7 @@ import {ArrowUpRight,Check,Milestone,Pencil,Plane,Plus,Trash2,X} from 'lucide-re
 import {dateKey,formatDay,type Plan,type Project} from '../shared/planner'
 import {matches} from '../shared/recall'
 import {recallSimilar} from './device'
-import {lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
+import {lastTasks,patterns,projectProgress,writeNote,replacedNotes,searchMemory,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
 
 type OpenGroup=(group:string)=>void
 export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,forget?:(project:Project)=>void}){
@@ -37,7 +37,7 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
   return ()=>{current=false;clearTimeout(timer)}
  },[query,signed,p])
  const {exact,more}=matches(p,query,related?.query===query&&related.p===p?related.results:[])
- const hits=new Set([...exact,...more])
+ const hits=new Set([...exact,...more,...searchMemory(p,query)])
  const show=(s:string)=>!query.trim()||hits.has(s)
  const recent=lastTasks(p)
  const stats=patterns(p)
@@ -50,8 +50,10 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
   e.preventDefault()
   if(!value.trim())return
   if(sensitiveText(value))return showError('Keep private health, security and financial details out of planner memory.')
-  const memory=remember(p.memory.filter((_,i)=>i!==editing),value)
-  if(await change({...p,memory}))start(null)
+  const old=editing===null?undefined:p.memory[editing]
+  const other=replacedNotes(p,value).filter(n=>n!==old)
+  if(other.length&&!await confirmAction('Replace the following notes?\n'+other.join('\n'),'Replace'))return
+  if(await change(writeNote(p,value,old)))start(null)
  }
  return <div className="stack memoryPanel">
   <p className="hint">Clearing the chat keeps your approved notes, goals and tasks. {signed?'Saved with your account on the local server.':'Guest data stays in this browser, without encryption.'}</p>
@@ -71,7 +73,7 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
    <span className="memoryBody">{m}</span>
    <button className="icon" aria-label={'Edit note '+(i+1)} onClick={()=>start(i)}><Pencil/></button>
    <button className="icon" aria-label={'Forget note '+(i+1)} onClick={async()=>{
-    if(await change({...p,memory:p.memory.filter((_,k)=>k!==i)}))start(null)
+    if(await change(writeNote(p,undefined,m)))start(null)
    }}><Trash2/></button>
   </div>)}</div>
   <h3>Goals & trips</h3>
@@ -106,7 +108,7 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
    <small>After three entries Tasky uses your median study time for new study plans. Your own instructions take priority.</small>
    {suggestion&&<div className="stack">
     <p>{suggestion.text}</p>
-    <button className="soft" onClick={()=>void change({...p,memory:remember(p.memory,suggestion.change.memory)})}>Save study preference</button>
+    <button className="soft" onClick={()=>void change(writeNote(p,suggestion.change.memory))}>Save study preference</button>
    </div>}
   </div>}
  </div>

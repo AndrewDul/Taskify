@@ -3,6 +3,7 @@ import {createInterface} from 'node:readline'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {dateKey} from '../shared/planner.ts'
 import {memoryEntries,semanticMatches} from '../shared/recall.ts'
 
 export function semanticIndex(folder){
@@ -42,7 +43,7 @@ export function semanticIndex(folder){
  async function find(user,p,query){
   const texts=memoryEntries(p)
   if(!texts.length||!available())return []
-  const scores=await run({key:[user.id,user.rev],texts,query})
+  const scores=await run({key:[user.id,user.rev,dateKey()],texts,query})
   return semanticMatches(query,texts,scores)
  }
  return {find,stop,available,clear:()=>{if(worker)void run({drop:true})}}

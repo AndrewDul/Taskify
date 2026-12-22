@@ -62,9 +62,10 @@ export const planSchema=z.object({
  lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),
  items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),
  reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),health:z.boolean(),
+ memoryDates:z.array(z.union([day,z.literal('')])).optional(),
  memory:z.array(z.string().max(300)),openTopics:z.array(z.string().trim().min(1).max(300)).optional(),
  learnPatterns:z.boolean().optional()
-}).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
+}).refine(p=>!p.memoryDates||p.memoryDates.length===p.memory.length).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
 export type Plan=z.infer<typeof planSchema>
 // Keep a project or a recorded cost when its last linked task is removed.
 // A restored snapshot brings back both the task and its links.

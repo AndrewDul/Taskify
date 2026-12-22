@@ -1,4 +1,4 @@
-import {correctDate,dateKey,done,rank,scheduled,type Item,type Plan,type Project} from './planner.ts'
+import {correctDate,dateKey,done,rank,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
 
 export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
@@ -15,7 +15,7 @@ function preferenceDomain(text:string){
  return /nauk|ucz[eiy]|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
 }
 function timeOfDay(entry:string){
- if(briefKey(entry))return
+ if(briefKey(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
  const s=clean(entry)
  if(/wieczor|evening|po poludniu|afternoon/.test(s))return 'evening'
  if(/\brano\b|porank|morning/.test(s))return 'morning'
@@ -49,15 +49,25 @@ export function savedLength(p:Plan,subject:string){
  return undefined
 }
 export const sessionLength=(p:Plan,subject:string)=>savedLength(p,subject)??studyMinutes(p)
-function topic(note:string){
+const categories:Record<string,string>={deser:'dessert',kolor:'colour',color:'colour',napoj:'drink',film:'film',movie:'film',jedzenie:'food',danie:'dish',ksiazka:'book',sport:'sport',muzyka:'music'}
+export function favourite(category:string){
+ const key=clean(category.trim())
+ return 'favourite-'+(Object.hasOwn(categories,key)?categories[key]:key)
+}
+export function topic(note:string){
+ const s=clean(note.trim()).replace(/^(?:(?:od teraz|teraz|jednak|now|actually)[, ]+)+/,'')
+ const fav=s.match(/^(?:moj[ae]? ulubion\w+ |my favou?rite )(.+?) (?:to|jest|is) .+/)??s.match(/^(.+?) · (?:teraz )?(?:wole |lubie |i prefer )/)
+ if(fav)return favourite(fav[1])
+ if(/^(?:mieszkam w |i live in )/.test(s))return 'home-city'
+ if(/^(?:pracuje jako |i work as )/.test(s))return 'occupation'
  const rule=sessionRule(note)
  if(rule)return 'sessions-'+rule.subject
  const project=briefKey(note)
  if(project)return 'brief-'+project
  const key=adjustmentFor(note)
  if(key)return adjustments[key][0]
- if(profileName([note]))return 'name'
- if(preferredTime([note])&&/wole|najlepiej|prefer|work best|study best|best in/.test(clean(note)))return 'time-'+preferenceDomain(note)
+ if(profileName([s]))return 'name'
+ if(timeOfDay(note)&&/wole|najlepiej|prefer|work best|study best|best in/.test(s))return 'time-'+preferenceDomain(note)
  return ''
 }
 export function remember(notes:string[],entry:string){
@@ -65,6 +75,34 @@ export function remember(notes:string[],entry:string){
  const key=topic(note)
  const keep=notes.filter(m=>clean(m)!==clean(note)&&(!key||key!==topic(m)))
  return [...keep,note]
+}
+// Dates follow the approved note order. Legacy entries keep an unknown date.
+export function writeNote(p:Plan,entry?:string,forget?:string,today=dateKey()):Plan{
+ const keep=p.memory.filter(note=>note!==forget)
+ const memory=entry?remember(keep,entry):keep
+ const stamps=new Map(p.memory.map((note,i)=>[note,p.memoryDates?.[i]||'']))
+ if(entry)stamps.set(entry.trim(),today)
+ return {...p,memory,memoryDates:memory.map(note=>stamps.get(note)||'')}
+}
+export function replacedNotes(p:Plan,entry:string){
+ const key=topic(entry)
+ return key?p.memory.filter(x=>topic(x)===key&&clean(x)!==clean(entry)):[]
+}
+export function reviewReason(p:Plan,i:number,today=dateKey()){
+ const note=p.memory[i],key=topic(note)
+ const deadline=briefKey(note)&&clean(note).match(/\b(?:termin|deadline)\b[^\n]*?(\d{4}-\d\d-\d\d)/)?.[1]
+ if(deadline&&deadline<today)return 'past'
+ const day=p.memoryDates?.[i]
+ if(day&&/^(?:time-|home-city|occupation|favourite-)/.test(key)&&shift(day,90)<=today)return 'old'
+}
+// Multiple older records for the same fact need a decision, even on a legacy account.
+export function activeMemory(p:Plan,today=dateKey()){
+ const keys=p.memory.map(topic),seen=new Set<string>(),ambiguous=new Set<string>()
+ for(const key of keys){
+  if(key&&seen.has(key))ambiguous.add(key)
+  seen.add(key)
+ }
+ return p.memory.filter((_,i)=>!ambiguous.has(keys[i])&&!reviewReason(p,i,today))
 }
 export function projectProgress(p:Plan,project:Project){
  const tasks=p.items.filter(i=>project.steps.includes(i.id))
@@ -80,7 +118,8 @@ export function lastTasks(p:Plan){
  return p.items.filter(i=>ids.has(i.id)&&scheduled(i)&&!i.private&&i.kind!=='Medication'&&!sensitiveText(i.title+' '+i.group))
 }
 export function recall(p:Plan,pl:boolean,onlyProjects=false){
- const lines=onlyProjects?[]:p.memory.slice()
+ const current=new Set(activeMemory(p))
+ const lines=onlyProjects?[]:p.memory.map(n=>current.has(n)?n:(pl?'Do sprawdzenia · ':'Needs review · ')+n)
  if(!onlyProjects&&p.openTopics?.length)lines.push((pl?'Do omówienia':'To revisit')+'\n'+p.openTopics.join('\n'))
  for(const project of (p.projects||[])){
   const {total,completed,next}=projectProgress(p,project)
@@ -243,7 +282,7 @@ export function studyMinutes(p:Plan){
 
 // A check-off is only evidence of a possible preference. Ask before using it.
 export function studySuggestion(p:Plan,pl=false){
- if(!p.learnPatterns||preferredTime(p.memory,'study'))return
+ if(!p.learnPatterns||preferredTime(activeMemory(p),'study'))return
  const sample=p.items.filter(i=>i.kind==='Study'&&eligible(i)&&done(i,i.date)&&i.pattern?.checked)
   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12)
  for(const period of ['morning','evening'] as const){

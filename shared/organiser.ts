@@ -1,6 +1,6 @@
 import {overlaps} from './schedule.ts'
 import {blank,dateKey,done,fit,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
-import {activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,sessionLength,searchMemory,studySuggestion,wellbeingText} from './memory.ts'
+import {activeMemory,activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,sessionLength,searchMemory,studySuggestion,wellbeingText} from './memory.ts'
 import {feedback,hasRule} from './feedback.ts'
 import type {Reply} from './tasky.ts'
 import {deadlineOffer} from './conversation.ts'
@@ -127,7 +127,7 @@ function continuePlanning(d:Question,raw:string,p:Plan,now:Date):Reply{
   if(d.topic==='priorities'){
    const pending=onDay(p,today).filter(i=>!i.time&&!done(i,today)).sort((a,b)=>rank(a)-rank(b))
    if(!pending.length)return {text:t('Na dziś nie ma zadań bez godziny. Co chcesz zaplanować?','No untimed tasks today. What would you like to plan?')}
-   const earliest=Math.max(preferredTime(p.memory)==='evening'?1020:540,5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5))
+   const earliest=Math.max(preferredTime(activeMemory(p,today))==='evening'?1020:540,5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5))
    const items=fit(p,today,earliest).slice(0,hasRule(p.memory,'single')?1:3)
    return items.length?{text:t('Te zadania zmieszczą się w wolnych godzinach.','These priorities fit your free time.'),change:{items}}:
     {text:t('Dziś brakuje czasu. Najważniejsze zadanie — ','No space left today. First priority — ')+pending[0].title}
@@ -167,6 +167,7 @@ export function organise(raw:string,p:Plan,now:Date,dialog?:Question):Reply|null
  const about=s.match(/^(co ustalilismy|co pamietasz|what did we (?:agree|decide)|what do you remember) (?:o |dla |about |for )(?:projekcie |projektu |project )?(.+?)[?.!]?$/)
  if(about&&about[2]!=='mnie'&&about[2]!=='me'){
   const note=p.memory.find(m=>briefKey(m)===about[2])
+  if(note&&!activeMemory(p,today).includes(note))return {text:(/^co /.test(s)?'To ustalenie wymaga sprawdzenia. Jaki jest aktualny termin?':'This decision needs review. What is the current deadline?')+'\n'+note}
   return {text:note||(!/ustalilismy|agree|decide/.test(s)&&searchMemory(p,about[2]).slice(0,5).join('\n'))||(/^co /.test(s)?'Nie mam zapisanych ustaleń dla tego tematu.':'I have no saved decisions for this topic.')}
  }
  if(memoryRequest(s))return {text:recall(p,!/^what|^show/.test(s),/cele|goals/.test(s))}

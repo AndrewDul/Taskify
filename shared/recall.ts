@@ -1,10 +1,10 @@
-import {briefKey,clean,namedTopics,profileName,remember,searchMemory,sensitiveText} from './memory.ts'
+import {activeMemory,briefKey,clean,namedTopics,profileName,remember,searchMemory,sensitiveText} from './memory.ts'
 import type {Reply} from './tasky.ts'
 import type {Plan} from './planner.ts'
 
 // Semantic recall is advisory. Never complete a named decision with a similar project's data.
 export function memoryEntries(p:Plan){
- return [...new Set([...p.memory,...p.openTopics||[],...(p.projects||[]).map(x=>x.title)])]
+ return [...new Set([...activeMemory(p),...p.openTopics||[],...(p.projects||[]).map(x=>x.title)])]
   .filter(x=>!sensitiveText(x)&&!briefKey(x)&&!/^(Sessions|Sesje) · /.test(x)).slice(-512)
 }
 export function semanticMatches(query:string,texts:string[],scores?:number[]|null){
@@ -26,7 +26,8 @@ export function lookup(raw:string){
  return {query,pl}
 }
 export function matches(p:Plan,query:string,neural:string[]=[]){
- const exact=searchMemory(p,query)
+ const active=new Set(activeMemory(p))
+ const exact=searchMemory(p,query).filter(n=>!p.memory.includes(n)||active.has(n))
  const valid=new Set(memoryEntries(p))
  const more=neural.filter(x=>valid.has(x)&&!exact.includes(x))
  return {exact,more}

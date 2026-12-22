@@ -8,7 +8,8 @@ const ask=(p,line)=>talk(line,p,new Date(day+'T08:00'))
 const study=(checked,n)=>({...blank('Study',day),title:'Session '+n,pattern:{checked},checks:[day]})
 const plan={...empty(),learnPatterns:true,items:['evening','evening','morning','evening'].map(study)}
 
-test('ask about a strong study pattern before adopting it, then respect corrections',()=>{
+test('ask about a strong study pattern before adopting it, then respect corrections',t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date(day+'T08:00')})
  assert.equal(studySuggestion(setLearning(plan,false)),undefined)
  assert.equal(studySuggestion({...plan,items:plan.items.slice(0,2)}),undefined)
  assert.equal(studySuggestion({...plan,items:[...plan.items,study('morning',5)]}),undefined)

@@ -79,6 +79,14 @@ In a local GPT-OSS 120B run, the provider reported 3,379 input tokens with the p
 
 The separate five-turn planning test initially lost the chosen priority when the assistant's earlier reply was dropped. Keeping short exchanges together fixed this case. Run `npm run test:live` to check it again. Live output varies. Neither test estimates typical savings across users, generation cost or performance at scale.
 
+## Reviewing older notes
+
+Ask “Przejrzyj pamięć” or “Review my memory”. Tasky stores the date of the last approval with the plan. Older notes imported without a date keep an unknown date. A correction replaces the previous note after approval. Deleting a note also removes its date. No earlier text is archived.
+
+After 90 days, a favourite, home city, occupation or preferred time needs confirmation. A past project deadline needs a new date. Multiple notes for one recognised fact require clarification. These notes stay visible for review and are excluded from planning preferences and model retrieval. A search in the memory panel can still find the original wording. Subject recognition uses specific Polish and English phrases and a small bilingual category list. Unrelated free text can still contradict another note.
+
+Try “Mój ulubiony deser to sernik”, approve, then ask “What is my favourite dessert?” and “Skąd to wiesz?”. You can correct the fact in a new conversation. The approval date describes the saved note, not the date of the event it describes.
+
 ## Limits
 
 Account data lives on the local server. Guests use browser storage. No third-party memory service is required. The existing request-size limit still applies. A word-based search can miss paraphrases, especially across languages. Filters cannot recognise every private detail. Deployment, simultaneous editing on several devices and a production security review are separate work.

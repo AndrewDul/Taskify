@@ -1,3 +1,5 @@
+import {knowledge} from '../shared/knowledge'
+import {replacedNotes} from '../shared/memory'
 import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
 import {personal,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
@@ -240,8 +242,8 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   const previous=previousNote.current
   previousNote.current=undefined
   if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing){
-   const memory=followMemory(q,p,previous)
-   if(memory){add(input,true,true);present(memory,memory.pl);return}
+   const memory=knowledge(q,p,previous)??followMemory(q,p,previous)
+   if(memory){if('note' in memory&&typeof memory.note==='string')previousNote.current=memory.note;add(input,true,true);present(memory,memory.pl);return}
   }
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&(!support||/^(?:focus|skupienie) /.test(clean(q)))){
@@ -454,6 +456,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
        <b>{(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
        {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{polish?'Usuń':'Remove'} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
+       {proposal.memory&&replacedNotes(p,proposal.memory).filter(n=>n!==proposal.forget).map((n,k)=><p key={k}>{polish?'Zastąp':'Replace'} · {n}</p>)}
        {proposal.forget&&<p>{proposal.memory?(polish?'Zastąp':'Replace'):polish?'Zapomnij':'Forget'} · {proposal.forget}</p>}
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}

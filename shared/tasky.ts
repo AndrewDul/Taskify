@@ -5,7 +5,7 @@ import {budgetAt,setBudget,removeItem} from './planner.ts'
 import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
-import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
+import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,activeMemory,writeNote,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
 import {workspaceCommand} from './workspace.ts'
@@ -24,7 +24,7 @@ export function approve(p:Plan,c:Change){
 }
 export function merge(p:Plan,c:Change){
  if(c.remove)p=removeItem(p,c.remove)
- if(c.forget)p={...p,memory:p.memory.filter(note=>note!==c.forget)}
+ if(c.memory||c.forget)p=writeNote(p,c.memory,c.forget)
  if(c.muteCheck!==undefined)p={...p,muteCheck:c.muteCheck}
  if(c.learn!==undefined)p=setLearning(p,c.learn)
  if(c.nudges)p={...p,suggestions:c.nudges.mode,snoozeUntil:c.nudges.until}
@@ -36,7 +36,7 @@ export function merge(p:Plan,c:Change){
   const {from,to}=c.rename
   p={...p,groups:p.groups.map(g=>g===from?to:g),items:p.items.map(i=>i.group===from?{...i,group:to}:i)}
  }
- return {...p,...(c.topic?{openTopics:[...p.openTopics||[],c.topic]}:{}),...(c.project?{projects:[...p.projects||[],c.project]}:{}),groups:[...new Set([...p.groups,...c.groups||[],...items.map(i=>i.group)])],items:[...p.items.filter(i=>!items.some(n=>n.id===i.id)),...items],memory:c.memory?remember(p.memory,c.memory):p.memory}
+ return {...p,...(c.topic?{openTopics:[...p.openTopics||[],c.topic]}:{}),...(c.project?{projects:[...p.projects||[],c.project]}:{}),groups:[...new Set([...p.groups,...c.groups||[],...items.map(i=>i.group)])],items:[...p.items.filter(i=>!items.some(n=>n.id===i.id)),...items]}
 }
 const days=['monday|poniedzial','tuesday|wtorek','wednesday|srod','thursday|czwarte','friday|piat','saturday|sobot','sunday|niedziel']
 export function when(s:string,d:string){
@@ -217,7 +217,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const subject=raw.match(/(?:nauk[ęeai]|powt[oó]rki?|study|revision)\s+(.+?)(?= (?:do |codzien|przez |po \d|until |by |for \d|daily|\d{4}-))/i)?.[1]?.trim().slice(0,40)||'Assessment'
   const duration=Math.min(180,Math.max(5,Number(s.match(/(\d+)\s*min/)?.[1])||sessionLength(p,subject)))
   const group=p.groups.find(g=>clean(g)===clean(subject))||subject
-  const afternoon=(preferredTime([raw])||preferredTime(p.memory,'study'))==='evening'
+  const afternoon=(preferredTime([raw])||preferredTime(activeMemory(p,today),'study'))==='evening'
   const items:Item[]=[]
   for(let n=0;n<31&&items.length<14;n++){
    const k=shift(today,n)
@@ -248,7 +248,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   for(let n=0;n<(/month|miesiac/.test(s)?31:/week|tydzien/.test(s)?7:1);n++){
    const k=shift(d,n)
    if(/month|miesiac/.test(s)&&k.slice(0,7)!==d.slice(0,7))break
-   items.push(...fit(p,k,Math.max(preferredTime(p.memory)==='evening'?1020:540,k===today?5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5):0)))
+   items.push(...fit(p,k,Math.max(preferredTime(activeMemory(p,today))==='evening'?1020:540,k===today?5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5):0)))
   }
   if(single&&items.length>1)items.splice(1)
   if(items.length&&single)return answer(t('Zacznijmy od jednego priorytetu.','Let’s start with one priority.'),{items})
@@ -364,7 +364,7 @@ export function context(p:Plan,query='',followUp=''){
   .map(({title,group,date,time,duration,priority,repeat,end})=>({title,group,date,time,duration,priority,repeat,...end?{end}:{}}))
  const groups=p.groups.filter(g=>!sensitiveText(g)).map(g=>({g,score:relevance(g,words)}))
   .sort((a,b)=>b.score-a.score).slice(0,10).map(x=>x.g)
- return {today,localTime:clock(now.getHours()*60+now.getMinutes()),groups,preferences:relevantNotes(p.memory,query,followUp),
+ return {today,localTime:clock(now.getHours()*60+now.getMinutes()),groups,preferences:relevantNotes(activeMemory(p,today),query,followUp),
   projects:planningContext(p,focus),schedule,...eligible.length>limit?{partialSchedule:true}:{}}
 }
 export function modelInput(p:Plan,prompt:string,history:unknown,related:string[]=[]){
@@ -373,7 +373,7 @@ export function modelInput(p:Plan,prompt:string,history:unknown,related:string[]
  const data=context(p,prompt,followUp)
  for(const note of related){
   if(data.preferences.length>=5)break
-  if(p.memory.includes(note)&&!sensitiveText(note)&&!data.preferences.includes(note))data.preferences.push(note)
+  if(activeMemory(p).includes(note)&&!sensitiveText(note)&&!data.preferences.includes(note))data.preferences.push(note)
  }
  return JSON.stringify({data,recent,request:prompt})
 }
