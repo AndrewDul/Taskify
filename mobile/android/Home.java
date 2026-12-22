@@ -36,6 +36,7 @@ public final class Home extends Activity {
     }
     private void enable(JSONArray list) {
         if (Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
+            if(pending!=null){pending=list;return;}
             pending=list;
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},7);
         } else if (getSystemService(NotificationManager.class).areNotificationsEnabled()) {
@@ -66,8 +67,11 @@ public final class Home extends Activity {
                         .putExtra(AlarmClock.EXTRA_MESSAGE,"Taskify").putExtra(AlarmClock.EXTRA_SKIP_UI,false));
                     break;
                 case "enable": enable(msg.getJSONArray("value")); break;
-                case "disable": Alerts.save(this,new JSONArray(),false); break;
-                case "sync": if(Alerts.enabled(this))Alerts.save(this,msg.getJSONArray("value"),true); break;
+                case "disable": pending=null; Alerts.save(this,new JSONArray(),false); break;
+                case "sync":
+                    if(pending!=null)pending=msg.getJSONArray("value");
+                    else if(Alerts.enabled(this))Alerts.save(this,msg.getJSONArray("value"),true);
+                    break;
                 case "alarms":
                     if(!Alerts.exact(this) && Build.VERSION.SDK_INT>=31) {
                         returning=true;

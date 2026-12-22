@@ -92,6 +92,23 @@ export function routineTurn(raw:string,p:Plan,state?:Routine,now=new Date()):Ans
   change:{items,grantHealth:true}}
 }
 
+// This cursor belongs to the mounted workspace. A backgrounded tab can
+// catch up briefly on resume without replaying earlier alerts after sign-in.
+export function foregroundAlerts(start=Date.now()){
+ let cursor=start-10000
+ const seen=new Map<string,number>()
+ return (plan:Plan,now=Date.now())=>{
+  const from=Math.max(now-5*60000,Math.min(now,cursor))
+  cursor=now
+  for(const [key,at] of seen)if(at<from-5*60000)seen.delete(key)
+  return nextAlerts(plan,from,Infinity,now).filter(alert=>{
+   if(seen.get(alert.id)===alert.at)return false
+   seen.set(alert.id,alert.at)
+   return true
+  })
+ }
+}
+
 export function deviceAlerts(p:Plan,now=Date.now()){
  const ringing=new Set(p.items.filter(i=>i.ring).map(i=>i.id))
  return nextAlerts(p,now).map(a=>ringing.has(a.id.slice(0,36))?{...a,kind:'Alarm' as const}:a)
