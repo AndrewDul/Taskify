@@ -1,3 +1,4 @@
+import {recordChoice} from './choices.ts'
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
 import {z} from 'zod'
@@ -5,7 +6,7 @@ import {budgetAt,setBudget,removeItem} from './planner.ts'
 import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
-import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,activeMemory,writeNote,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
+import {clean,foreignCurrency,planningContext,preferredStart,preferredTime,relevance,relevantNotes,activeMemory,writeNote,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
 import {workspaceCommand} from './workspace.ts'
@@ -16,7 +17,7 @@ export {clean,sensitiveText} from './memory.ts'
 export type Change={remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,explanation?:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
- const next=merge(p,c)
+ const next=merge(recordChoice(p,c,true),c)
  // Link to existing tasks. Edits and deletions then also apply to recall.
  const tasks=c.items?.filter(i=>scheduled(i)&&!i.private&&i.kind!=='Medication'&&!sensitiveText(i.title+' '+i.group))
  if(!c.project&&tasks?.length)next.lastTasks=tasks.slice(0,5).map(i=>i.id)
@@ -217,14 +218,14 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const subject=raw.match(/(?:nauk[ęeai]|powt[oó]rki?|study|revision)\s+(.+?)(?= (?:do |codzien|przez |po \d|until |by |for \d|daily|\d{4}-))/i)?.[1]?.trim().slice(0,40)||'Assessment'
   const duration=Math.min(180,Math.max(5,Number(s.match(/(\d+)\s*min/)?.[1])||sessionLength(p,subject)))
   const group=p.groups.find(g=>clean(g)===clean(subject))||subject
-  const afternoon=(preferredTime([raw])||preferredTime(activeMemory(p,today),'study'))==='evening'
+  const period=preferredTime([raw])||preferredTime(activeMemory(p,today),'study')
   const items:Item[]=[]
   for(let n=0;n<31&&items.length<14;n++){
    const k=shift(today,n)
    if(k>=end)break
    const title=subject+' · '+t('Sesja ','Session ')+(items.length+1)
    const task={...blank('Study',k,group),duration,title,priority:'High',remind:true} as Item
-   const start=Math.max(afternoon?1020:540,n===0?5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5):0)
+   const start=Math.max(preferredStart(period),n===0?5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5):0)
    const plan=fit({...p,items:[...p.items.filter(i=>i.time),task]},k,start)
    if(plan.length)items.push(plan[0])
   }
@@ -248,7 +249,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   for(let n=0;n<(/month|miesiac/.test(s)?31:/week|tydzien/.test(s)?7:1);n++){
    const k=shift(d,n)
    if(/month|miesiac/.test(s)&&k.slice(0,7)!==d.slice(0,7))break
-   items.push(...fit(p,k,Math.max(preferredTime(activeMemory(p,today))==='evening'?1020:540,k===today?5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5):0)))
+   items.push(...fit(p,k,Math.max(preferredStart(preferredTime(activeMemory(p,today))),k===today?5*Math.ceil((now.getHours()*60+now.getMinutes()+1)/5):0)))
   }
   if(single&&items.length>1)items.splice(1)
   if(items.length&&single)return answer(t('Zacznijmy od jednego priorytetu.','Let’s start with one priority.'),{items})

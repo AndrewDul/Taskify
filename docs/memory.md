@@ -93,6 +93,12 @@ After 90 days, a favourite, home city, occupation or preferred time needs confir
 
 Try “Mój ulubiony deser to sernik”, approve, then ask “What is my favourite dessert?” and “Skąd to wiesz?”. You can correct the fact in a new conversation. The approval date describes the saved note, not the date of the event it describes.
 
+## Learning from draft choices
+
+Enable Planning patterns in Memory or ask “Włącz analizę zadań” and approve. Existing users who already track completion times can repeat the command to opt in without erasing them. Ask “Czego się nauczyłeś?” or “What have you learnt?” to review choices. A proposed preference needs separate approval. An existing time preference takes priority.
+
+Each eligible new draft contributes at most one decision. Only its day, activity type, broad time of day and outcome are kept. Edits, mixed periods, recurring, private and sensitive items are excluded. Undo restores the previous plan with its previous choices. The plan holds at most 40 decisions. Only the last 90 days count, and the next recorded decision removes older rows. Switching off Planning patterns clears these rows and completion statistics. Separately approved preferences remain editable in Memory.
+
 ## Limits
 
 Account data lives on the local server. Guests use browser storage. No third-party memory service is required. The existing request-size limit still applies. A word-based search can miss paraphrases, especially across languages. Filters cannot recognise every private detail. Deployment, simultaneous editing on several devices and a production security review are separate work.

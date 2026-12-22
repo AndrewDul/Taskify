@@ -28,6 +28,7 @@ import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Rep
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
+import {recordChoice} from '../shared/choices'
 import {timedRequest} from '../shared/timing'
 import {native,pushEnabled,api,cloudEnabled,localAI,standalone} from './device'
 import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
@@ -379,6 +380,19 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   }
   setEditing(false);offer(undefined);setDialog(undefined);question('');suggest(undefined)
   if(cancel||decline.test(clean(q))||/^(?:nie|no|cancel|anuluj|skip)[.!]?$/i.test(q)){
+   if(proposal&&!editing&&snapshot.current===p){
+    const next=recordChoice(p,proposal,false)
+    if(next!==p){
+     wait(true)
+     try{
+      const saved=await change(next)
+      ask('')
+      add(polish?(saved?'Szkic odrzucony. Uwzględnię tę decyzję w analizie.':'Szkic odrzucony. Nie udało się zapisać decyzji.'):
+       (saved?'Draft declined. I’ll include that choice in your patterns.':'Draft declined. I could not save the choice.'),false,true)
+      return
+     }finally{wait(false)}
+    }
+   }
    ask('');add(polish||/^(nie|anuluj)/i.test(q)?'Nic nie zostało zapisane.':locale.code==='en-GB'?'No changes made.':'✓ '+primary(locale.cancel),false,true);return
   }
   setPolish(pl)

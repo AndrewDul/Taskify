@@ -34,8 +34,12 @@ function preferenceDomain(text:string){
 function timeOfDay(entry:string){
  if(briefKey(entry)||readLink(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
  const s=clean(entry)
- if(/wieczor|evening|po poludniu|afternoon/.test(s))return 'evening'
+ if(/wieczor|evening/.test(s))return 'evening'
+ if(/po poludniu|afternoon/.test(s))return 'afternoon'
  if(/\brano\b|porank|morning/.test(s))return 'morning'
+}
+export function preferredStart(period:ReturnType<typeof preferredTime>){
+ return period==='evening'?1020:period==='afternoon'?720:540
 }
 export function preferredTime(memory:string[],activity?:'study'|'work'){
  const ordered=memory.slice().reverse()
@@ -254,7 +258,7 @@ export function eligible(i:Item){
 }
 function withoutPattern({pattern,...item}:Item){return item}
 export function setLearning(p:Plan,on:boolean):Plan{
- return {...p,learnPatterns:on,items:on?p.items:p.items.map(withoutPattern)}
+ return {...p,learnPatterns:on,planChoices:on?p.planChoices||[]:undefined,items:on?p.items:p.items.map(withoutPattern)}
 }
 export function observeChanges(p:Plan,next:Plan,now=new Date()):Plan{
  const previous=new Map(p.items.map(i=>[i.id,i]))

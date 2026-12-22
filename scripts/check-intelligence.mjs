@@ -36,6 +36,21 @@ export async function checkIntelligence(browser,url,errors){
  await answer('Co wiesz o Oli?',/robotyki/)
  await answer('A co lubi?',/astronomię/)
  assert.equal(requests.length,0)
+ await ask('Włącz analizę zadań')
+ await save()
+ for(const [when,name] of [['09:00','Zapisz'],['10:30','Zapisz'],['18:00','Anuluj']]){
+  await ask('Dodaj naukę optyki jutro o '+when+' na 30 minut')
+  await save(name)
+ }
+ await page.reload()
+ await answer('Czego się nauczyłeś?',/Przyjęte propozycje — 2, odrzucone — 1/)
+ assert.match(await preview.innerText(),/rano/)
+ await save('Zapamiętaj')
+ await ask('Wyłącz analizę zadań')
+ await save()
+ await page.reload()
+ await answer('Czego się nauczyłeś?',/Włącz analizę zadań/)
+ console.log('Draft decisions, confirmation and opt-out passed')
  if(process.env.TASKIFY_TEST_OLLAMA==='yes'){
   await click('Settings')
   await click('Connect local AI · Ollama')

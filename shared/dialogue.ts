@@ -83,7 +83,7 @@ export function dialogue(raw:string,p:Plan,pick?:PickItem,now=new Date(),draft?:
  if(/^(?:wlacz|wylacz|turn on|turn off|enable|disable) (?:analize zadan|uczenie nawykow|planning patterns|codzienne pytanie o samopoczucie|daily check-ins)$/.test(s)){
   const enable=/^(?:wlacz|turn on|enable)/.test(s)
   if(/codzienne|daily/.test(s))return {pl,text:enable?t('Pytać codziennie o samopoczucie?','Ask about your day again?'):t('Wyłączyć codzienne pytanie?','Stop asking about your day?'),change:{muteCheck:!enable}}
-  return {pl,text:enable?t('Zapisywać pory ukończenia, przesunięcia i rzeczywisty czas zadań?','Track completion periods, postponements and actual task minutes?'):t('Wyłączyć analizę i usunąć zapisane obserwacje? Zadania zostaną.','Stop tracking and erase observations? Your tasks will remain.'),change:{learn:enable}}
+  return {pl,text:enable?t('Zapisywać pory ukończenia, przesunięcia i rzeczywisty czas zadań oraz pory przyjętych i odrzuconych propozycji?','Track completion periods, postponements and actual task minutes, plus times of day for accepted and declined drafts?'):t('Wyłączyć analizę i usunąć zapisane obserwacje? Zadania zostaną.','Stop tracking and erase observations? Your tasks will remain.'),change:{learn:enable}}
  }
  const multi=raw.split(/\s*(?:[,;]\s*|\s+(?:a potem|a nast[eę]pnie|i|and then|and)\s+)(?=(?:dodaj|zaplanuj|ustaw|przypomnij|add|schedule|set|remind) )/iu)
  if(multi.length>1&&/^(?:dodaj|zaplanuj|ustaw|przypomnij|add|schedule|set|remind)\b/.test(s)&&!sensitiveText(s)&&!/(?:grupe|group|projekt|project)\b/.test(s)){

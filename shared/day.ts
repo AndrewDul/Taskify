@@ -1,6 +1,6 @@
 import {hasRule} from './feedback.ts'
 import {blank,busyIntervals,dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
-import {activeMemory,clean,eligible,preferredTime,sensitiveText} from './memory.ts'
+import {activeMemory,clean,eligible,preferredStart,preferredTime,sensitiveText} from './memory.ts'
 import type {Reply} from './tasky.ts'
 
 import type {Pulse} from './planner.ts'
@@ -64,7 +64,7 @@ export function balancedDay(p:Plan,now:Date,day:string,pl:boolean,pulse?:Pulse):
   const buffer=light||long||effort(task)===2?15:5
   const trial={...p,items:p.items.concat(items)}
   const at=(from:number)=>freeSlots(trial,day,Math.max(from,start),1260,task.duration,1,buffer)[0]
-  const time=at(period==='evening'?1020:540)||at(480)
+  const time=at(preferredStart(period))||at(480)
   if(!time)continue
   items.push({...task,time})
   long=effort(task)===2
@@ -107,7 +107,7 @@ export function focusPlan(raw:string,p:Plan,now:Date,pulse?:Pulse):Reply|undefin
  const study=/ min\w* (?:nauki|study) /.test(text)
  const period=preferredTime(activeMemory(p,today),study?'study':'work')
  const items:Item[]=[]
- let cursor=Math.max(period==='evening'?1020:540,tomorrow?0:now.getHours()*60+now.getMinutes()+1)
+ let cursor=Math.max(preferredStart(period),tomorrow?0:now.getHours()*60+now.getMinutes()+1)
  for(let left=total;left>0;left-=block){
   const duration=Math.min(block,left)
   const time=freeSlots(p,day,cursor,1260,duration,1,gap)[0]

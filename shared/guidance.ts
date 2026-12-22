@@ -1,6 +1,7 @@
 import {dateKey,shift,minutes,done,freeSlots,busyIntervals,rank,type Plan,type Item} from './planner.ts'
 import {eligible,clean,savedLength,sensitiveText} from './memory.ts'
 import {hasRule,proposeAdjustment} from './feedback.ts'
+import {choiceReport} from './choices.ts'
 import {pace} from './day.ts'
 import type {Reply} from './tasky.ts'
 
@@ -148,6 +149,7 @@ export function personal(q:string,p:Plan,state?:Support,now=new Date()):Personal
  const s=clean(q.trim()).replace(/^(?:(?:hej|tasky|sluchaj|wiesz co|hey|listen|kurcze)[, !]+)+/,'').replace(/[.!?]+$/,'')
  const pl=state?.pl??!/\b(i|today|feel|my|workload|deadline risks|overdue|suggestions|help|show|the|what|how|thank|thanks|let|overwhelmed|focus|check|turn|enable|disable|stop|weekly|review|plan ahead|i'm)\b/.test(s)
  const t=(a:string,b:string)=>pl?a:b
+ if(/^(?:czego sie nauczyles|czego nauczyles sie o mnie|jakie pory wybieram|what have you learn(?:t|ed)(?: about me)?)$/.test(s))return {pl,...choiceReport(p,dateKey(now),pl)}
  if(/^(?:co mi (?:wychodzi|nie wychodzi|pomaga)|jak (?:mi szlo|sobie radze)|porownaj tygodnie|jak skuteczny|przeanalizuj (?:moje )?nawyki|how (?:did i do|effective)|compare (?:my )?weeks|weekly review|what works for me)/.test(s))return {pl,...learningReport(p,dateKey(now),pl)}
  if(/^(?:sprawdz (?:moj )?(?:plan|terminy|zaleglosci|obciazenie)|co jest zagrozone|co mi zalega|plan ratunkowy|pomoz mi nadrobic|check (?:my )?(?:workload|deadlines|plan)|plan ahead|catch up|overdue tasks)$/.test(s))return {pl,...guidance(p,now,pl)}
  if(/^(wylacz|wlacz|wycisz|ukryj|turn off|turn on|mute|enable|disable) (?:proaktywne |plan )?(?:sugestie|podpowiedzi|suggestions)( na tydzien| na dzis| for a week| today)?$/.test(s)){

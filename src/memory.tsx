@@ -95,10 +95,10 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
   <label className="switch"><b>Planning patterns</b>
    <input type="checkbox" checked={!!p.learnPatterns} onChange={async e=>{
     const on=e.target.checked
-    if(on||await confirmAction('Erase the completion times, postponement counts and actual minutes? Your tasks will stay.','Erase patterns'))void change(setLearning(p,on))
+    if(on||await confirmAction('Erase the completion times, postponement counts and actual minutes, including any draft choices? Your tasks will stay.','Erase patterns'))void change(setLearning(p,on))
    }}/>
   </label>
-  <p className="hint">Track postponements and the time of day you tick off one-off tasks and study sessions. Private entries are excluded. You can enter actual minutes on completed items. Turning this off erases these details.</p>
+  <p className="hint">Track postponements and the time of day you tick off one-off tasks and study sessions. {p.learnPatterns&&!p.planChoices?'Ask Tasky to enable planning patterns again to include draft choices.':'Include the time of day for accepted and declined drafts.'} Private entries are excluded. You can enter actual minutes on completed items. Turning this off erases these details.</p>
   {p.learnPatterns&&<div className="patternSummary">
    <strong>{stats.completed} of {stats.total} tasks completed</strong>
    <small>Includes tasks due by today and anything finished early.</small>
