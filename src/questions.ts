@@ -1,5 +1,5 @@
 // Use the browser's modal focus handling, even when a question opens over the editor.
-function ask(message:string,action:string,initial?:string):Promise<string|null>{
+function ask(message:string,action:string,initial?:string,cancelLabel='Cancel'):Promise<string|null>{
  const dialog=document.createElement('dialog')
  if(typeof dialog.showModal!=='function'){
   if(initial!==undefined)return Promise.resolve(prompt(message,initial))
@@ -27,7 +27,7 @@ function ask(message:string,action:string,initial?:string):Promise<string|null>{
  const cancel=document.createElement('button')
  cancel.type='button'
  cancel.className='soft'
- cancel.textContent='Cancel'
+ cancel.textContent=cancelLabel
  cancel.autofocus=!input
  const accept=document.createElement('button')
  accept.type='submit'
@@ -53,8 +53,8 @@ function ask(message:string,action:string,initial?:string):Promise<string|null>{
   input?.select()
  })
 }
-export async function confirmAction(message:string,action:string){
- return (await ask(message,action))!==null
+export async function confirmAction(message:string,action:string,cancelLabel='Cancel'){
+ return (await ask(message,action,undefined,cancelLabel))!==null
 }
 export function askText(message:string,initial='',action='Save'){
  return ask(message,action,initial)

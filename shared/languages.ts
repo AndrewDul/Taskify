@@ -47,6 +47,11 @@ export const languages=dictionary.split('\n').map(row=>{
  return {code,name,hello,identity,intro,today,tomorrow,week,add,event,study,remind,save,cancel,saved,empty,tired,ask}
 })
 export type Language=typeof languages[number]
+const budgetLabels=new Map([
+ ['income',['Dochód','Income']],['costs',['Koszty stałe','Fixed costs']],
+ ['reserve',['Rezerwa','Reserve']],['estimate',['Szacowane wydatki','Estimated spending']]
+])
+export const budgetLabel=(key:string,pl:boolean)=>budgetLabels.get(key)?.[pl?0:1]??key
 export const primary=(s:string)=>s.split('/')[0]
 export const language=(code:string)=>languages.find(l=>l.code===code)??languages.find(l=>l.code.split('-')[0]===code.split('-')[0])??languages[0]
 const digits=(s:string)=>s.replace(/[٠-٩۰-۹०-९০-৯੦-੯૦-૯]/g,d=>String((d.charCodeAt(0)-('٠۰०০੦૦'.split('').find(k=>d>=k&&d.charCodeAt(0)-k.charCodeAt(0)<10)!).charCodeAt(0))))

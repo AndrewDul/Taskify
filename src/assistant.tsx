@@ -1,7 +1,9 @@
+import {budgetLabel} from '../shared/languages'
 import {constraints} from '../shared/constraints'
 import {outreachTurn,feedbackFor,offerAllowed} from '../shared/outreach'
 import {factTurn} from '../shared/facts'
-import {goalHistory,lifeChange} from '../shared/life-changes'
+import {clarifyRelative,goalHistory,lifeChange,type RelativeChoice} from '../shared/life-changes'
+import {afterTopicSwitch,conversationalPhrase} from '../shared/phrasing'
 import {dayReview} from '../shared/day'
 import {lifeTurn,type RecallThread} from '../shared/life'
 import {timelineTurn} from '../shared/timeline'
@@ -76,6 +78,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  const live=useRef(p)
  live.current=p
  const recallThread=useRef<RecallThread|undefined>(undefined)
+ const relativeChoice=useRef<RelativeChoice|undefined>(undefined)
  const previousNote=useRef<string|undefined>(undefined)
  const explanation=useRef<string|undefined>(undefined)
  const entity=useRef<Reference|undefined>(undefined)
@@ -147,8 +150,11 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  useEffect(()=>{const check=()=>window.LanguageModel?.availability().then((v:string)=>setBuiltin(v==='available')).catch(()=>{});check();window.addEventListener('modelchange',check);return ()=>window.removeEventListener('modelchange',check)},[])
  const local=!standalone&&localStorage.ollama
  const localTurns=useRef<string[]>([])
- useEffect(()=>{localTurns.current=[];recallThread.current=undefined},[p,local])
- const mode=local|| (signed&&cloud&&cloudEnabled()?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?'Device AI':'Local commands')
+ useEffect(()=>{
+  localTurns.current=[];recallThread.current=undefined;relativeChoice.current=undefined;entity.current=undefined
+ },[p,local])
+ const mode=local|| (signed&&cloud&&cloudEnabled()?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?
+  (lang.code==='pl-PL'?'AI urządzenia':'Device AI'):(lang.code==='pl-PL'?'Tryb lokalny':'Local commands'))
  const stage=useRef<HTMLElement>(null),bar=useRef<HTMLDivElement>(null)
  // One moving track keeps the composer between two equal, independently scrollable panes.
  useLayoutEffect(()=>{
@@ -237,13 +243,13 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  }
  useEffect(()=>{
   if(!advice)return
-  if(missing||dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
+  if(missing||dialog||proposal||follow||busy||routine||reviewState){notify(lang.code==='pl-PL'?'Najpierw dokończ lub odrzuć bieżący szkic.':'Finish or discard the current draft first.');return}
   setSupport(undefined)
   void run(lang.code==='pl-PL'?'Sprawdź mój plan':'Check my plan',true)
  },[advice])
  useEffect(()=>{
   if(!feedback)return
-  if(missing||dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
+  if(missing||dialog||proposal||follow||busy||routine||reviewState){notify(lang.code==='pl-PL'?'Najpierw dokończ lub odrzuć bieżący szkic.':'Finish or discard the current draft first.');return}
   setSupport(undefined)
   const result=askReview([feedback],lang.code==='pl-PL')
   setReview(result.next);present(result,result.pl)
@@ -256,7 +262,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  }
  async function saveDraft(){
   if(!proposal||busy||editing)return
-  if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
+  if(snapshot.current!==p){offer(undefined);add(polish?'Plan się zmienił. Zapytaj ponownie, żebym mógł sprawdzić aktualne dane.':'Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
   for(const item of proposal.items||[]){
    const issue=itemIssue(item,p.items.find(old=>old.id===item.id),new Date(),polish)
    if(issue){add(issue,false,true,'warning');return}
@@ -264,7 +270,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   if(proposal.grantHealth){
    if(proposal.items?.some(i=>!i.remind)){add(polish?'Włącz przypomnienie w szkicu.':'Enable the reminder in your draft.',false,true);return}
    if(!p.health&&!await confirmAction((polish?'Zgadzasz się na zapis prywatnego harmonogramu i etykiety? Zgodę możesz wycofać w Settings. ':'Store the private schedule and label? You can withdraw consent in Settings. ')+
-    (signed?(polish?'Dane zapiszę na Twoim koncie.':'Saved in your local account.'):(polish?'Dane gościa są w tej przeglądarce bez szyfrowania.':'Guest storage is unencrypted in this browser.')),polish?'Zgadzam się':'I agree')){
+    (signed?(polish?'Dane zapiszę na Twoim koncie.':'Saved in your local account.'):(polish?'Dane gościa są w tej przeglądarce bez szyfrowania.':'Guest storage is unencrypted in this browser.')),polish?'Zgadzam się':'I agree',polish?'Anuluj':'Cancel')){
     offer(undefined);add(polish?'Nie zapisuję przypomnień.':'Reminders discarded.',false,true);return
    }
   }
@@ -290,7 +296,18 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    notify(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.')
    return
   }
-  const q=missing||routine||reviewState||pick||dialog||follow?input:repairInput(conversationalInput(input))
+  const pendingTurn=missing||routine||reviewState||pick||dialog||follow||proposal
+  const nextTopic=pendingTurn||shortcut?undefined:afterTopicSwitch(input)
+  if(nextTopic){
+   recallThread.current=undefined;entity.current=undefined;relativeChoice.current=undefined
+   previousNote.current=undefined;calendar.current=undefined;localTurns.current=[]
+   invitation.current=undefined;setHelpOffer(undefined)
+   log(prev=>({earlier:[],messages:prev.messages.map(m=>({...m,omit:true}))}))
+  }
+  const phrase=pendingTurn?input:conversationalPhrase(nextTopic??input)
+  const q=missing||routine||reviewState||pick||dialog||follow?input:repairInput(conversationalInput(phrase))
+  const clarification=relativeChoice.current
+  relativeChoice.current=undefined
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -331,10 +348,12 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
   const lastRecall=recallThread.current
-  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(outreachTurn(input,p)??dayReview(input,p,new Date(),pulse)??factTurn(input,p,lastRecall)??lifeChange(input,p)??lifeTurn(input,p,lastRecall))
+  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(
+   (clarification?clarifyRelative(phrase,p,clarification):undefined)??outreachTurn(phrase,p)??dayReview(phrase,p,new Date(),pulse)??
+   factTurn(phrase,p,lastRecall)??lifeChange(phrase,p)??lifeTurn(phrase,p,lastRecall))
   recallThread.current=undefined
   const freeChat=local&&support?.mode==='listen'&&!support.private&&!sensitiveText(q)&&!/^(?:stop|nie teraz|not now|anuluj|cancel|nie|no)[.!]?$/i.test(q)
-  const leaveSupport=support&&(freeChat||personalRecall||/^(?:zmienmy temat|nowy temat|new topic)/.test(clean(q))||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
+  const leaveSupport=support&&(nextTopic||freeChat||personalRecall||/^(?:zmienmy temat|nowy temat|new topic)/.test(clean(q))||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
   if(leaveSupport)setSupport(undefined)
   const lastEntity=entity.current
   entity.current=undefined
@@ -357,6 +376,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     add(explanation.current,false,true);return
    }
    if(personalRecall){
+    if('relativeChoice' in personalRecall)relativeChoice.current=personalRecall.relativeChoice as RelativeChoice
     recallThread.current='thread' in personalRecall?personalRecall.thread as RecallThread:undefined
     if('person' in personalRecall&&typeof personalRecall.person==='string')entity.current={kind:'person',name:personalRecall.person}
     add(input,true,true);present(personalRecall,personalRecall.pl);return
@@ -401,7 +421,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&(!support||/^(?:focus|skupienie) /.test(clean(q)))){
    if(pick&&snapshot.current!==p){
-    setPick(undefined);suggest(undefined);add('The plan changed. Choose the entry again.',false,true);return
+    setPick(undefined);suggest(undefined);add(pick.request.pl?'Plan się zmienił. Wybierz wpis ponownie.':'The plan changed. Choose the entry again.',false,true);return
    }
    const result=dialogue(q,p,pick,new Date(),proposal)
    if(result){
@@ -466,12 +486,12 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    add(input,true,true);add(locale.ask,false,true);quickCheck();return
   }
   if(state==='fine'){showSurvey(false);showStep(false);setSession({day:today})}
-  if(confirm&&editing){add('Finish editing your draft first.',false,true);return}
+  if(confirm&&editing){add(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.',false,true);return}
   showStep(false);showSurvey(false)
   const direct=!dialog&&!follow&&!confirm&&!cancel?billCommand(q,p)??workspaceCommand(q,p)??dayCommand(q,p,new Date(),pulse)??languageCommand(q,locale,p):null
   const privateTurn=!!support&&!leaveSupport||!!proposal?.grantHealth||!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
-  const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
+  const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),nextTopic?emptyChat():chat)
   const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
   const pl=dialog?.pl??planned?.dialog?.pl??(locale.code==='pl-PL'||!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
@@ -504,13 +524,13 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   }
   setPolish(pl)
   if(proposal&&snapshot.current!==p&&!shortcut){
-   ask('');add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return
+   ask('');add(polish?'Plan się zmienił. Zapytaj ponownie, żebym mógł sprawdzić aktualne dane.':'Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return
   }
   wait(true);let r:Reply|null=planned??(proposal&&!shortcut?revise(q,proposal,new Date(),p):null)
   try{
    const sensitive=privateTurn
    if(!r&&state==='fine')r={text:pl?'Dobrze, zostawmy obecne tempo.':locale.code==='en-GB'?'Let’s keep the current pace.':locale.intro,choices:help(locale).choices}
-   const history=chatHistory(chat,q)
+   const history=nextTopic?[]:chatHistory(chat,q)
    const offline=()=>talk(q,p,new Date(),shortcut?'':follow)
    if(!r&&!follow&&!sensitive)r=studyWindow(q,p)
    if(!r&&(shortcut||follow||sensitive||timedRequest(q)||!!local&&/^(?:dodaj|ustaw|add|create)\s/i.test(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
@@ -544,7 +564,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     try{r=await api('ask',{prompt:q,history,consent:true})}catch{notify(pl?'Nie udało się sprawdzić odpowiedzi AI. Używam lokalnego planera.':'Cloud AI unavailable. Using local commands.')}
    }
    if(!r&&!shortcut&&!sensitive&&!local&&builtin&&localStorage.builtinAI==='yes'){
-    try{r=await localAI(p,q,history)}catch{notify('Device model could not finish. Checking local commands.')}
+    try{r=await localAI(p,q,history)}catch{notify(pl?'Model na urządzeniu nie odpowiedział. Sprawdzam polecenia lokalne.':'Device model could not finish. Checking local commands.')}
    }
    r??=offline()
    if(!r){r=help(locale);puzzle(true)}
@@ -558,16 +578,16 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     log(prev=>({...prev,messages:prev.messages.map((m,i)=>i===prev.messages.length-1?{...m,omit:true}:m)}))
    }
    add(r.text,false,!!local||privateTurn||!!planned||!!r.dialog||!!r.follow||!!r.change?.memory||!!r.change?.topic);count({reply:true})
-  }catch{add('I could not validate the details. Nothing has been saved. Try a shorter title and a time such as 08:15.',false,false,'warning')}
+  }catch{add(pl?'Nie udało się sprawdzić danych. Niczego nie zapisałem. Spróbuj podać krótszy tytuł i godzinę, np. 08:15.':'I could not validate the details. Nothing has been saved. Try a shorter title and a time such as 08:15.',false,false,'warning')}
   finally{wait(false)}
  }
  async function mic(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition
-  if(!R){notify('Voice input is unavailable in this browser. You can use keyboard dictation.');return}
-  if(!await confirmAction('Voice recognition may send audio to your browser provider. Start dictation?','Start dictation'))return
-  const recognition=new R();recognition.lang=preferred||navigator.language;recognition.onresult=(e:any)=>set(e.results[0][0].transcript)
-  recognition.onend=()=>listen(false);recognition.onerror=()=>notify('Dictation unavailable. Check microphone permissions.')
-  recognition.start();listen(true)
+  if(!R){notify(pl?'Ta przeglądarka nie obsługuje dyktowania. Możesz użyć mikrofonu na klawiaturze.':'Voice input is unavailable in this browser. You can use keyboard dictation.');return}
+  if(!await confirmAction(pl?'Przeglądarka może wysłać nagranie do swojego dostawcy. Włączyć dyktowanie?':'Voice recognition may send audio to your browser provider. Start dictation?',pl?'Dyktuj':'Start dictation',pl?'Anuluj':'Cancel'))return
+  const recognition=new R();recognition.lang=preferred||lang.code;recognition.onresult=(e:any)=>set(e.results[0][0].transcript)
+  recognition.onend=()=>listen(false);recognition.onerror=()=>notify(pl?'Dyktowanie jest niedostępne. Sprawdź uprawnienia mikrofonu.':'Dictation unavailable. Check microphone permissions.')
+  try{recognition.start();listen(true)}catch{listen(false);recognition.onerror()}
  }
  const layout=layoutOf(p)
  const pl=lang.code==='pl-PL'
@@ -583,6 +603,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  function clearChat(){
   if(editing||busy){notify(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.');return}
   recallThread.current=undefined
+  relativeChoice.current=undefined
   invitation.current=undefined
   localTurns.current=[]
   entity.current=undefined
@@ -591,7 +612,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   setMissing(undefined);setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
-  notify('Chat cleared. Saved notes and plans are unchanged.')
+  notify(pl?'Czat wyczyszczony. Zapisane notatki i plany pozostały bez zmian.':'Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
   setMissing(undefined)
@@ -626,7 +647,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
      {!checkIn&&<h1 dir="auto">{pl?'Cześć!':international?primary(lang.hello):greeting}</h1>}
      {checkIn||(!openDraft&&<Briefing invite={invite} p={p} run={v=>run(v,true)} focus={focus} pulse={pulse} check={quickCheck} pl={pl}/>)}
      {!checkIn&&(openDraft?<div className="resume">
-      <button className="soft" onClick={()=>add(lastQuestion||'Review your draft.',false,true)}>
+      <button className="soft" onClick={()=>add(lastQuestion||(polish?'Sprawdź szkic.':'Review your draft.'),false,true)}>
        {polish?'Wróć do planowania':'Continue planning'}
       </button>
       <button className="link" onClick={dismiss}>{polish?'Odrzuć szkic':'Discard draft'}</button>
@@ -642,7 +663,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
        :<div className="taskyMessage" key={i}><ReplyOrb phase={m===last?phase:'idle'}/><div dir="auto">{m.text}</div></div>)}
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
-      {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{pl?(proposal?'Zapisuję plan…':'Sprawdzam plan…'):proposal?'Saving your plan…':'Checking your plan…'}</div>}
       {missing&&<button className="link" onClick={()=>run(missing.pl?'Anuluj':'Cancel')}>{missing.pl?'Anuluj':'Cancel'}</button>}
       {pick&&<button className="link" onClick={()=>run(pick.request.pl?'Anuluj':'Cancel')}>{pick.request.pl?'Anuluj':'Cancel'}</button>}
       {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}
@@ -665,7 +686,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
        {proposal.topic&&<p>{proposal.topic}</p>}
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}
        {proposal.items?.some(i=>i.private)&&<small>{polish?'Prywatna rutyna. Bez udostępniania w kalendarzu i kontekście AI.':'Private routine. Excluded from calendar sharing and AI context.'}</small>}
-       {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
+       {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>{polish?'Grupa':'Group'} · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{budgetLabel(k,polish)} · {gbp(v)}</p>)}
        {native&&proposal.items?.some(i=>i.remind&&i.kind!=='Alarm')&&<label className="switch">{polish?'Poproś o dzwoniący budzik na telefonie':'Request a ringing phone alarm'}
         <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items,memory:proposal.memory&&items.some((i,k)=>i.duration!==proposal.items![k].duration||i.title!==proposal.items![k].title)?undefined:proposal.memory})} lang={lang} busy={busy} onEditing={setEditing}/>}
@@ -690,7 +711,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
       <strong>Tasky</strong><span className="modelStatus" title={mode}>{mode}</span>
       <div className="composerTools">
        <button className="memoryButton" type="button" aria-label="Tasky memory" title="View and edit Tasky memory" onClick={openMemory}>
-        <BrainCircuit/><span>Memory</span>{!!memorySize&&<b>{memorySize}</b>}
+        <BrainCircuit/><span>{pl?'Pamięć':'Memory'}</span>{!!memorySize&&<b>{memorySize}</b>}
        </button>
        <button type="button" className="menuButton" title="Tasky options" aria-label="Tasky options" aria-expanded={menu} onClick={toggleMenu}><Ellipsis/></button>
       </div>
@@ -708,7 +729,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
      <div className="quickActions">
       <button type="button" className="toggleDay" aria-expanded={dayOpen} aria-controls="dayOverview"
        aria-label={dayOpen?'Back to chat':'Show today’s plan'} onClick={()=>setDayOpen(!dayOpen)}>
-       <LayoutDashboard/><span>{dayOpen?'Chat':'Today'}</span><ChevronUp className="direction"/>
+       <LayoutDashboard/><span>{pl?(dayOpen?'Czat':'Dziś'):dayOpen?'Chat':'Today'}</span><ChevronUp className="direction"/>
       </button>
       <div className="presets">{presets.filter(([,Icon])=>Icon!==Wallet||layout.sections.includes('Finance')).map(([label,Icon])=>
        <button type="button" key={label} title={label} disabled={busy} onClick={()=>run(label,true)}><Icon/><span>{label}</span></button>
@@ -723,7 +744,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     </div>
    </div>
    <section className="daySheet" id="dayOverview" aria-label="Today’s plan" inert={!dayOpen} aria-hidden={!dayOpen}>
-    <div className="dayHeading"><h1>Today</h1><span>{date}</span></div>
+    <div className="dayHeading"><h1>{pl?'Dzisiaj':'Today'}</h1><span>{date}</span></div>
     {children}
    </section>
   </div>

@@ -140,20 +140,30 @@ export function replacedNotes(p:Plan,entry:string){
  return key?p.memory.filter(x=>topic(x)===key&&clean(x)!==clean(entry)):[]
 }
 export function reviewReason(p:Plan,i:number,today=dateKey()){
- const note=p.memory[i],key=topic(note)
+ return reasonFor(p,i,today,topic(p.memory[i]))
+}
+function reasonFor(p:Plan,i:number,today:string,key:string){
+ const note=p.memory[i]
  const deadline=briefKey(note)&&clean(note).match(/\b(?:termin|deadline)\b[^\n]*?(\d{4}-\d\d-\d\d)/)?.[1]
  if(deadline&&deadline<today)return 'past'
  const day=p.memoryDates?.[i]
  if(day&&/^(?:time-|home-city|occupation|favourite-|main-interest|life-|link-)/.test(key)&&shift(day,90)<=today)return 'old'
 }
-// Multiple older records for the same fact need a decision, even on a legacy account.
+// Several routes consult the same notes per turn. Keep one snapshot per plan.
+// Compare contents too, since an importer may have edited an array in place.
+const activeSnapshots=new WeakMap<Plan,{day:string,notes:string[],dates:string[],result:string[]}>()
+const unchanged=(a:string[],b:string[])=>a.length===b.length&&a.every((value,i)=>value===b[i])
 export function activeMemory(p:Plan,today=dateKey()){
+ const cached=activeSnapshots.get(p)
+ if(cached?.day===today&&unchanged(cached.notes,p.memory)&&unchanged(cached.dates,p.memoryDates||[]))return cached.result.slice()
  const keys=p.memory.map(topic),seen=new Set<string>(),ambiguous=new Set<string>()
  for(const key of keys){
   if(key&&seen.has(key))ambiguous.add(key)
   seen.add(key)
  }
- return p.memory.filter((_,i)=>!isEpisode(p.memory[i])&&!ambiguous.has(keys[i])&&!reviewReason(p,i,today))
+ const result=p.memory.filter((note,i)=>!isEpisode(note)&&!ambiguous.has(keys[i])&&!reasonFor(p,i,today,keys[i]))
+ activeSnapshots.set(p,{day:today,notes:p.memory.slice(),dates:p.memoryDates?.slice()||[],result})
+ return result.slice()
 }
 export function projectProgress(p:Plan,project:Project){
  const tasks=p.items.filter(i=>project.steps.includes(i.id))
@@ -234,19 +244,20 @@ function keywords(s:string){
   /^(rano|rankiem|mornings?)$/.test(w)?'morning':offlineWord(w))
 }
 // Only the current plan is indexed. An edit replaces that plan and invalidates its index.
-const indexes=new WeakMap<Plan,Map<string,Set<string>>>()
+const indexes=new WeakMap<Plan,{entries:string[],index:Map<string,Set<string>>}>()
 export function searchMemory(p:Plan,query:string){
- let index=indexes.get(p)
- if(!index){
-  index=new Map()
-  const entries=[...p.memory,...p.openTopics||[],...p.projects?.map(x=>x.title)||[]]
+ const cached=indexes.get(p)
+ const entries=[...p.memory,...p.openTopics||[],...p.projects?.map(x=>x.title)||[]]
+ const reuse=cached&&unchanged(cached.entries,entries)
+ const index=reuse?cached.index:new Map<string,Set<string>>()
+ if(!reuse){
   for(const entry of entries){
    for(const key of keywords(entry)){
     if(!index.has(key))index.set(key,new Set())
     index.get(key)!.add(entry)
    }
   }
-  indexes.set(p,index)
+  indexes.set(p,{entries,index})
  }
  const keys=keywords(query)
  const initial=index.get(keys[0])

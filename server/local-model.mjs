@@ -70,6 +70,8 @@ export function polishChat(prompt,recent){
  const s=clean(prompt)
  if(/\b(?:in english|po angielsku)\b/.test(s))return false
  if(/\b(?:po polsku|in polish)\b/.test(s))return true
+ if(/^(?:i (?:am|have|want|need)|i['’]m|is there|where can|that sounds|could we|let['’]s|suggest a|write a)\b/.test(s))return false
+ if(/^(?:a (?:gdyby|jesli|moze|jak)|od czego|jak (?:sie|to|moge)|co (?:zrobic|sadzisz|moge)|brzmi|dasz rade|sprobujmy|wyobraz sobie|opowiesz|pomozesz|mam ochote)\b/.test(s))return true
  let language='en-GB'
  for(const turn of [...recent.filter(x=>x.startsWith('User: ')).map(x=>x.slice(6)),prompt]){
   const folded=clean(turn)
@@ -108,6 +110,12 @@ export function localInput(p,prompt,history,related=[]){
 export function localReply(text,prompt,p){
  const data=JSON.parse(text)
  if(!Array.isArray(data.items)||data.items.length>5||typeof data.text!=='string'||!data.text.trim()||Object.keys(data).some(k=>!['text','items'].includes(k)))throw Error('Invalid local response')
+ // Tasky displays plain text. Leave code, quoted formats and literal requests intact.
+ if(!data.items.length&&!/markdown|format|doslownie|verbatim|exactly|code|kod\b/i.test(clean(prompt))&&!data.text.includes('\x60')){
+  const plain=data.text.trim().replace(/\*\*([^*\n]+)\*\*/g,'$1')
+   .replace(/^(?:sure!|great question!|of course!|jasne!|świetne pytanie!)\s+(?=\S)/i,'')
+  if(plain){data.text=plain;text=JSON.stringify(data)}
+ }
  const question=clean(prompt.trim()).replace(/[.!?]+$/,'')
  const answer=clean(data.text.trim()).replace(/[.!?]+$/,'')
  if(question===answer||question.length>20&&answer.startsWith(question)&&answer.lastIndexOf(question)>0)throw Error('Model echoed the request')

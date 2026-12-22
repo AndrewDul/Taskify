@@ -2,6 +2,18 @@ import {activeMemory,clean,lifeKey,readLink,sensitiveText,topic,withoutMemory} f
 import {namedRelative,type RecallThread} from './life.ts'
 import {dateKey,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
+import {topicName,personNames} from './connections.ts'
+
+export type RelativeChoice={statement:string,names:string[]}
+type Answer=Reply&{pl:boolean,relativeChoice?:RelativeChoice}
+// Accept a short clarification once. Re-resolve both the role and the interest.
+export function clarifyRelative(raw:string,p:Plan,choice:RelativeChoice,today=dateKey()){
+ if(/[?;\n]/.test(raw)||sensitiveText(raw)||withoutMemory(raw))return
+ const s=clean(raw.trim()).replace(/^(?:chodzi (?:mi )?o |mam na mysli |i mean |to )/,'').replace(/[.!]+$/,'')
+ const matches=choice.names.filter(name=>personNames(name).has(s))
+ if(matches.length!==1)return
+ return lifeChange(choice.statement,p,today,matches[0])
+}
 
 // Only the immediately preceding, current, approved goal can supply a creative reference.
 export function goalHistory(p:Plan,thread:RecallThread|undefined,raw:string,today=dateKey()){
@@ -14,7 +26,7 @@ export function goalHistory(p:Plan,thread:RecallThread|undefined,raw:string,toda
 }
 
 // Treat a move or change of job as a proposal. Keep the original case of place names.
-export function lifeChange(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boolean})|undefined{
+export function lifeChange(raw:string,p:Plan,today=dateKey(),selected?:string):Answer|undefined{
  const text=raw.trim().replace(/[.!]+$/,'').normalize('NFC')
  if(!text||/[?;\n\r·]/.test(text)||sensitiveText(text)||withoutMemory(text))return
  const s=clean(text).replace(/’/g,"'")
@@ -35,23 +47,29 @@ export function lifeChange(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boolean
    t('Czy to Twoje nowe miejsce zamieszkania? Zapamiętać je?','Is this your new home? Should I remember it?'),change:{memory:note}}
  }
  // Resolve a family role only against a single active relation.
- const link=s.match(/^((?:moj|moja|my) [a-z]+) (lubi|likes|interesuje sie|is interested in|juz nie lubi|nie lubi juz|no longer likes) (.+)$/)
+ const link=s.match(/^((?:moj|moja|my) [a-z]+) (lubi|likes|interesuje sie|is interested in|juz nie lubi|nie lubi juz|no longer likes|juz nie interesuje sie|nie interesuje sie juz|is no longer interested in) (.+)$/)
  if(!link)return
  const current=activeMemory(p,today)
  const names=namedRelative(current,link[1]).map(n=>n.split(' · ')[1])
- if(names.length!==1)return {pl,text:names.length?t('O kogo chodzi? ','Who do you mean? ')+names.join(', '):t('Jak ma na imię ta osoba?','What is their name?')}
+ if(selected&&!names.includes(selected))return {pl,text:t('Relacja się zmieniła. Powtórz proszę całą informację.','The relationship changed. Please repeat the full statement.')}
+ if(!names.length)return {pl,text:t('Nie znam jeszcze tej relacji. Napisz, kim jest dla Ciebie ta osoba.','Please tell me how this person is related to you first.')}
+ if(!selected&&names.length>1)return {pl,text:t('O kogo chodzi? ','Who do you mean? ')+names.join(', '),relativeChoice:{statement:text,names}}
+ const name=selected||names[0]
  const value=text.slice(-link[3].length)
+ if(/\b(?:i|and|ale|but|zamiast|instead|ani|nor)\b/.test(link[3]))return {pl,text:t('Podaj jedno zainteresowanie.','Please give one interest.')}
  const verb=/interesuje|interested/.test(link[2])?t(' interesuje się ',' is interested in '):t(' lubi ',' likes ')
- const note=names[0]+verb+value
+ const note=name+verb+value
  const target=readLink(note)
  if(!target)return {pl,text:t('Podaj jedno zainteresowanie.','Please give one interest.')}
  const old=p.memory.filter(n=>{
   const r=readLink(n)
-  return r?.kind==='interest'&&clean(r.from)===clean(names[0])&&clean(r.to)===clean(value)
+  return r?.kind==='interest'&&clean(r.from)===clean(name)&&topicName(r.to)===topicName(value)
  })
- if(/nie lubi|no longer/.test(link[2]))return old.length===1?
+ if(/nie lubi|nie interesuje|no longer/.test(link[2]))return old.length===1?
   {pl,text:t('Usunąć nieaktualne zainteresowanie?','Forget that old interest?'),change:{forget:old[0]}}:
   {pl,text:t('Nie znajduję jednego pasującego wpisu.','I cannot identify a single matching entry.')}
- if(old.length)return {pl,text:t('Już to pamiętam.','I already remember that.')}
+ if(old.length>1)return {pl,text:t('Mam kilka podobnych wpisów. Sprawdź je w pamięci.','Please review the similar entries in memory.')}
+ if(old.length)return current.includes(old[0])?{pl,text:t('Już to pamiętam.','I already remember that.')}:
+  {pl,text:t('Czy to nadal aktualne?','Is this still current?'),change:{memory:old[0]}}
  return {pl,text:t('Zapamiętać to zainteresowanie?','Remember this interest?'),change:{memory:note}}
 }

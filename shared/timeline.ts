@@ -1,12 +1,16 @@
-import {briefKey,clean,isEpisode,sensitiveText,topic} from './memory.ts'
+import {briefKey,clean,isEpisode,sensitiveText,topic,withoutMemory} from './memory.ts'
 import {dateKey,monday,shift,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
 type Point={day:string,recorded:string,note:string,key:string,until?:string}
-const cache=new WeakMap<Plan,Point[]>()
+const cache=new WeakMap<Plan,{rows:Point[],notes:string[],dates:string[],past:Plan['past']}>()
 export function timeline(p:Plan){
  const cached=cache.get(p)
- if(cached)return cached
+ if(cached&&cached.notes.length===p.memory.length&&cached.notes.every((note,i)=>note===p.memory[i]&&cached.dates[i]===(p.memoryDates?.[i]||''))&&
+  cached.past?.length===p.past?.length&&!cached.past?.some(({note,from,until},i)=>{
+   const old=p.past?.[i]
+   return note!==old?.note||from!==old.from||until!==old.until
+  }))return cached.rows
  const keys=new Set<string>(),rows:Point[]=[]
  for(const [i,note] of p.memory.entries()){
   if(sensitiveText(note))continue
@@ -20,7 +24,7 @@ export function timeline(p:Plan){
   return key&&keys.has(key)&&!sensitiveText(note)?[{key,note,day:from,recorded:from,until}]:[]
  })
  const ordered:Point[]=[...earlier,...rows].sort((a,b)=>a.day.localeCompare(b.day))
- cache.set(p,ordered)
+ cache.set(p,{rows:ordered,notes:p.memory.slice(),dates:p.memory.map((_,i)=>p.memoryDates?.[i]||''),past:p.past?.map(row=>({...row}))})
  return ordered
 }
 function date(word:string,today:string){
@@ -31,6 +35,7 @@ function date(word:string,today:string){
 }
 
 export function timelineTurn(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boolean})|undefined{
+ if(withoutMemory(raw))return
  const s=clean(raw.trim()).replace(/[.?!]+$/,'')
  const pl=!/^(?:show|remember|what|my |how|when|turn |enable|disable|forget|i |yesterday|on |today|event |now |the day |tell me)/.test(s)
  const t=(a:string,b:string)=>pl?a:b

@@ -1,5 +1,5 @@
 import {namedRelative} from './life.ts'
-import {activeMemory,briefKey,clean,linkKey,namedTopics,topicMatcher,readLink,sensitiveText} from './memory.ts'
+import {activeMemory,briefKey,clean,linkKey,namedTopics,topicMatcher,readLink,sensitiveText,withoutMemory} from './memory.ts'
 import {dateKey,done,scheduled,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
@@ -38,7 +38,7 @@ function relatedPlan(p:Plan,names:string[],today:string,notes:string[]){
 
 // Local model only. Resolve fresh edges against the current plan on every request.
 export function relationContext(p:Plan,query:string){
- if(sensitiveText(query))return []
+ if(sensitiveText(query)||withoutMemory(query))return []
  const notes=activeMemory(p)
  const relatives=clean(query).match(/\b(?:moj|moja|mojego|mojej|my) [a-z]+\b/g)?.flatMap(part=>namedRelative(notes,part))||[]
  if(relatives.length>1)return []
@@ -56,6 +56,7 @@ export function relationContext(p:Plan,query:string){
  return [...new Set(refs.flatMap(id=>neighbourhood(rows,g.nodes.get(id)!).notes))].slice(0,4)
 }
 export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):Result|undefined{
+ if(withoutMemory(raw))return
  const s=clean(raw.trim()).replace(/[?!.]+$/,'')
  const pl=!/^(?:who|what|which|how |tell |remember|forget|and |show |does |is )/.test(s)&&!/\b(?:likes|works on|is interested in|is about)\b/.test(s)
  const t=(a:string,b:string)=>pl?a:b
@@ -78,7 +79,9 @@ export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):
  const works=s.match(/^(?:nad czym pracuje |nad jakim projektem pracuje |what is )(.+?)(?: working on)?$/)
  const personQuery=s.match(/^(?:co (?:wiesz|pamietasz) o|what do you (?:know|remember) about|tell me about) (.+)$/)
  const connections=s.match(/^(?:pokaz powiazania|show connections (?:for|with)) (?:dla )?(.+)$/)
- const follow=/^(?:a (?:co lubi|nad czym pracuje|jakie ma projekty|jakie zadania|kto nad nim pracuje|jakie terminy)|and (?:their interests|their projects|the tasks|the deadlines))$/.test(s)
+ const pronoun=/^(?:a )?(?:co (?:ona |on )?lubi|czym (?:ona |on )?sie interesuje|czym interesuje sie|nad czym (?:ona |on )?pracuje|what (?:does (?:he|she) like|do they like|is (?:she|he) working on|are they working on))$/.test(s)
+ const follow=pronoun||/^(?:a (?:jakie ma projekty|jakie zadania|kto nad nim pracuje|jakie terminy)|and (?:their interests|their projects|the tasks|the deadlines))$/.test(s)
+ if(pronoun&&last?.kind!=='person')return {pl,text:t('O kogo pytasz?','Who do you mean?')}
  if(!member&&!interest&&!likes&&!works&&!personQuery&&!connections&&!follow)return
  if(works&&s.startsWith('what is ')&&!s.endsWith(' working on')||likes&&s.startsWith('what does ')&&!s.endsWith(' like'))return
  const notes=activeMemory(p,today),rows=links(notes)
@@ -98,8 +101,8 @@ export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):
  if(follow&&!last)return {pl,text:t('O kogo lub o który projekt pytasz?','Which person or project?')}
  const ref:Reference=follow?last!:{kind:interest?'interest':project?'project':'person',name:project||interest?name:possible[0]||name}
  const {direct,names:linked,notes:all}=neighbourhood(rows,ref)
- const onlyLikes=likes||/co lubi|their interests/.test(s)
- const onlyWork=works||/nad czym pracuje|jakie ma projekty|their projects/.test(s)
+ const onlyLikes=likes||/their interests/.test(s)||pronoun&&/lubi|interesuje| like$/.test(s)
+ const onlyWork=works||/jakie ma projekty|their projects/.test(s)||pronoun&&/pracuje|working on/.test(s)
  const onlyPlan=follow&&/zadania|terminy|tasks|deadlines/.test(s)
  const plan=direct.length&&linked.length?relatedPlan(p,linked,today,notes):[]
  const result=onlyPlan?plan:member||interest||onlyLikes||onlyWork||/kto nad nim/.test(s)?

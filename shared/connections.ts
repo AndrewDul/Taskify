@@ -14,6 +14,16 @@ for(const word of vocabulary){
  for(const end of endings)forms.set(word.slice(0,-1)+end,word)
 }
 export const topicName=(name:string)=>forms.get(clean(name))||clean(name)
+// Add only attested forms. Guessing a stem can conflate separate interests.
+for(const group of [
+ 'teatr teatru teatrem teatrze','film filmu filmem filmy filmow filmami','sport sportu sportem',
+ 'kino kina kinem kinie','szachy szachow szachami','taniec tanca tancem','rower roweru rowerem',
+ 'ksiazki ksiazek ksiazkami','podroze podrozy podrozami','gry gier grami','gory gor gorami',
+ 'pilka nozna|pilki noznej|pilke nozna','gry planszowe|gier planszowych|grami planszowymi'
+]){
+ const words=group.split(group.includes('|')?'|':' ')
+ for(const form of words)forms.set(form,words[0])
+}
 export function personNames(name:string){
  const full=clean(name),first=full.split(' ')[0]
  const stem=first.endsWith('a')?first.slice(0,-1):first.replace(/ek$/,'k')

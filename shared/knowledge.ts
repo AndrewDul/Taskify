@@ -1,4 +1,4 @@
-import {isEpisode,activeMemory,briefKey,clean,favourite,reviewReason,searchMemory,sensitiveText,topic} from './memory.ts'
+import {isEpisode,activeMemory,briefKey,clean,favourite,reviewReason,searchMemory,sensitiveText,topic,withoutMemory} from './memory.ts'
 import {dateKey,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
@@ -15,6 +15,7 @@ function subject(s:string){
 }
 
 export function knowledge(raw:string,p:Plan,previous?:string,today=dateKey()):Answer|undefined{
+ if(withoutMemory(raw))return
  const s=clean(raw.trim()).replace(/[?!.]+$/,'')
  const pl=!/^(?:no, |actually|my |now |what|where|when|how |i |do |don.t |just |why |remember|review |only |forget )/.test(s)
  const t=(a:string,b:string)=>pl?a:b

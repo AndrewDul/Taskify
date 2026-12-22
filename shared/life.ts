@@ -42,6 +42,7 @@ export function lifeContext(p:Plan,query:string){
 }
 const during=/^(?:a )?(?:a co przedtem|co bylo przedtem|jak bylo wczesniej|wczesniej co|co bylo wczesniej|co wczesniej|wczesniej|jeszcze wczesniej|przedtem|before that|and before that|what about before that|what came before that|and earlier|what was it before)$/
 export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):Response|undefined{
+ if(withoutMemory(raw))return
  const input=raw.trim().normalize('NFC')
  if(sensitiveText(input)||/[\r\n·]/.test(input))return
  const body=input.replace(/^(?:(?:hej|sluchaj|słuchaj|tasky|hey|please)[, !]+)+/iu,'')
