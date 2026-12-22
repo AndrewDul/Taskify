@@ -38,6 +38,12 @@ npm run build
 
 The default suite uses temporary data and simulated provider replies. The build runs TypeScript, Vite and standalone packaging. With a configured provider, `npm run test:live` sends a fictional conversation using the provider allowance. It is separate from the default suite.
 
+## Tasky's memory
+
+The [memory guide](docs/memory.md) covers design research, upgrading an existing account database, approved notes, opt-in learning and the measured token comparison. Stop older servers and back up the private data folder before upgrading. Older versions cannot read a migrated notebook.
+
+Run `npm run test:memory` to check the long conversation offline. The optional `npm run test:memory:live` compares provider-reported input tokens and answers using fictional plans only.
+
 ## Development
 
 Work in reviewable stages. Each pull request should explain the user-visible change, include the relevant checks and describe anything still unverified. Keep deployment separate from review. See [CONTRIBUTING.md](CONTRIBUTING.md).

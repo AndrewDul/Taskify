@@ -39,6 +39,14 @@ The chat displays up to 59 messages and keeps up to 24 earlier user statements w
 
 The browser, local model server and cloud client use a common context builder. Short exchanges stay together. Longer ones retain the last four lines and up to six earlier lines ranked for relevance within a 1,850-character history budget. The budget is measured in characters, not model tokens. The planner selects up to five notes and four active projects. The calendar starts with ten entries and expands for busy days up to sixty. It favours timed appointments on the requested date and marks an incomplete selection. The final overlap check uses the full plan, including private appointments, before presenting a task proposal.
 
+## A reproducible check
+
+Run `npm run test:memory` for the local check. With a configured Workers AI profile, `npm run test:memory:live` makes four provider requests with fictional data. The test compares the previous selection of 60 upcoming events and 12 recent lines with the new selection. Both use identical instructions, the same model and a conversation of 164 messages. The fixture starts with a project deadline, corrects it, then moves through 80 unrelated exchanges.
+
+In a local GPT-OSS 120B run, the provider reported 3,379 input tokens with the previous selection. The model lacked the earlier decision. With the new selection the request used 1,384 input tokens and recovered both the corrected date and the report priority. That is 59% fewer input tokens on this fixture. Starting a fresh conversation with the approved note took 1,157 input tokens. A fourth query about an unrelated project returned “Nie wiem”.
+
+The separate five-turn planning test initially lost the chosen priority when the assistant's earlier reply was dropped. Keeping short exchanges together fixed this case. Run `npm run test:live` to check it again. Live output varies. Neither test estimates typical savings across users, generation cost or performance at scale.
+
 ## Limits
 
 Account data lives on the local server. Guests use browser storage. No third-party memory service is required. The existing request-size limit still applies. A word-based search can miss paraphrases, especially across languages. Filters cannot recognise every private detail. Deployment, simultaneous editing on several devices and a production security review are separate work.
