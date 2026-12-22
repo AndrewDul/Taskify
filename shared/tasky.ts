@@ -14,7 +14,7 @@ import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
 export type Change={remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
-export type Reply={text:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
+export type Reply={text:string,explanation?:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(p,c)
  // Link to existing tasks. Edits and deletions then also apply to recall.

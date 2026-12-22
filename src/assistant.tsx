@@ -13,7 +13,7 @@ import {PhoneAlarm} from './phone-alarm'
 import {LayoutPreview} from './workspace'
 import {workspaceCommand,layoutOf} from '../shared/workspace'
 import {billCommand} from '../shared/bills'
-import {dayCommand,pace,suggestTask,type Pulse} from '../shared/day'
+import {dayCommand,focusPlan,pace,suggestTask,type Pulse} from '../shared/day'
 import {detectLanguage,exact,fatigue,help,language,languageCommand,languages,primary,repairInput} from '../shared/languages'
 import {dueCheck,logCheck} from '../shared/wellbeing'
 import {Briefing,CheckIn,NextStep} from './briefing'
@@ -61,6 +61,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  const live=useRef(p)
  live.current=p
  const previousNote=useRef<string|undefined>(undefined)
+ const explanation=useRef<string|undefined>(undefined)
  const calendar=useRef<Thread|undefined>(undefined)
  const [missing,setMissing]=useState<MissingTime>()
  const [pick,setPick]=useState<PickItem>()
@@ -181,6 +182,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  }
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
  function present(result:Reply,pl:boolean){
+  explanation.current=result.explanation
   setHelpOffer(undefined);showSurvey(false);showStep(false)
   setLang(language(pl?'pl-PL':'en-GB'));setPolish(pl);setAlarms([])
   if(!result.change||planSchema.safeParse(merge(p,result.change)).success){
@@ -251,10 +253,16 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
     setMissing(undefined);suggest(undefined);offer(undefined)
     add(polish?'Plan się zmienił. Powtórz proszę prośbę.':'Your plan changed. Please ask again.',false,true,'warning');return
    }
+   if(proposal?.items?.length&&explanation.current&&/^(dlaczego(?: tak)?|czemu(?: tak)?|why|why (?:this|that) plan)$/i.test(clean(q))){
+    add(input,true,true)
+    add(explanation.current,false,true);return
+   }
    const turn=requestTurn(q,p,new Date(),proposal,missing)
    if(turn){setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
   }
   if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing){
+   const plan=focusPlan(q,p,new Date(),pulse)
+   if(plan){add(input,true,true);present(plan,locale.code==='pl-PL'||/zaplanuj|uloz|rozloz|rozplanuj/.test(clean(q)));return}
    const answer=calendarTurn(q,p,thread)
    if(answer){calendar.current=answer.thread;add(input,true,true);present(answer,answer.pl);return}
    const memory=knowledge(q,p,previous)??followMemory(q,p,previous)
@@ -374,6 +382,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    r??=offline()
    if(!r){r=help(locale);puzzle(true)}
    if(r.dialog||r.follow)puzzle(true)
+   explanation.current=r.explanation
    if(r.change){planSchema.parse(merge(p,r.change));offer(r.change);snapshot.current=p}
    ask(r.follow||'');setDialog(r.dialog);suggest(r.dialog?undefined:r.choices)
    if(r.follow||r.dialog||r.change)question(r.text)
