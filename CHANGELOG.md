@@ -10,10 +10,19 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 - Added recurring reminders, study sessions, projects, shopping, spending and calendar export.
 - Added an optional local account server and separate experiments for Android and iPhone.
 
+### Workspace and money
+
+- Added configurable sections, group defaults, layout suggestions, a compact sidebar, a pearl theme and a single undo step.
+- Added named bills, payment status by date, separate spending lists for each month and a seven-day preview of unpaid bills.
+- Added activity charts, a daily briefing that can be hidden, and focus sessions linked to a task.
+
 ### Chat
 
 - Kept one Tasky above the message box and added idle gestures and reactions to typing and sending.
 - Added a small network orb beside replies to show when Tasky is checking a request, answering or confirming a save.
+- Added a shortcut menu, sleep, pointer tracking, a clock glance and a puzzled gesture.
+- Added local greetings, date shortcuts, basic meeting drafts and optional check-ins across 39 language profiles. Some profiles share a language or writing system.
+- Added editable draft cards, alternative times and replanning for delayed tasks.
 
 ### Memory and AI
 
