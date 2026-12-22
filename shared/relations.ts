@@ -2,8 +2,9 @@ import {activeMemory,briefKey,clean,linkKey,namedTopics,topicMatcher,readLink,se
 import {dateKey,done,scheduled,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
+import {connectionTurn,graph,personNames,topicName,type Reference} from './connections.ts'
 type Link=NonNullable<ReturnType<typeof readLink>>
-export type Reference={kind:'person'|'project'|'interest',name:string}
+export type {Reference} from './connections.ts'
 type Result=Reply&{pl:boolean,reference?:Reference,note?:string}
 const same=(a:string,b:string)=>clean(a)===clean(b)
 const links=(notes:string[])=>notes.map(readLink).filter((r):r is Link=>!!r)
@@ -15,7 +16,7 @@ const projects=(rows:Link[])=>rows.flatMap(r=>r.kind==='member'?[r.to]:r.kind===
 function neighbourhood(rows:Link[],ref:Reference){
  const direct=rows.filter(r=>ref.kind==='person'?person(r)&&same(r.from,ref.name):
   ref.kind==='project'?r.kind==='member'&&same(r.to,ref.name)||r.kind==='subject'&&same(r.from,ref.name):
-  r.kind!=='member'&&same(r.to,ref.name))
+  r.kind!=='member'&&topicName(r.to)===topicName(ref.name))
  const names=ref.kind==='project'?[direct.find(r=>r.kind==='member')?.to||direct[0]?.from||ref.name]:projects(direct)
  const linked=new Set(names.map(clean))
  const contributors=new Set(direct.filter(d=>d.kind==='member').map(d=>clean(d.from)))
@@ -38,14 +39,16 @@ function relatedPlan(p:Plan,names:string[],today:string,notes:string[]){
 export function relationContext(p:Plan,query:string){
  if(sensitiveText(query))return []
  const rows=links(activeMemory(p))
- const names=new Map<string,Reference>()
- for(const r of rows){
-  for(const ref of [{kind:person(r)?'person':'project',name:r.from},{kind:r.kind==='member'?'project':'interest',name:r.to}] as Reference[]){
-   names.set(clean(ref.name),ref)
-  }
+ const g=graph(rows)
+ const hits=namedTopics(query,[...g.aliases.keys()])
+ const ids=[...hits].slice(0,3).map(name=>g.resolve(name))
+ if(ids.some(group=>group.length!==1))return []
+ const refs=[...new Set(ids.flat())]
+ if(refs.length===2){
+  const path=g.path(refs[0],refs[1])
+  return path
  }
- const hits=namedTopics(query,[...names.keys()])
- return [...new Set([...hits].slice(0,3).flatMap(name=>neighbourhood(rows,names.get(name)!).notes))].slice(0,4)
+ return [...new Set(refs.flatMap(id=>neighbourhood(rows,g.nodes.get(id)!).notes))].slice(0,4)
 }
 export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):Result|undefined{
  const s=clean(raw.trim()).replace(/[?!.]+$/,'')
@@ -62,6 +65,8 @@ export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):
   return {pl,text:t('Zapamiętać to powiązanie?','Remember this connection?'),change:{memory:written}}
  }
  if(deny||sensitiveText(raw))return
+ const indirect=connectionTurn(s,p,last,today,pl)
+ if(indirect)return indirect
  const member=s.match(/^(?:kto (?:pracuje|pomaga) (?:nad|przy) (?:projektem |projekcie )?|who (?:works|is working) on (?:the )?(?:project )?)(.+)$/)
  const interest=s.match(/^(?:kto (?:lubi|interesuje sie)|who (?:likes|is interested in)) (.+)$/)
  const likes=s.match(/^(?:co lubi|czym interesuje sie|what does) (.+?)(?: like)?$/)
@@ -73,17 +78,10 @@ export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):
  if(works&&s.startsWith('what is ')&&!s.endsWith(' working on')||likes&&s.startsWith('what does ')&&!s.endsWith(' like'))return
  const notes=activeMemory(p,today),rows=links(notes)
  const projectNames=projects(rows)
- const names=[...new Set(rows.filter(person).map(r=>r.from))]
+ const names=[...new Map(rows.filter(person).map(r=>[clean(r.from),r.from])).values()]
  const asked=member?.[1]||interest?.[1]||likes?.[1]||works?.[1]||connections?.[1]||personQuery?.[1]||''
  const name=asked.replace(/^(?:projekcie |projektu |projekt |project )/,'')
- const possible=names.filter(n=>{
-  const first=clean(n).split(' ')[0]
-  if(same(name,n)||first===name)return true
-  if(!pl||first.length<3)return false
-  const stem=first.replace(/a$/,'')
-  return first.endsWith('a')?[stem+'i',stem+'y',stem+'e',stem+'ie'].includes(name):
-   [stem+'ie',stem+'u',stem+'a',stem+'em'].includes(name)
- })
+ const possible=names.filter(n=>pl?personNames(n).has(name):same(name,n)||clean(n).split(' ')[0]===name)
  const project=member||projectNames.some(n=>same(name,n))||name!==asked
  if(personQuery&&name!==asked&&notes.some(n=>briefKey(n)===name))return
  if(personQuery&&!possible.length&&!projectNames.some(n=>same(name,n)))return

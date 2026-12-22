@@ -4,7 +4,7 @@ import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
 export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
 export const wellbeingText=(s:string)=>/\b(?:tired|exhausted|frustrat\w*|frustrac\w*|irytac\w*|zirytowan\w*|gniew\w*|smut\w*|sad|angry|mood|nastroj|samopoczuc\w*|fatigue|worn out|low energy|zmeczon\w*|wykonczon\w*|brak mi energii|wellbeing|well-being|mental|health|zdrow\w*|psych\w*|stres\w*|leki|lekow\w*|depres\w*|anxi\w*|panic\w*|panik\w*|terapi\w*|therap\w*|burnout|wypalon\w*|bezsenn\w*|insomnia|sleep\w*|sen|snem|snu|spie|spac|sypiam|zasnac|zasyp\w*|wysp\w*|oddech\w*|breathing|lekarz\w*|doctor|diagnos\w*)\b/.test(clean(s))
 export const foreignCurrency=(s:string)=>/[$€¥₹₽]|(?:^|[\s\d])(?:zl(?:ot\w*)?|pln|eur|euro|usd|dollars?|dolar\w*|chf|jpy|cad|aud|cny|czk|inr|uah|rub|sek|nok|dkk|huf)(?=\b|\d)/.test(clean(s))
-export const sensitiveText=(s:string)=>wellbeingText(s)||foreignCurrency(s)||/\bbills?\b|rachun(?:ek|k\w*)|medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]|\b(?:token|secret|sekret|pin|private key|klucz api|iban|card number|numer karty)\b|\S+@\S+\.\S+|(?:\d[ -]?){13,}/.test(clean(s))
+export const sensitiveText=(s:string)=>wellbeingText(s)||foreignCurrency(s)||/\bbills?\b|rachun(?:ek|k\w*)|medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|\bhas(?:l(?:a|em|ami|ach|u)|el)\b|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]|\b(?:token|secret|sekret|pin|private key|klucz api|iban|card number|numer karty)\b|\S+@\S+\.\S+|(?:\d[ -]?){13,}/.test(clean(s))
 export const memoryRequest=(s:string)=>/^(?:co (?:o mnie )?(?:pamietasz|wiesz o mnie)|co mi ostatnio (?:dodales|zaplanowales)|nad czym pracujemy|co planowalismy|do czego wracamy|co masz w pamieci|kim jestem|who am i|jaki jest moj cel|czy pamietasz|do you remember|o czym (?:rozmawialismy|mowilismy)|co ustalilismy|jakie (?:mam|sa moje) cele|pokaz moje cele|what do you (?:know about me|remember)|what did we (?:discuss|agree|talk about)|what are my goals|show my goals)/.test(clean(s))
 export const requestsMemory=(s:string)=>/^(?:zapamietaj\b|remember\b)/.test(clean(s))
 export function profileName(memory:string[]){
@@ -13,13 +13,13 @@ export function profileName(memory:string[]){
 // The approved sentence is the only stored source for each link.
 export function readLink(note:string){
  const text=note.trim().replace(/[.!]+$/,'')
- if(text.length>300||/[\r\n?]/.test(text)||!/(?:pracuje nad|works on|lubi |likes |interesuje|interested in|dotyczy |is about )/i.test(text))return
+ if(text.length>300||/[\r\n?]/.test(text)||!/(?:pracuje nad|pracuje przy|zajmuje si[eę] projektem|works on|lubi |likes |interesuje|interested in|dotyczy |is about )/i.test(text))return
  const s=clean(text)
  if(sensitiveText(s)||/\b(?:nie|maybe|perhaps|chyba|moze|not|jednak|dzis|today|tomorrow|jutro|albo|lub|or|i dodaj|and add)\b/.test(s))return
- const match=text.match(/^([\p{L}\d][\p{L}\d '-]{0,49}?) (pracuje nad projektem|pracuje nad|works on (?:the )?project|works on|lubi|likes|interesuje si[eę]|is interested in|dotyczy|is about) ([\p{L}\d][\p{L}\d '+#-]{0,74})$/iu)
+ const match=text.match(/^([\p{L}\d][\p{L}\d '-]{0,49}?) (pracuje nad projektem|pracuje przy projekcie|zajmuje si[eę] projektem|pracuje nad|works on (?:the )?project|works on|lubi|likes|interesuje si[eę]|is interested in|dotyczy|is about) ([\p{L}\d][\p{L}\d '+#-]{0,74})$/iu)
  if(!match)return
  const verb=clean(match[2])
- const kind=/dotyczy|is about/.test(verb)?'subject':/pracuje nad|works on/.test(verb)?'member':'interest'
+ const kind=/dotyczy|is about/.test(verb)?'subject':/pracuje nad|pracuje przy|zajmuje sie projektem|works on/.test(verb)?'member':'interest'
  const from=match[1].replace(/^(projekt|project) /i,'').trim(),to=match[3].trim()
  if(/^(?:i|ja|who|kto|co|czy|what|on|ona|he|she|zapamietaj|remember|dodaj|add|przypomnij|remind|zaplanuj|schedule|usun|forget|zapomnij)\b/.test(clean(from)))return
  return {kind,from,to,note}

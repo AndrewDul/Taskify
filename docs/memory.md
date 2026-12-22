@@ -83,7 +83,7 @@ The separate five-turn planning test initially lost the chosen priority when the
 
 In chat try “Ola pracuje nad projektem Atlas”, “Projekt Atlas dotyczy robotyki” and “Ola lubi astronomię”. Approve each statement. Ask “Co wiesz o Oli?”, “A jakie zadania?” or “Who works on project Atlas?”. “Zapomnij, że Ola pracuje nad projektem Atlas” removes the link after approval. The tasks and other facts remain.
 
-Each link is derived from an approved note. Account notes use the same encrypted notebook. The current plan provides project steps and matching future entries. A matching title is context, not evidence that someone will attend. Tasky follows at most one intermediate person or project. It asks for a full name when a first name matches several people. Name inflections and relation phrases are limited to common forms. Use full names for precise matching.
+Each link is derived from an approved note. Account notes use the same encrypted notebook. The current plan provides project steps and matching future entries. A matching title is context, not evidence that someone will attend. Ordinary lookups use the immediate neighbourhood. Ask “Co łączy Olę z Markiem?” for a shortest path of up to four approved links. People, projects and topics are distinct. Common Polish name forms and a limited vocabulary of inflected topics work with and without accents. “Skąd to wiesz?” reads the supporting notes again. “Kogo może zainteresować projekt Atlas?” uses shared subject matter as a suggestion, never as proof of membership or acquaintance. No derived link is stored. It asks for a full name when a first name matches several people. Name inflections and relation phrases are limited to common forms. Use full names for precise matching.
 
 ## Reviewing older notes
 
