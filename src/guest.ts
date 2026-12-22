@@ -53,14 +53,24 @@ export async function saveGuest(store:Store,base:Pick<Guest,'raw'|'demo'>,plan:P
 
 export async function restoreGuest(store:Store,damaged:string,file:string,lock:Exclusive=exclusive){
  const plan=planSchema.parse(JSON.parse(file))
+ const ids=new Set(plan.items.map(i=>i.id))
+ const missing=(key:string)=>!ids.has(key)
+ const broken='The backup refers to entries that are missing.'
+ if(plan.lastTasks?.some(missing)||plan.projects?.some(p=>p.steps.some(missing)))throw Error(broken)
  for(const item of plan.items){
   const issue=entryIssue(item)
   if(issue)throw Error(issue)
+  if(item.links?.some(missing)||item.purchase&&missing(item.purchase))throw Error(broken)
  }
  return saveGuest(store,{raw:damaged,demo:false},plan,write=>lock(()=>{
   if(store.getItem('guest')!==damaged)throw new PlanConflict()
   // A full disk must leave the original in place.
-  store.setItem('taskify-recovery-'+id(),damaged)
-  write()
+  const backup='taskify-recovery-'+id()
+  store.setItem(backup,damaged)
+  try{write()}catch(error){
+   // Avoid filling the remaining quota with duplicate copies on every retry.
+   if(store.getItem('guest')===damaged&&'removeItem' in store&&typeof store.removeItem==='function')store.removeItem(backup)
+   throw error
+  }
  }))
 }

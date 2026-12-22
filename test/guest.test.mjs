@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {empty,blank} from '../shared/planner.ts'
+import {empty,blank,dateKey,id} from '../shared/planner.ts'
 import {readGuest,saveGuest,restoreGuest,PlanConflict} from '../src/guest.ts'
 
 function fixture(){
@@ -49,4 +49,27 @@ test('old guest plans survive upgrades and starting empty is one atomic change',
  await saveGuest(store,{...old,demo:false},empty(),lock)
  assert.equal(readGuest(store).demo,false)
  await assert.rejects(saveGuest(store,old,empty(),lock),PlanConflict)
+})
+test('a large guest workspace survives stale saves, repeated quota failures and restoration',async()=>{
+ const data=new Map(),lock=async write=>write()
+ let full=false
+ const store={getItem:key=>data.get(key)??null,setItem(key,value){
+  if(full&&key==='guest')throw Error('full')
+  data.set(key,value)
+ },removeItem:key=>data.delete(key)}
+ const day=dateKey(),items=Array.from({length:5000},(_,n)=>({...blank('Task',day),title:'Task '+n}))
+ const plan={...empty(),items,memory:Array.from({length:1000},(_,i)=>'Note '+i)}
+ const saved=await saveGuest(store,{raw:null,demo:false},plan,lock)
+ await assert.rejects(saveGuest(store,{raw:null,demo:false},empty(),lock),PlanConflict)
+ data.set('guest','broken')
+ const broken={...empty(),lastTasks:[id()]}
+ await assert.rejects(restoreGuest(store,'broken',JSON.stringify(broken),lock),/missing/)
+ full=true
+ for(let n=0;n<3;n++)await assert.rejects(restoreGuest(store,'broken',saved.raw,lock),/full/)
+ assert.equal(data.size,1)
+ assert.equal(data.get('guest'),'broken')
+ full=false
+ await restoreGuest(store,'broken',saved.raw,lock)
+ assert.deepEqual(readGuest(store).plan,plan)
+ assert.equal(data.size,2)
 })
