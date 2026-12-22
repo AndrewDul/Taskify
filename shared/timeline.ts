@@ -4,7 +4,7 @@ import type {Reply} from './tasky.ts'
 
 type Point={day:string,recorded:string,note:string,key:string,until?:string}
 const cache=new WeakMap<Plan,Point[]>()
-function timeline(p:Plan){
+export function timeline(p:Plan){
  const cached=cache.get(p)
  if(cached)return cached
  const keys=new Set<string>(),rows:Point[]=[]
@@ -46,7 +46,7 @@ export function timelineTurn(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boole
  const interest=folded.match(/^(?:od teraz |teraz |now )?(?:moje (?:glowne )?zainteresowanie to |my (?:main )?interest is |najbardziej interesuje mnie |najbardziej interesuje sie |interesuje sie |i am most interested in |i am interested in )(.+)$/)
  const event=folded.match(/^(?:wydarzenie |event |on )?(wczoraj|przedwczoraj|dzis(?:iaj)?|yesterday|today|the day before yesterday|\d{4}-\d\d-\d\d)[,: ]+(.+)$/)
  const explicit=body!==raw.trim().replace(/[.!]+$/,'')
- if(!raw.includes('?')&&(interest||event&&(explicit||/^(?:wydarzenie |event )/.test(folded)))&&!/[\r\n]|\b(?:dodaj|przypomnij|ustaw|add|schedule|remind|instead)\b/.test(folded)){
+ if(!raw.includes('?')&&(interest||event&&(explicit||/^(?:wydarzenie |event )/.test(folded)||/^(?:zdal[ae]m|skonczyl[ae]m|ukonczyl[ae]m|rozpoczalem|rozpoczelam|poznal[ae]m|dostal[ae]m|i (?:finished|completed|passed|met|started)) /.test(event[2])))&&!/[\r\n]|\b(?:dodaj|przypomnij|ustaw|add|schedule|remind|instead)\b/.test(folded)){
   const day=event?date(event[1],today):today
   if(!day||day>today)return {pl,text:t('Podaj prawidłową datę przeszłego wydarzenia.','Give a valid date for a past event.')}
   const value=body.slice(-((interest?.[1]||event![2]).length)).trim()

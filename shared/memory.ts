@@ -12,6 +12,7 @@ export function profileName(memory:string[]){
 }
 // The approved sentence is the only stored source for each link.
 export function readLink(note:string){
+ if(isEpisode(note)||lifeKey(note))return
  const text=note.trim().replace(/[.!]+$/,'')
  if(text.length>300||/[\r\n?]/.test(text)||!/(?:pracuje nad|pracuje przy|zajmuje si[eę] projektem|works on|lubi |likes |interesuje|interested in|dotyczy |is about )/i.test(text))return
  const s=clean(text)
@@ -32,7 +33,7 @@ function preferenceDomain(text:string){
  return /nauk|ucz[eiy]|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
 }
 function timeOfDay(entry:string){
- if(isEpisode(entry)||briefKey(entry)||readLink(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
+ if(isEpisode(entry)||lifeKey(entry)||briefKey(entry)||readLink(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
  const s=clean(entry)
  if(/wieczor|evening/.test(s))return 'evening'
  if(/po poludniu|afternoon/.test(s))return 'afternoon'
@@ -76,7 +77,17 @@ export function favourite(category:string){
  const key=clean(category.trim())
  return 'favourite-'+(Object.hasOwn(categories,key)?categories[key]:key)
 }
+export function lifeKey(note:string){
+ const [label,person,value]=note.split(' · ')
+ if(!person)return ''
+ if(label==='Relacja'||label==='Relationship')return value?'life-person-'+clean(person):''
+ if(label==='Główny cel'||label==='Main goal')return 'life-goal'
+ if(label==='Nawyk'||label==='Habit')return 'life-habit'
+ return ''
+}
 export function topic(note:string){
+ const personal=lifeKey(note)
+ if(personal)return personal
  if(isEpisode(note))return ''
  const s=clean(note.trim()).replace(/^(?:(?:od teraz|teraz|jednak|now|actually)[, ]+)+/,'')
  const fav=s.match(/^(?:moj[ae]? ulubion\w+ |my favou?rite )(.+?) (?:to|jest|is) .+/)??s.match(/^(.+?) · (?:teraz )?(?:wole |lubie |i prefer )/)
@@ -114,7 +125,7 @@ export function writeNote(p:Plan,entry?:string,forget?:string,today=dateKey()):P
   const erase=forget&&topic(forget)
   const past=erase?p.past.filter(row=>topic(row.note)!==erase):p.past.slice()
   const key=entry&&topic(entry)
-  if(!forget&&entry&&key&&/^(?:main-interest|brief-|time-|home-city|occupation|favourite-)/.test(key)&&!sensitiveText(entry)){
+  if(!forget&&entry&&key&&/^(?:life-|main-interest|brief-|time-|home-city|occupation|favourite-)/.test(key)&&!sensitiveText(entry)){
    const previous=p.memory.filter(note=>topic(note)===key&&!sensitiveText(note))
    if(previous.length===1&&clean(previous[0])!==clean(entry.trim()))
     past.push({note:previous[0],from:stamps.get(previous[0])||'',until:today})
@@ -132,7 +143,7 @@ export function reviewReason(p:Plan,i:number,today=dateKey()){
  const deadline=briefKey(note)&&clean(note).match(/\b(?:termin|deadline)\b[^\n]*?(\d{4}-\d\d-\d\d)/)?.[1]
  if(deadline&&deadline<today)return 'past'
  const day=p.memoryDates?.[i]
- if(day&&/^(?:time-|home-city|occupation|favourite-|main-interest|link-)/.test(key)&&shift(day,90)<=today)return 'old'
+ if(day&&/^(?:time-|home-city|occupation|favourite-|main-interest|life-|link-)/.test(key)&&shift(day,90)<=today)return 'old'
 }
 // Multiple older records for the same fact need a decision, even on a legacy account.
 export function activeMemory(p:Plan,today=dateKey()){
@@ -253,7 +264,7 @@ export function relevantNotes(notes:string[],query:string,followUp=''){
  if(!matches.size&&!/\b(?:projekt\w*|project)\b/.test(clean(query)))matches=namedTopics(followUp,names)
  const focus=(query+' '+followUp).trim()
  const words=terms(focus)
- return notes.filter(note=>!sensitiveText(note)&&!profileName([note])&&!readLink(note)&&!isEpisode(note)).map((note,i)=>{
+ return notes.filter(note=>!sensitiveText(note)&&!profileName([note])&&!readLink(note)&&!isEpisode(note)&&!lifeKey(note)).map((note,i)=>{
   const key=briefKey(note),rule=sessionRule(note)
   if(rule&&!namedTopics(focus,[rule.subject]).size)return {note,i,score:0}
   const score=key?(matches.has(key)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)

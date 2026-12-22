@@ -1,4 +1,5 @@
 import {constraints} from '../shared/constraints'
+import {lifeTurn,type RecallThread} from '../shared/life'
 import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
 import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
@@ -69,6 +70,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  const [routine,setRoutine]=useState<Routine>()
  const live=useRef(p)
  live.current=p
+ const recallThread=useRef<RecallThread|undefined>(undefined)
  const previousNote=useRef<string|undefined>(undefined)
  const explanation=useRef<string|undefined>(undefined)
  const entity=useRef<Reference|undefined>(undefined)
@@ -140,7 +142,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  useEffect(()=>{const check=()=>window.LanguageModel?.availability().then((v:string)=>setBuiltin(v==='available')).catch(()=>{});check();window.addEventListener('modelchange',check);return ()=>window.removeEventListener('modelchange',check)},[])
  const local=!standalone&&localStorage.ollama
  const localTurns=useRef<string[]>([])
- useEffect(()=>{localTurns.current=[]},[p,local])
+ useEffect(()=>{localTurns.current=[];recallThread.current=undefined},[p,local])
  const mode=local|| (signed&&cloud&&cloudEnabled()?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?'Device AI':'Local commands')
  const stage=useRef<HTMLElement>(null),bar=useRef<HTMLDivElement>(null)
  // One moving track keeps the composer between two equal, independently scrollable panes.
@@ -303,8 +305,10 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&lifeTurn(input,p,recallThread.current)
+  recallThread.current=undefined
   const freeChat=local&&support?.mode==='listen'&&!support.private&&!sensitiveText(q)&&!/^(?:stop|nie teraz|not now|anuluj|cancel|nie|no)[.!]?$/i.test(q)
-  const leaveSupport=support&&(freeChat||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
+  const leaveSupport=support&&(freeChat||personalRecall||/^(?:zmienmy temat|nowy temat|new topic)/.test(clean(q))||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
   if(leaveSupport)setSupport(undefined)
   const lastEntity=entity.current
   entity.current=undefined
@@ -325,6 +329,16 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    if(proposal?.items?.length&&explanation.current&&/^(dlaczego(?: tak)?|czemu(?: tak)?|why|why (?:this|that) plan)$/i.test(clean(q))){
     add(input,true,true)
     add(explanation.current,false,true);return
+   }
+   if(personalRecall){
+    recallThread.current=personalRecall.thread
+    add(input,true,true);present(personalRecall,personalRecall.pl);return
+   }
+   if(!proposal&&!missing&&/^(?:zmienmy temat|porozmawiajmy o czyms innym|nowy temat|new topic|let.s (?:change the subject|talk about something else))[.?!]?$/.test(clean(q))){
+    localTurns.current=[]
+    log(prev=>({earlier:[],messages:prev.messages.map(m=>({...m,omit:true}))}))
+    const pl=/^(?:zmienmy|porozmawiajmy|nowy)/.test(clean(q))
+    add(input,true,true);present({text:pl?'Jasne. O czym teraz pogadamy?':'Sure. What’s on your mind?'},pl);return
    }
    const remembered=!proposal&&!missing&&timelineTurn(input,p)
    if(remembered){add(input,true,true);present(remembered,remembered.pl);return}
@@ -526,6 +540,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  recallThread.current=undefined
   invitation.current=undefined
   localTurns.current=[]
   entity.current=undefined

@@ -1,4 +1,4 @@
-import {activeMemory,briefKey,clean,favourite,reviewReason,searchMemory,sensitiveText,topic} from './memory.ts'
+import {isEpisode,activeMemory,briefKey,clean,favourite,reviewReason,searchMemory,sensitiveText,topic} from './memory.ts'
 import {dateKey,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
@@ -39,7 +39,7 @@ export function knowledge(raw:string,p:Plan,previous?:string,today=dateKey()):An
  if(key||review||query){
   const active=new Set(activeMemory(p,today))
   const hits=query?new Set(searchMemory(p,query)):undefined
-  const found=p.memory.filter(n=>!sensitiveText(n)&&(review?!active.has(n):key?topic(n)===key:hits?.has(n)))
+  const found=p.memory.filter(n=>!sensitiveText(n)&&(review?!isEpisode(n)&&!active.has(n):key?topic(n)===key:hits?.has(n)))
   if(query&&!found.some(n=>!active.has(n)))return
   if(!found.length)return {pl,text:review?t('Nie widzę notatek do sprawdzenia.','No notes need review.'):t('Nie mam takiej informacji w pamięci.','I don’t have that in memory.')}
   const note=found[0]
