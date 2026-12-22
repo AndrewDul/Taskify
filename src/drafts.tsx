@@ -3,6 +3,7 @@ import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
 import {dateKey,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
 import {overlaps} from '../shared/tasky'
 import {primary,type Language} from '../shared/languages'
+import {DurationPicker,formatDuration} from './duration'
 type Props={p:Plan,items:Item[],update:(items:Item[])=>void,lang:Language,busy:boolean,onEditing:(b:boolean)=>void}
 export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  const [draft,set]=useState<Item>(),[message,show]=useState('')
@@ -10,7 +11,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  const rest={...p,items:p.items.filter(a=>!items.some(b=>a.id===b.id))}
  function edit(i?:Item){set(i);onEditing(!!i);show('')}
  function commit(){
-  if(!draft)return
+  if(!draft?.duration)return
   const valid=itemSchema.safeParse(draft)
   if(!valid.success||draft.kind==='Alarm'&&new Date(draft.date+'T'+draft.time)<=new Date())return show(t('Sprawdź pola i termin.','Check the fields and the date.'))
   update(items.map(i=>i.id===draft.id?valid.data:i));edit()
@@ -34,14 +35,15 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
      <button className="icon" disabled={busy||!!draft} aria-label={'Edit '+i.title} title={t('Edytuj','Edit')} onClick={()=>edit(i)}><Pencil/></button>
      {timed&&i.repeat==='Once'&&!i.private&&['Task','Study','Event'].includes(i.kind)&&<button className="icon" disabled={!!draft||busy} title={t('Inny termin','Find another time')} aria-label={'Reschedule '+i.title} onClick={()=>move(i)}><RefreshCw/></button>}
     </div>
-    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}</>}{timed&&i.duration>1&&' · '+i.duration+' min'}</div>
+    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}</>}{timed&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
     <small>{[i.bill?t('Rachunek','Bill'):i.kind,i.group,timed?i.priority:'',i.repeat!=='Once'?i.repeat:'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
     {draft?.id===i.id&&<div className="fields draftFields">
      <label className="wide">{t('Tytuł','Title')}<input value={draft.title} maxLength={160} onChange={e=>patch({title:e.target.value})}/></label>
      <label>{t('Data','Date')}<input type="date" value={draft.date} onChange={e=>patch({date:e.target.value})}/></label>
-     {(timed||i.bill)&&<label>{t('Godzina','Time')}<input type="time" value={draft.time} onChange={e=>patch({time:e.target.value})}/></label>}
-     {timed&&<><label>{t('Czas (min)','Duration (min)')}<input type="number" min="1" max="1440" value={draft.duration||''} onChange={e=>patch({duration:+e.target.value})}/></label>
-      <label>{t('Priorytet','Priority')}<select value={draft.priority} onChange={e=>patch({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v}>{v}</option>)}</select></label></>}
+     {timed&&<label>{t('Priorytet','Priority')}<select value={draft.priority} onChange={e=>patch({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v}>{v}</option>)}</select></label>}
+     {(i.bill||i.kind==='Alarm'||i.kind==='Medication')?<label>{t('Godzina','Time')}<input type="time" value={draft.time} onChange={e=>patch({time:e.target.value})}/></label>
+      :timed&&<DurationPicker pl={pl} initial={draft.duration} date={draft.date} time={draft.time} required={draft.remind}
+        onTime={time=>patch({time})} onChange={duration=>patch({duration})}/>}
      {!timed&&<label>GBP<input type="number" step=".01" min="0" defaultValue={draft.value/100} onChange={e=>patch({value:Math.round(+e.target.value*100)})}/></label>}
      <label>{t('Grupa','Group')}<select value={draft.group} onChange={e=>patch({group:e.target.value})}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}</select></label>
      {i.bill&&<>

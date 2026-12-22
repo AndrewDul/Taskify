@@ -169,10 +169,14 @@ export function nextAlerts(p:Plan,now=Date.now(),limit=60){
  return out.sort((a,b)=>a.at-b.at).slice(0,limit)
 }
 const compact=(v:string)=>v.replace(/[-:]/g,'')
+export function finishAt(date:string,time:string,duration:number){
+ const end=new Date(new Date(date+'T'+time+':00').getTime()+duration*60000)
+ return {date:dateKey(end),time:pad(end.getHours())+':'+pad(end.getMinutes())}
+}
 export function eventData(i:Item){
  const start=i.date+'T'+(i.time||'09:00')+':00'
- const end=new Date(new Date(start).getTime()+i.duration*60000)
- const stop=dateKey(end)+'T'+pad(end.getHours())+':'+pad(end.getMinutes())+':00'
+ const end=finishAt(i.date,i.time||'09:00',i.duration)
+ const stop=end.date+'T'+end.time+':00'
  const rules={Once:'',Daily:'FREQ=DAILY',Weekly:'FREQ=WEEKLY',Weekdays:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',Monthly:'FREQ=MONTHLY'}
  const rule=rules[i.repeat]
  return {title:i.private||i.kind==='Medication'?'Private reminder':i.title,start,stop,rrule:rule&&'RRULE:'+rule+(i.end?';UNTIL='+compact(i.end)+'T235959':'')}

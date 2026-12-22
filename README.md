@@ -30,6 +30,12 @@ You have a team meeting from 18:00 to 19:00 and a report to finish. You want a s
 
 Tasky offers both slots. Try “Change the second block to high priority” before selecting **Save plan**. The meeting stays where it is.
 
+## Set a study session length
+
+Open **Study**, choose **New study** and set **Start time** to 14:00. Choose **4 h** and **Ends** shows 18:00. You can also enter hours and minutes separately. A session that crosses midnight shows **next day**. Leave the start time blank if you only want to plan how long to study.
+
+The same controls work for tasks, events, habits and Tasky's drafts. With **Planning patterns** enabled, you can also record how long a completed one-off task or study session took. Clearing the actual duration leaves the planned length in place.
+
 ## What Tasky remembers
 
 - **Your preferences.** Ask for shorter replies or one task at a time. Review the suggestion before saving it.
