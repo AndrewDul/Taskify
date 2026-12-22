@@ -4,6 +4,11 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Reminders
+
+- Added private daily reminders in Polish and English chat. Tasky accepts time windows, asks before saving a schedule and keeps optional labels off the lock screen.
+- Added an optional ringing alarm request in the phone apps and instructions for setting a separate alarm when needed.
+
 ### Memory and feedback
 
 - Added local search across notes, projects and open topics, plus feedback on upcoming tasks and study sessions. Confirmed study lengths can be reused for the same subject.

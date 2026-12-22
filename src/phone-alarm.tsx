@@ -8,7 +8,7 @@ import {confirmAction} from './questions'
 export function PhoneAlarm({item,pl=false,check}:{item:Item,pl?:boolean,check?:()=>boolean}){
  const [status,report]=useState('')
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)
- if(native||(!ios&&!/Android/.test(navigator.userAgent))||item.kind!=='Alarm'||!item.time)return null
+ if(native||(!ios&&!/Android/.test(navigator.userAgent))||!['Alarm','Medication'].includes(item.kind)||!item.remind||!item.time)return null
  const t=(polish:string,english:string)=>pl?polish:english
  const canSend=ios&&!!alarmShortcut(item)
  const manual=t('Ustaw datę i powtarzanie osobno w Zegarze.','Check the date and repeat settings separately in Clock.')

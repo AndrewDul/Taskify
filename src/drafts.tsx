@@ -40,6 +40,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
     </div>
     <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}{end&&'–'+end.time+(end.date!==i.date?t(' (+1 dzień)',' (+1 day)'):'')}</>}{timed&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
     <small>{[i.bill?t('Rachunek','Bill'):i.kind,i.group,timed?i.priority:'',i.repeat!=='Once'?i.repeat:'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
+    {i.kind==='Medication'&&i.notes&&<small>{t('Przedział','Window')} · {i.notes}</small>}
     {draft?.id===i.id&&<div className="fields draftFields">
      <label className="wide">{t('Tytuł','Title')}<input value={draft.title} maxLength={160} onChange={e=>patch({title:e.target.value})}/></label>
      <label>{t('Data','Date')}<input type="date" value={draft.date} onChange={e=>patch({date:e.target.value})}/></label>

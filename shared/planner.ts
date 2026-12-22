@@ -21,7 +21,7 @@ export const itemSchema=z.object({
  id:z.string().uuid(),kind:z.enum(kinds),title:z.string().trim().min(1).max(160),date:day,time:z.union([z.literal(''),z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
  duration:z.number().int().min(1).max(1440),group,priority:z.enum(['High','Medium','Low']),
  repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:z.array(day).max(4000),
- private:z.literal(true).optional(),remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200),
+ private:z.literal(true).optional(),ring:z.literal(true).optional(),remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200),
  bill:z.literal(true).optional(),purchase:z.string().uuid().optional(),
  billingDay:z.number().int().min(1).max(31).optional(),skipped:z.array(day).max(4000).optional(),
  objective:z.literal(true).optional(),links:z.array(z.string().uuid()).max(150).optional(),

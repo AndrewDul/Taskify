@@ -136,3 +136,26 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
 7. Do zabezpieczenia danych lokalnych zachowaj folder .taskify razem
    z lokalnym kluczem. Nie wysyłaj tego folderu innym osobom ani do GitHub.
    Nie wystawiaj lokalnego serwera bezpośrednio w internecie.
+
+8. Pamięć, samopoczucie i korekty planu
+
+   Wpisz „Znajdź w pamięci ROS” albo użyj wyszukiwarki w Tasky memory.
+   Napisz „Plan nie działa”, podaj nazwę i powiedz np. „Sesje są za długie,
+   wolę 25 minut”. Przed zapisem sprawdź zmiany i proponowaną preferencję.
+   Wpisz „Jak mi idzie?”, aby sprawdzić zadania i oszczędności.
+   Dzwonek otwiera też prośbę o ocenę dnia. Przesuń wybrane suwaki.
+   Oceny możesz wykorzystać tylko teraz albo zapisać w historii.
+   Wejdź w Insights > Wellbeing, aby zobaczyć bilans, usunąć odpowiedzi
+   lub wyłączyć codzienne pytanie. Gość zapisuje historię bez szyfrowania.
+
+9. Prywatne przypomnienia
+
+   Wpisz „Pomóż mi pamiętać o tabletkach rano i wieczorem”.
+   Podaj własne godziny, np. „rano 8–11, wieczorem 19–22”.
+   Etykietę możesz pominąć. W planie i pod dzwonkiem będzie widoczna,
+   a powiadomienie systemowe pokaże „Private reminder”.
+   Sprawdź daty i godziny. Początek przedziału to proponowana godzina
+   jednego alertu. Zapis wymaga zgody. Wycofasz ją w Settings.
+   W aplikacji na telefonie możesz zaznaczyć prośbę o dzwoniący alarm.
+   Włącz alerty i sprawdź uprawnienia urządzenia. W przeglądarce ustaw
+   ważny budzik osobno w Zegarze. Wysyłka e-mail nie jest dostępna.

@@ -1,3 +1,4 @@
+import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
 import {memorySearchReply} from '../shared/memory'
 import {guide,type Action,type Guide} from '../shared/control'
@@ -21,7 +22,7 @@ import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
 import {timedRequest} from '../shared/timing'
-import {api,cloudEnabled,localAI,standalone} from './device'
+import {native,pushEnabled,api,cloudEnabled,localAI,standalone} from './device'
 import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
 // Restart the deadline on each edit without restarting the animation on every key.
 function useRecent(value:unknown,duration:number){
@@ -50,6 +51,7 @@ type Props={
 export function Assistant({feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
+ const [routine,setRoutine]=useState<Routine>()
  const [reviewState,setReview]=useState<Review>()
  const [helpOffer,setHelpOffer]=useState<Guide>()
  const [dialog,setDialog]=useState<Question>()
@@ -173,7 +175,7 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
  }
  useEffect(()=>{
   if(!feedback)return
-  if(dialog||proposal||follow||busy){notify('Finish or discard the current draft first.');return}
+  if(dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
   const result=askReview([feedback],lang.code==='pl-PL')
   setReview(result.next);present(result,result.pl)
  },[feedback])
@@ -184,21 +186,30 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
    const issue=itemIssue(item,p.items.find(old=>old.id===item.id),new Date(),polish)
    if(issue){add(issue,false,true,'warning');return}
   }
+  if(proposal.grantHealth){
+   if(proposal.items?.some(i=>!i.remind)){add(polish?'Włącz przypomnienie w szkicu.':'Enable the reminder in your draft.',false,true);return}
+   if(!p.health&&!await confirmAction((polish?'Zgadzasz się na zapis prywatnego harmonogramu i etykiety? Zgodę możesz wycofać w Settings. ':'Store the private schedule and label? You can withdraw consent in Settings. ')+
+    (signed?(polish?'Dane zapiszę na Twoim koncie.':'Saved in your local account.'):(polish?'Dane gościa są w tej przeglądarce bez szyfrowania.':'Guest storage is unencrypted in this browser.')),polish?'Zgadzam się':'I agree')){
+    offer(undefined);add(polish?'Nie zapisuję przypomnień.':'Reminders discarded.',false,true);return
+   }
+  }
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){
-   setAlarms(proposal.items?.filter(i=>i.kind==='Alarm').map(i=>i.id)||[])
+   setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    const saved=proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
    offer(undefined);question('');add(saved,false,true,'saved');count({reply:true})
+   const advice=reminderHelp(proposal.items||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled())
+   if(advice)add(advice,false,true)
   }
   wait(false)
  }
  async function run(value:string,shortcut=false){
   const input=value.trim();if(!input||busy)return
-  const q=dialog||follow?input:repairInput(input.replace(/^tasky[ ,!]+/i,''))
+  const q=routine||reviewState||dialog||follow?input:repairInput(input.replace(/^tasky[ ,!]+/i,''))
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -210,6 +221,12 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
+  if(!reviewState&&!dialog&&!follow&&!confirm&&!editing){
+   const response=routineTurn(input,p,routine)
+   if(response){
+    add(input,true,true);setRoutine(response.routine);present(response,response.pl);return
+   }
+  }
   if(reviewState&&cancelled){setReview(undefined);suggest(undefined);add(input,true,true);add(reviewState.pl?'Zostawiam plan bez zmian.':'No changes made.',false,true);return}
   if(!confirm&&!cancel&&!editing&&!dialog&&!follow){
    const search=memorySearchReply(q,p)
@@ -246,7 +263,7 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
   if(confirm&&editing){add('Finish editing your draft first.',false,true);return}
   showStep(false);showSurvey(false)
   const direct=!dialog&&!follow&&!confirm&&!cancel?billCommand(q,p)??workspaceCommand(q,p)??dayCommand(q,p,new Date(),pulse)??languageCommand(q,locale,p):null
-  const privateTurn=!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
+  const privateTurn=!!proposal?.grantHealth||!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
   const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
@@ -321,16 +338,16 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
-  setReview(undefined)
+  setReview(undefined);setRoutine(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
-  setReview(undefined)
+  setReview(undefined);setRoutine(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(reviewState||dialog||follow||proposal)
+ const openDraft=!!(routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
@@ -375,6 +392,7 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}
       {reviewState&&<button className="link" onClick={()=>run(reviewState.pl?'Anuluj':'Cancel')}>{reviewState.pl?'Anuluj':'Cancel'}</button>}
       {(dialog||suggestions)&&!busy&&<div className="replyOptions">
        {choices?.map(choice=><button key={choice} className="soft" onClick={()=>run(choice)}>{choice}</button>)}
@@ -388,6 +406,8 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}
        {proposal.items?.some(i=>i.private)&&<small>{polish?'Prywatna rutyna. Bez udostępniania w kalendarzu i kontekście AI.':'Private routine. Excluded from calendar sharing and AI context.'}</small>}
        {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
+       {native&&proposal.items?.some(i=>i.remind&&i.kind!=='Alarm')&&<label className="switch">{polish?'Poproś o dzwoniący budzik na telefonie':'Request a ringing phone alarm'}
+        <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
         <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>

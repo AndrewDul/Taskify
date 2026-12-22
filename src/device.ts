@@ -1,3 +1,4 @@
+import {deviceAlerts} from '../shared/reminders'
 import {confirmAction} from './questions'
 import {calendarItems,eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
 import {decode,instructions,modelInput} from '../shared/tasky'
@@ -58,7 +59,7 @@ export async function install(){
  await installEvent.prompt();await installEvent.userChoice;installEvent=null;return true
 }
 export async function enablePush(pub:string,test:boolean,p:Plan){
- if(native){sendDevice('enable',nextAlerts(p));return 'Follow the permission prompt on your phone.'}
+ if(native){sendDevice('enable',deviceAlerts(p));return 'Follow the permission prompt on your phone.'}
  if(standalone)throw Error('Open the Windows launcher to enable notifications.')
  if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Install Taskify on your Home Screen, then open it to enable alerts.')
  if(await Notification.requestPermission()!=='granted')throw Error('Permission not granted. Reminders stay in Taskify.')
@@ -80,7 +81,7 @@ export async function disablePush(signed:boolean){
  if(!standalone&&'serviceWorker' in navigator)await (await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription())?.unsubscribe()
 }
 export async function refresh(p:Plan,signed:boolean){
- if(native){sendDevice('sync',nextAlerts(p));sendDevice('mirror',calendarItems(p));return}
+ if(native){sendDevice('sync',deviceAlerts(p));sendDevice('mirror',calendarItems(p));return}
  if(!signed||!pushEnabled()||!('serviceWorker' in navigator))return
  const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
  if(sub)await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at})

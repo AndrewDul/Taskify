@@ -232,7 +232,7 @@ function Planner({user,guest,initial}:Workspace){
    try{if(await change(editBill(p,original,when,scope)))close()}catch(e){flash((e as Error).message)}
    return
   }
-  if(await confirmAction('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?','Delete')&&await change(removeItem(p,i.id))){flash('Deleted');close()}
+  if(await confirmAction('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?'+(i.deposits?.length?' This removes its transfer history and changes past monthly balances.':''),'Delete')&&await change(removeItem(p,i.id))){flash('Deleted');close()}
  }
  async function toggle(i:Item,d:string){
   const k=i.repeat==='Once'?i.date:d
@@ -431,7 +431,7 @@ function Planner({user,guest,initial}:Workspace){
     <small>Close to keep the timer running in this tab. Only completed sessions are logged.</small>
    </div>}
    {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/>{items.filter(i=>(i.title+' '+i.group+' '+i.notes).toLowerCase().includes(search.toLowerCase())).map(i=>row(i))}</>}
-   {popup==='Reminders'&&<div className="stack">{dueCheck(p,today)&&<button className="soft" onClick={check}>How are you feeling today?</button>}<div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
+   {popup==='Reminders'&&<div className="stack">{dueCheck(p,today)&&<button className="soft" onClick={check}>How are you feeling today?</button>}<div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.kind==='Medication'?p.items.find(i=>i.id===x.id.slice(0,36))?.title||x.title:x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
    {popup==='Customise workspace'&&<WorkspaceEditor p={p} change={change} close={()=>{close();go('Tasky')}}/>}
    {popup==='Tasky memory'&&<MemoryPanel p={p} signed={signed} change={change} openGroup={g=>go('Tasks',g)}/>}

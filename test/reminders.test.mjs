@@ -1,0 +1,57 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {empty,planSchema,nextAlerts,calendarItems} from '../shared/planner.ts'
+import {routineTurn,reminderHelp,deviceAlerts} from '../shared/reminders.ts'
+import {approve,modelInput} from '../shared/tasky.ts'
+
+const now=new Date('2026-01-02T14:00'),p=empty()
+const turn=(s,last)=>routineTurn(s,p,last?.routine,now)
+const start=turn('Słuchaj muszę brać tabletki rano i wieczorem pomożesz mi pamiętać')
+test('private routine asks for both time windows and a label without assuming consent',()=>{
+ assert.ok(turn('Pomóż mi pamiętać o tabletkach rano i wieczorem').routine)
+ assert.match(start.text,/najwcześniej i najpóźniej/)
+ const morning=turn('rano',start)
+ assert.ok(!morning.change)
+ const evening=turn('rano jakoś między 8 a 11 najpóźniej',morning)
+ assert.match(evening.text,/wieczorem/)
+ const label=turn('19-22',evening)
+ assert.ok(!label.change&&label.choices.includes('Pomiń'))
+ assert.equal(turn('Anuluj',label).change,undefined)
+ const draft=turn('Pomiń',label)
+ assert.equal(p.health,false)
+ assert.deepEqual(draft.change.items.map(i=>[i.date,i.time,i.notes]),[['2026-01-03','08:00','08:00–11:00'],['2026-01-02','19:00','19:00–22:00']])
+ const plan=planSchema.parse(approve(p,draft.change))
+ assert.ok(plan.health&&plan.items.every(i=>i.private&&i.remind&&i.repeat==='Daily'))
+ assert.equal(routineTurn('Pomiń',plan,label.routine,now).change,undefined)
+})
+test('ambiguous and invalid hours, incomplete boundaries and dose text cannot create a schedule',()=>{
+ for(const input of ['rano 11-8','rano 8:64','wieczorem 7-8','24:00','2 mg','8:00 8:10 9:20'])
+  assert.ok(!turn(input,start).routine.label)
+ const latest=turn('rano najpóźniej o 10',start)
+ assert.match(latest.text,/najwcześniej/)
+ const earliest=turn('od 8:15',latest)
+ const label=turn('wieczorem 21:00',earliest)
+ assert.equal(turn('10 mg',label).change,undefined)
+ assert.equal(turn('skip',label).change.items[0].notes,'08:15–10:00')
+ assert.equal(turn('Ile tabletek mam brać?'),undefined)
+ assert.equal(turn('Przypomnij mi jutro o leku o 10:00'),undefined)
+})
+test('labels stay in the plan while native alarm requests and system notifications hide them',()=>{
+ const label=turn('rano 8-11 a wieczorem 19-22',start)
+ const plan=approve(p,turn('Moja etykieta',label).change)
+ assert.equal(plan.items[0].title,'Moja etykieta')
+ assert.deepEqual(calendarItems(plan),[])
+ assert.doesNotMatch(modelInput(plan,'plan',[]),/etykieta/)
+ assert.ok(nextAlerts(plan,+now).every(x=>x.title==='Private reminder'))
+ assert.equal(deviceAlerts(plan,+now)[0].kind,'Medication')
+ plan.items[1].ring=true
+ const alerts=deviceAlerts(plan,+now)
+ assert.equal(alerts[0].kind,'Alarm')
+ assert.equal(alerts[1].kind,'Medication')
+ assert.doesNotMatch(JSON.stringify(alerts),/etykieta/)
+ const help=reminderHelp(plan.items,true,'',false,false,false)
+ assert.match(help,/08:00.*19:00.*otwarte.*E-mail.*Zegar/)
+ assert.doesNotMatch(help,/etykieta/)
+ assert.match(reminderHelp(plan.items,false,'Android',true,true,false),/alarm permissions/)
+ assert.match(reminderHelp(plan.items,true,'iOS',true,true,false),/iOS/)
+})
