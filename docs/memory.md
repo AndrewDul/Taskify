@@ -25,6 +25,14 @@ The local server keeps account notes and topics in SQLite pages of up to 32 entr
 
 Existing accounts are read in their original format until the next successful save. Before upgrading, stop all older launchers sharing the folder and back up the complete private data folder while the server is stopped. Keep the backup private. Older builds cannot read the new split format. Restore the matching backup to roll back. Never run old and new servers against the same database.
 
+## Finding and correcting a plan
+
+Search memory or ask “Znajdź w pamięci ROS”. A temporary index maps whole words to approved notes, project titles and open topics for the current plan. It ignores accents and recognises a small set of English and Polish equivalents. Changing the plan rebuilds the index on demand. Exact decision titles take precedence when asking what was agreed. Search in chat returns up to eight matches. The model has a separate context budget of up to five selected notes.
+
+Use Feedback on an upcoming task or say “Słuchaj, plan nie działa”. Tasky asks which plan and what gets in the way. Review covers upcoming public one-off tasks and study sessions. You can request shorter sessions, a length in minutes, mornings or evenings. A change to study length can include an editable subject preference in the preview. “Tylko dziś” leaves it out. New study plans for that subject use the accepted length unless the request gives another one. Forget the note to return to the ordinary defaults. The complaint stays out of the saved note and model history.
+
+Check-ins have their own history inside the encrypted account plan. Guest history is unencrypted in browser storage. Session-only responses are excluded from that history. Only manual approval saves responses. Skipping for the day saves just the date.
+
 ## What the planner learns
 
 With Planning patterns enabled, Tasky looks at up to twelve eligible completed study sessions ordered by scheduled date. At least three check-offs and a 70% majority in the morning or evening trigger a question in Memory or in response to “What have you noticed?”. A check-off can happen hours after the work. The preference takes effect only if accepted. A one-off request overrides it. The median of at least three actual durations informs study length unless the user specifies a duration.

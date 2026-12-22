@@ -74,7 +74,7 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
   return {text,change:{layout:{...layout,areas:areas.map(a=>a===found?{...a,name}:a)}}}
  }
  const group=title.match(/^(?:create|add|move|dodaj|utw[oó]rz|stw[oó]rz|przenie[sś]) (?:subgroup|group|(?:pod)?grup[ęe]) (.{1,42}?) (?:in|to|w|do) (?:(?:the )?area |sferze |sfery )?(.+)$/iu)
- if(group){
+ if(group&&!/\b(?:i dodaj|and add|and create|i utworz)\b/.test(s)){
   const parent=findArea(layout,group[2]),name=group[1].trim()
   const old=layout.spaces.find(s=>clean(s.name)===clean(name))
   if(!parent||!name||/^(move|przenies)/.test(s)!==!!old)return invalid

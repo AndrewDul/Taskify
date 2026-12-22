@@ -88,7 +88,7 @@ The welcome view shows outstanding work, project deadlines and free minutes from
 
 Click the seated Tasky or the options button for a check-in, focus, rescheduling, customisation, language selection and chat controls. Mouse movement can steer the eyes. Tasky rests after two minutes without activity. The animation stops in a hidden tab and respects reduced motion.
 
-An explicit statement of tiredness or a short night can offer an optional check-in. The four scores stay in the mounted assistant. They are excluded from the plan, analytics, saved notes and model input. Forget scores clears them. Reloading the page or changing accounts clears them too. A focus timer can use the suggested session length. Completing a full timer logs minutes, while marking a task complete is a separate action.
+The daily invitation in the briefing and bell opens an optional check-in. Only answered scales have scores, from one to ten, including sleep quality. A session response lives in the assistant for the current day until reload, sign-out or dismissal. Saving instead adds a timestamped check-in to the plan. The most recent response today guides the focus suggestion. Insights can disable daily requests, remove entries or erase the history. Each average uses the number of answers for that scale in the selected calendar period through today. Model input, planning notes and activity counters exclude these scores.
 
 “Spóźnię się 30 minut” and “Reschedule my day” offer new times for eligible one-off tasks and study entries due today. Fixed events, recurring entries and private reminders stay in place. The draft shows conflicts and allows edits before approval. Changing the underlying plan invalidates a pending draft.
 

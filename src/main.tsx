@@ -11,6 +11,8 @@ import {conflictCount,horizon,planIssue,sameSchedule} from '../shared/schedule'
 import {merge} from '../shared/tasky'
 import {profileName,observeChanges} from '../shared/memory'
 import {MemoryPanel,ProjectList} from './memory'
+import {reviewable} from '../shared/coach'
+import {dueCheck} from '../shared/wellbeing'
 import {Insights} from './insights'
 import {WorkspaceEditor} from './workspace'
 import {areaOf,areaKind,defaultAreas,layoutOf,colours} from '../shared/workspace'
@@ -117,6 +119,9 @@ function Planner({user,guest,initial}:Workspace){
   else setEdit(i)
  }
  function close(){billScope(undefined);open('');setEdit(undefined);fail('');query('')}
+ const [feedback,requestFeedback]=useState<Item>()
+ const [checkRequest,requestCheck]=useState(0)
+ function check(){go('Tasky');requestCheck(n=>n+1)}
  function go(section:string,g=''){
   close();filter(g);scope('Open')
   setDayOpen(section==='Today')
@@ -180,7 +185,7 @@ function Planner({user,guest,initial}:Workspace){
     guestSnapshot.current=await saveGuest(localStorage,{...snapshot,demo:!startEmpty&&snapshot.demo},next)
    }
    const reversible=!undoing&&base.health===next.health&&base.learnPatterns===next.learnPatterns&&
-    JSON.stringify([base.memory,base.openTopics])===JSON.stringify([next.memory,next.openTopics])
+    JSON.stringify([base.checkins,base.memory,base.openTopics])===JSON.stringify([next.checkins,next.memory,next.openTopics])
    setUndo(reversible?{prev:base,after:next}:undefined)
    current.current=next;load(next)
    void refresh(next,signed).catch(()=>flash('Saved. Push sync is pending. Check Settings.'))
@@ -267,6 +272,7 @@ function Planner({user,guest,initial}:Workspace){
    {!canCheck&&<span className="tile"><Icon/></span>}
    <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{i.group}{continuation&&' · From '+formatDay(d)+' '+i.time}{!timed&&!money&&tab!=='Today'&&<> · {d?formatDay(d):'Ended'} {i.time}</>}{(timed||i.kind==='Study')&&<> · {formatDuration(i.duration)}</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.kind==='Goal'&&<> · {formatDay(i.date,{day:'numeric',month:'short',year:'numeric'})}</>}{i.repeat!=='Once'&&<> · {i.repeat}</>}{i.remind&&<Bell/>}</span>
    {i.kind==='Goal'&&!i.objective&&<span className="track"><i style={{width:Math.min(100,i.saved/Math.max(i.value,1)*100)+'%'}}/></span>}</button>
+   {!timed&&reviewable(i)&&<button className="link" aria-label={'Feedback for '+i.title} onClick={()=>{go('Tasky');requestFeedback({...i})}}>Feedback</button>}
    {active&&<small className="smallTag">Now</small>}{money?(i.value>0&&<b className="price">{i.kind==='Goal'?gbp(i.saved)+' / ':''}{gbp(i.value)}</b>):timed?<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>:<button aria-label={i.priority+' priority'} className={'priority '+i.priority} onClick={()=>setEdit(i)}><Flag/>{i.priority}</button>}
   </div>
  }
@@ -312,7 +318,7 @@ function Planner({user,guest,initial}:Workspace){
     {entries.length?entries.map(i=>row(i)):<p className="hint">Add a group for your first task or goal.</p>}
    </section>
   }
-  if(tab==='Insights')return <Insights p={p} today={today}/>
+  if(tab==='Insights')return <Insights p={p} today={today} change={change} check={check}/>
   if(tab==='Calendar')return calendarBoard()
   if(tab==='Finance')return <Finance p={p} today={today} month={financeMonth||today} select={selectMonth} budget={budget} edit={selectBill} toggle={toggle} row={i=>row(i)}
    create={bill=>{
@@ -425,7 +431,7 @@ function Planner({user,guest,initial}:Workspace){
     <small>Close to keep the timer running in this tab. Only completed sessions are logged.</small>
    </div>}
    {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/>{items.filter(i=>(i.title+' '+i.group+' '+i.notes).toLowerCase().includes(search.toLowerCase())).map(i=>row(i))}</>}
-   {popup==='Reminders'&&<div className="stack"><div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
+   {popup==='Reminders'&&<div className="stack">{dueCheck(p,today)&&<button className="soft" onClick={check}>How are you feeling today?</button>}<div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
    {popup==='Customise workspace'&&<WorkspaceEditor p={p} change={change} close={()=>{close();go('Tasky')}}/>}
    {popup==='Tasky memory'&&<MemoryPanel p={p} signed={signed} change={change} openGroup={g=>go('Tasks',g)}/>}
@@ -462,9 +468,9 @@ function Planner({user,guest,initial}:Workspace){
  <main className={home?'home':''}><div className="canvas">
  <div className="toolbar">
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?'Collapse sidebar':'Expand sidebar'} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
-  <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||area?.name||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
+  <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||area?.name||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{(!!due.length||dueCheck(p,today))&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
  </div>
- <Assistant control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}

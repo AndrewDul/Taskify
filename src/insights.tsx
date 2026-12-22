@@ -2,7 +2,8 @@ import React,{useState} from 'react'
 import {done,formatDay,gbp,onDay,report,shift,type Plan} from '../shared/planner'
 import {layoutOf} from '../shared/workspace'
 
-export function Insights({p,today}:{p:Plan,today:string}){
+import {Balance} from './balance'
+export function Insights({p,today,change,check}:React.ComponentProps<typeof Balance>){
  const [length,setLength]=useState(7)
  const finance=layoutOf(p).sections.includes('Finance')
  const days=Array.from({length},(_,index)=>{
@@ -22,7 +23,9 @@ export function Insights({p,today}:{p:Plan,today:string}){
  <section className="panel full"><h2>Completion by day</h2>
   {days.slice().reverse().map(d=><div key={d.date} className="activityBar"><span>{formatDay(d.date)}</span><div style={{width:100*d.total/max+'%'}}><i style={{width:100*d.checked/Math.max(1,d.total)+'%'}}/></div><small>{d.checked} / {d.total}</small></div>)}
  </section>
+ <Balance p={p} today={today} change={change} check={check}/>
  {finance&&<section className="panel full"><h2>{formatDay(today,{month:'long'})} spending</h2>
   <div className="numbers">{[['Purchases',stats.spent],['Named bills',stats.billed],['Unpaid',stats.unpaid],['Remaining',stats.free]].map(([label,v])=><div key={label}><small>{label}</small><b>{gbp(+v)}</b></div>)}</div>
+  <small>Net transfers to savings goals · {gbp(stats.transferred)}</small>
  </section>}</div>
 }

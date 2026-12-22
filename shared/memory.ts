@@ -2,7 +2,7 @@ import {correctDate,dateKey,done,rank,scheduled,type Item,type Plan,type Project
 import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
 
 export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
-export const wellbeingText=(s:string)=>/\b(?:tired|exhausted|fatigue|worn out|low energy|zmeczon\w*|wykonczon\w*|brak mi energii|wellbeing|well-being|mental|health|zdrow\w*|psych\w*|stres\w*|leki|lekow\w*|depres\w*|anxi\w*|panic\w*|panik\w*|terapi\w*|therap\w*|burnout|wypalon\w*|bezsenn\w*|insomnia|sleep\w*|sen|snem|snu|spie|spac|sypiam|zasnac|zasyp\w*|wysp\w*|oddech\w*|breathing|lekarz\w*|doctor|diagnos\w*)\b/.test(clean(s))
+export const wellbeingText=(s:string)=>/\b(?:tired|exhausted|frustrat\w*|frustrac\w*|irytac\w*|zirytowan\w*|gniew\w*|smut\w*|sad|angry|mood|nastroj|samopoczuc\w*|fatigue|worn out|low energy|zmeczon\w*|wykonczon\w*|brak mi energii|wellbeing|well-being|mental|health|zdrow\w*|psych\w*|stres\w*|leki|lekow\w*|depres\w*|anxi\w*|panic\w*|panik\w*|terapi\w*|therap\w*|burnout|wypalon\w*|bezsenn\w*|insomnia|sleep\w*|sen|snem|snu|spie|spac|sypiam|zasnac|zasyp\w*|wysp\w*|oddech\w*|breathing|lekarz\w*|doctor|diagnos\w*)\b/.test(clean(s))
 export const foreignCurrency=(s:string)=>/[$€¥₹₽]|(?:^|[\s\d])(?:zl(?:ot\w*)?|pln|eur|euro|usd|dollars?|dolar\w*|chf|jpy|cad|aud|cny|czk|inr|uah|rub|sek|nok|dkk|huf)(?=\b|\d)/.test(clean(s))
 export const sensitiveText=(s:string)=>wellbeingText(s)||foreignCurrency(s)||/\bbills?\b|rachun(?:ek|k\w*)|medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]|\b(?:token|secret|sekret|pin|private key|klucz api|iban|card number|numer karty)\b|\S+@\S+\.\S+|(?:\d[ -]?){13,}/.test(clean(s))
 export const memoryRequest=(s:string)=>/^(?:co (?:o mnie )?(?:pamietasz|wiesz o mnie)|co mi ostatnio (?:dodales|zaplanowales)|nad czym pracujemy|co planowalismy|do czego wracamy|co masz w pamieci|kim jestem|who am i|jaki jest moj cel|czy pamietasz|do you remember|o czym (?:rozmawialismy|mowilismy)|co ustalilismy|jakie (?:mam|sa moje) cele|pokaz moje cele|what do you (?:know about me|remember)|what did we (?:discuss|agree|talk about)|what are my goals|show my goals)/.test(clean(s))
@@ -36,7 +36,21 @@ export function briefKey(note:string){
  const name=note.match(/^(?:Ustalenia|Decisions) · ([^\n]+)\n/i)?.[1]?.trim()
  return name?clean(name):undefined
 }
+// A confirmed review is a readable, editable preference scoped to one subject.
+function sessionRule(note:string){
+ const parts=note.match(/^(?:Sesje|Sessions) · (.+?) · (\d{1,3}) min$/)
+ if(parts&&+parts[2]>=5&&+parts[2]<=180)return {subject:clean(parts[1]),minutes:+parts[2]}
+}
+export function sessionLength(p:Plan,subject:string){
+ for(let n=p.memory.length-1;n>=0;n--){
+  const rule=sessionRule(p.memory[n])
+  if(rule&&rule.subject===clean(subject))return rule.minutes
+ }
+ return studyMinutes(p)
+}
 function topic(note:string){
+ const rule=sessionRule(note)
+ if(rule)return 'sessions-'+rule.subject
  const project=briefKey(note)
  if(project)return 'brief-'+project
  const key=adjustmentFor(note)
@@ -103,6 +117,43 @@ export function namedTopics(text:string,names:string[]){
   if(match){matches.add(match.name);pos+=match.parts.length-1}
  }
  return matches
+}
+function keywords(s:string){
+ return (clean(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!noise.has(w)).map(w=>
+  /^(nauk\w*|study|learning)$/.test(w)?'study':/^(prac[ayąe]|work)$/.test(w)?'work':
+  /^(sesj\w*|sessions?)$/.test(w)?'session':/^(wiecz\w*|evenings?)$/.test(w)?'evening':
+  /^(rano|rankiem|mornings?)$/.test(w)?'morning':w)
+}
+// Only the current plan is indexed. An edit replaces that plan and invalidates its index.
+const indexes=new WeakMap<Plan,Map<string,Set<string>>>()
+export function searchMemory(p:Plan,query:string){
+ let index=indexes.get(p)
+ if(!index){
+  index=new Map()
+  const entries=[...p.memory,...p.openTopics||[],...p.projects?.map(x=>x.title)||[]]
+  for(const entry of entries){
+   for(const key of keywords(entry)){
+    if(!index.has(key))index.set(key,new Set())
+    index.get(key)!.add(entry)
+   }
+  }
+  indexes.set(p,index)
+ }
+ const keys=keywords(query)
+ const initial=index.get(keys[0])
+ if(!initial)return []
+ return [...initial].reverse().filter(entry=>{
+  if(!keys.every(k=>index!.get(k)?.has(entry)))return false
+  const name=briefKey(entry)
+  if(name&&name!==clean(query)&&name.startsWith(clean(query)+' ')&&/^\d/.test(name.slice(query.length+1)))return false
+  return true
+ })
+}
+export function memorySearchReply(q:string,p:Plan){
+ const match=clean(q).match(/^(?:znajdz w pamieci|szukaj w pamieci|przeszukaj pamiec|search (?:my |your )?memory(?: for)?|find in memory)[ ,:]+(.+?)[?!\.]?$/)
+ if(!match)return
+ const hits=searchMemory(p,match[1])
+ return {text:hits.slice(0,8).join('\n')||(/^(search|find)/.test(clean(q))?'No matches in saved memory.':'Nie widzę takiego wpisu w zapisanej pamięci.')}
 }
 // Only a small, relevant selection of previously approved notes reaches a model.
 export function relevantNotes(notes:string[],query:string,followUp=''){

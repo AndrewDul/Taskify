@@ -1,13 +1,15 @@
 import React,{useState} from 'react'
 import {ArrowRight,Check,ChevronDown,ChevronUp,Clock3,Flag,ListChecks,Moon,Play,Sun,Timer,X} from 'lucide-react'
 import {overview,pace,suggestTask,type Pulse} from '../shared/day'
+import {scales} from '../shared/planner'
+import {feelings,support} from '../shared/wellbeing'
 import {billsDueSoon} from '../shared/bills'
 import {layoutOf} from '../shared/workspace'
 import {type Plan,type Item,formatDay,dateKey} from '../shared/planner'
 import type {Language} from '../shared/languages'
 
 type Focus=(minutes:number,item?:Item)=>void
-export function Briefing({p,run,focus,pulse,check,pl}:{p:Plan,run:(text:string)=>void,focus:Focus,pulse?:Pulse,check:()=>void,pl:boolean}){
+export function Briefing({p,run,focus,pulse,check,pl,invite}:{invite?:boolean,p:Plan,run:(text:string)=>void,focus:Focus,pulse?:Pulse,check:()=>void,pl:boolean}){
  const [folded,set]=useState(localStorage.briefHidden==='yes')
  const now=new Date(),day=dateKey(now),minute=now.getHours()*60+now.getMinutes()
  const bills=React.useMemo(()=>layoutOf(p).sections.includes('Finance')?billsDueSoon(p,day).length:0,[p,day])
@@ -15,6 +17,7 @@ export function Briefing({p,run,focus,pulse,check,pl}:{p:Plan,run:(text:string)=
  const suggested=React.useMemo(()=>suggestTask(p,new Date(),pulse),[p,pulse,day,minute])
  const t=(a:string,b:string)=>pl?a:b
  return <div className="briefing">
+  {invite&&<button className="link" onClick={check}>{t('Powiesz mi, jak się dziś czujesz?','How are you feeling today?')}</button>}
   <button type="button" className="briefToggle" aria-expanded={!folded} onClick={()=>{localStorage.briefHidden=folded?'no':'yes';set(!folded)}}>
    {evening?<Moon/>:<Sun/>}{evening?t('Podsumowanie dnia','Evening review'):t('Plan na dziś','Daily briefing')}{folded?<ChevronDown/>:<ChevronUp/>}
   </button>
@@ -78,29 +81,45 @@ const labels:Record<string,string[]>={
  el:['Πώς αισθάνεσαι;','Ενέργεια','Διάθεση','Κίνητρο','Ώρες ύπνου','Χρήση για αυτή τη συνεδρία','Παράλειψη'],
  ru:['Как самочувствие?','Энергия','Настроение','Мотивация','Часы сна','На этот сеанс','Пропустить']
 }
-export function CheckIn({lang,initial,apply,skip}:{lang:Language,initial?:Pulse,apply:(v:Pulse)=>void,skip:()=>void}){
- const [values,set]=useState<Pulse>(initial||{energy:5,mood:5,drive:5,sleep:7})
+export function CheckIn({lang,signed,apply,skip,busy}:{lang:Language,signed:boolean,apply:(v:Pulse,save:boolean)=>void,skip:()=>void,busy:boolean}){
+ const [values,set]=useState<Pulse>({})
  const l=labels[lang.code]||labels[lang.code.split('-')[0]]||labels.en
- return <div className="pulseForm" lang={lang.code} dir={/^(ar|fa|ur)-/.test(lang.code)?'rtl':'ltr'}>
-  <div className="line"><h3 className="grow">{l[0]}</h3><button className="icon" aria-label={l[6]} onClick={skip}><X/></button></div>
-  {(['energy','mood','drive','sleep'] as const).map((k,i)=><label key={k}>
-   <span>{l[i+1]}<b>{values[k]}{k==='sleep'?values[k]===10?'+ h':' h':' / 10'}</b></span>
-   <input type="range" aria-label={l[i+1]} min={0} max={10} step={k==='sleep'?.5:1} value={values[k]} onChange={e=>set({...values,[k]:+e.currentTarget.value})}/>
-  </label>)}
-  <small>{lang.code==='pl-PL'?'Tylko w tej karcie, bez wysyłania do AI.':'Only in this tab. These scores stay out of AI requests.'}</small>
-  <div className="line wrap"><button className="white" onClick={()=>apply(values)}><Check/>{l[5]}</button><button className="link" onClick={skip}>{l[6]}</button></div>
+ const pl=lang.code==='pl-PL',disabled=busy||!Object.keys(values).length
+ function slider(k:keyof Pulse){
+  const i=scales.indexOf(k),name=i<3?l[i+1]:feelings[k][pl?1:0]
+  const value=values[k],label=value?value+' / 10':pl?'Pominięto':'Skipped'
+  return <label key={k}><span>{name}<b>{label}</b></span>
+   <input type="range" aria-label={name} aria-valuetext={label} min={-1} max={10} step={1} value={value??-1} onChange={e=>{
+    const n=+e.currentTarget.value,next={...values}
+    if(n<0||n===0&&value)delete next[k]
+    else next[k]=Math.max(1,n)
+    set(next)
+   }}/></label>
+ }
+ return <div className="pulseForm" style={{maxHeight:'min(54dvh,510px)',overflowY:'auto'}} lang={lang.code} dir={/^(ar|fa|ur)-/.test(lang.code)?'rtl':'ltr'}>
+  <div className="line"><h3 className="grow">{l[0]}</h3><button className="icon" disabled={busy} aria-label={l[6]} onClick={skip}><X/></button></div>
+  {scales.slice(0,4).map(slider)}
+  <details><summary>{pl?'Więcej odczuć':'More feelings'}</summary>{scales.slice(4).map(slider)}</details>
+  <small>{pl?'Odpowiedz na wybrane pytania. Wyniki pomagają dobrać tempo i nie trafiają do modelu AI. ':'Answer any questions you like. Scores guide the pace and stay out of AI requests. '}
+   {signed?(pl?'Historia zapisze się na koncie.':'Saved history is kept in your account.'):(pl?'Historia gościa jest jawna w tej przeglądarce.':'Guest history is stored unencrypted in this browser.')}</small>
+  <div className="line wrap">
+   <button className="white" disabled={disabled} onClick={()=>apply(values,true)}><Check/>{pl?'Zapisz w historii':'Save check-in'}</button>
+   <button className="soft" disabled={disabled} onClick={()=>apply(values,false)}>{l[5]}</button>
+   <button className="link" disabled={busy} onClick={skip}>{l[6]}</button>
+  </div>
  </div>
 }
 export function NextStep({p,pulse,focus,pl,reset}:{p:Plan,pulse:Pulse,focus:Focus,pl:boolean,reset:()=>void}){
  const next=suggestTask(p,new Date(),pulse)
  const limit=pace(pulse)
  return <div className="pulseForm">
+  <small>{support(pulse,pl)}</small>
   {!next.minutes&&<small>{pl?'Masz teraz zajęty termin. Wybierz start, kiedy będziesz mieć czas.':'Your calendar is busy. Start when you are ready.'}</small>}
   <small>{pl?'Proponowana sesja':'Suggested session'} · {next.minutes||limit} min</small>
   <strong>{next.minutes&&next.item?next.item.title:pl?'Własna sesja skupienia':'Personal focus session'}</strong>
   <div className="line wrap">
    <button className="white" onClick={()=>focus(next.minutes||limit,next.minutes?next.item:undefined)}><Play/>{pl?'Zacznij':'Start focus'}</button>
-   <button className="link" onClick={reset}>{pl?'Usuń odpowiedzi':'Forget scores'}</button>
+   <button className="link" onClick={reset}>{pl?'Zakończ sugestie':'End suggestions'}</button>
   </div>
  </div>
 }

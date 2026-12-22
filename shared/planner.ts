@@ -49,7 +49,13 @@ const layoutSchema=z.object({
  spaces:z.array(z.object({area:z.union([group,z.literal('')]).optional(),name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:z.number().int().min(0).max(5)})).max(150)
 })
 export type Layout=z.infer<typeof layoutSchema>
+export const scales=['energy','mood','drive','sleep','rest','tired','happy','sad','neutral','irritated','angry','frustrated','calm'] as const
+const scores=z.partialRecord(z.enum(scales),z.number().int().min(1).max(10)).refine(v=>Object.keys(v).length>0)
+export type Pulse=z.infer<typeof scores>
 export const planSchema=z.object({
+ checkins:z.array(z.object({id:z.string().uuid(),day,time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),scores})).max(10000).optional(),
+ skipCheck:z.string().pipe(day).optional(),
+ muteCheck:z.boolean().optional(),
  budgets:z.record(day.refine(d=>d.endsWith('-01')),z.object({income:money,costs:money,reserve:money,estimate:money})).optional(),
  layout:layoutSchema.optional(),
  lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),

@@ -2,7 +2,7 @@ import {confirmAction} from './questions'
 import React,{useState} from 'react'
 import {ArrowUpRight,Check,Milestone,Pencil,Plane,Plus,Trash2,X} from 'lucide-react'
 import {dateKey,formatDay,type Plan,type Project} from '../shared/planner'
-import {lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
+import {searchMemory,lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
 
 type OpenGroup=(group:string)=>void
 export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,forget?:(project:Project)=>void}){
@@ -23,6 +23,9 @@ export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,for
 }
 type Props={p:Plan;signed:boolean;change:(p:Plan)=>Promise<boolean>;openGroup:OpenGroup}
 export function MemoryPanel({p,signed,change,openGroup}:Props){
+ const [query,search]=useState('')
+ const hits=new Set(searchMemory(p,query))
+ const show=(s:string)=>!query.trim()||hits.has(s)
  const recent=lastTasks(p)
  const stats=patterns(p)
  const suggestion=studySuggestion(p)
@@ -39,6 +42,8 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
  }
  return <div className="stack memoryPanel">
   <p className="hint">Clearing the chat keeps your approved notes, goals and tasks. {signed?'Saved with your account on the local server.':'Guest data stays in this browser, without encryption.'}</p>
+  <input type="search" value={query} aria-label="Search memory" placeholder="Search notes, topics and projects" onChange={e=>search(e.target.value)}/>
+  {query.trim()&&!hits.size&&<small>No matching notes, topics or projects.</small>}
   <div className="line"><h3 className="grow">About you & preferences</h3>
    <button className="soft" disabled={editing!==null} onClick={()=>start(-1)}><Plus/> Note</button>
   </div>
@@ -48,7 +53,7 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
    <div className="line"><button className="white" disabled={!value.trim()}><Check/> Save note</button><button className="soft" type="button" onClick={()=>start(null)}><X/> Cancel</button></div>
   </form>}
   {p.memory.length===0&&editing===null&&<p className="hint">You can tell Tasky what works for you. Review a note before saving it.</p>}
-  <div>{p.memory.map((m,i)=><div className="memoryRow" key={m}>
+  <div>{p.memory.map((m,i)=>show(m)&&<div className="memoryRow" key={m}>
    <span className="memoryBody">{m}</span>
    <button className="icon" aria-label={'Edit note '+(i+1)} onClick={()=>start(i)}><Pencil/></button>
    <button className="icon" aria-label={'Forget note '+(i+1)} onClick={async()=>{
@@ -56,11 +61,11 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
    }}><Trash2/></button>
   </div>)}</div>
   <h3>Goals & trips</h3>
-  {p.projects?.length?<><ProjectList p={p} openGroup={openGroup} forget={project=>void change({...p,projects:p.projects?.filter(x=>x!==project)})}/>
+  {p.projects?.length?<><ProjectList p={{...p,projects:p.projects.filter(x=>show(x.title))}} openGroup={openGroup} forget={project=>void change({...p,projects:p.projects?.filter(x=>x!==project)})}/>
    <small>Forgetting a goal removes it from memory. Its tasks stay in your planner.</small></>:<p className="hint">Try “I’m planning a trip” or “My goal is to finish my portfolio”.</p>}
   <h3>Conversation</h3>
   <p className="hint">Recent messages, earlier planning details and drafts stay in this tab. Say “Remember decisions about project Lighthouse” to review a short note before saving. Clear chat discards unsaved conversation details.</p>
-  {!!p.openTopics?.length&&<div>{p.openTopics.map((topic,i)=>
+  {!!p.openTopics?.length&&<div>{p.openTopics.map((topic,i)=>show(topic)&&
    <div className="memoryRow" key={i}><span className="memoryBody">{topic}<small>To revisit</small></span>
     <button className="icon" aria-label={'Forget topic '+(i+1)} onClick={()=>void change({...p,openTopics:p.openTopics?.filter((_,n)=>i!==n)})}><Trash2/></button>
    </div>)}</div>}

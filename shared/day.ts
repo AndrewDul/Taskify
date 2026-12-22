@@ -2,11 +2,16 @@ import {busyIntervals,dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,
 import {clean,eligible} from './memory.ts'
 import type {Reply} from './tasky.ts'
 
-export type Pulse={energy:number,mood:number,drive:number,sleep:number}
+import type {Pulse} from './planner.ts'
+export type {Pulse}
 export function pace(pulse?:Pulse){
  if(!pulse)return 25
- const score=pulse.energy*.5+pulse.drive*.25+pulse.mood*.15+Math.min(10,pulse.sleep)*.1
- return pulse.energy<=3||score<4||pulse.sleep<4?10:score>=7?45:25
+ const strain=Math.max(pulse.tired||0,pulse.frustrated||0,pulse.angry||0,pulse.irritated||0,pulse.sad||0)
+ if(strain>=7||Math.min(pulse.energy??10,pulse.sleep??10,pulse.rest??10,pulse.mood??10)<=3)return 10
+ const sample=[pulse.energy,pulse.drive,pulse.mood,pulse.sleep,pulse.rest].filter((n):n is number=>n!==undefined)
+ if(!sample.length)return 25
+ const score=sample.reduce((a,b)=>a+b,0)/sample.length
+ return score<4?10:score>=7&&pulse.energy!==undefined&&strain<5?45:25
 }
 export function overview(p:Plan,now=new Date()){
  const today=dateKey(now),start=now.getHours()*60+now.getMinutes()

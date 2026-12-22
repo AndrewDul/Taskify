@@ -1,3 +1,5 @@
+import {review,progressCommand,askReview,type Review} from '../shared/coach'
+import {memorySearchReply} from '../shared/memory'
 import {guide,type Action,type Guide} from '../shared/control'
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
@@ -6,6 +8,7 @@ import {workspaceCommand,layoutOf} from '../shared/workspace'
 import {billCommand} from '../shared/bills'
 import {dayCommand,pace,suggestTask,type Pulse} from '../shared/day'
 import {detectLanguage,exact,fatigue,help,language,languageCommand,languages,primary,repairInput} from '../shared/languages'
+import {dueCheck,logCheck} from '../shared/wellbeing'
 import {Briefing,CheckIn,NextStep} from './briefing'
 import {Drafts} from './drafts'
 import {Teddy} from './mascot'
@@ -37,15 +40,17 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
+ feedback?:Item;checkRequest:number
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
+ const [reviewState,setReview]=useState<Review>()
  const [helpOffer,setHelpOffer]=useState<Guide>()
  const [dialog,setDialog]=useState<Question>()
  const [suggestions,suggest]=useState<string[]>()
@@ -53,13 +58,28 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
  const [polish,setPolish]=useState(false)
  const [alarms,setAlarms]=useState<string[]>([])
  const [tone,setTone]=useState<ReplyTone>('reply')
- const [pulse,setPulse]=useState<Pulse>(),[survey,showSurvey]=useState(false),[step,showStep]=useState(false)
+ const [session,setSession]=useState<{day:string,scores?:Pulse}>(),[survey,showSurvey]=useState(false),[step,showStep]=useState(false)
  const [menu,showMenu]=useState(false),[editing,setEditing]=useState(false)
  const [preferred,prefer]=useState<string>(localStorage.taskyLanguage||'')
  const [lang,setLang]=useState(()=>language(preferred||navigator.language))
  const [puzzled,puzzle]=useState(false)
  function quickCheck(){showMenu(false);showSurvey(true);showStep(false)}
- function forget(){setPulse(undefined);showSurvey(false);showStep(false);showMenu(false)}
+ const today=dateKey()
+ const pulse=session?.day===today?session.scores:p.checkins?.slice().reverse().find(c=>c.day===today)?.scores
+ const invite=dueCheck(p,today)&&session?.day!==today
+ useEffect(()=>{if(checkRequest)quickCheck()},[checkRequest])
+ async function submitCheck(scores?:Pulse,save=false){
+  if(busy)return
+  if(save||!scores){
+   wait(true)
+   const ok=await change(scores?logCheck(p,scores):{...p,skipCheck:today})
+   wait(false)
+   if(!ok)return
+  }
+  setSession(save?undefined:{day:today,scores})
+  showSurvey(false);showStep(!!scores)
+ }
+ function forget(){setSession({day:today});showSurvey(false);showStep(false);showMenu(false)}
  useEffect(()=>{
   if(!active||dayOpen)showMenu(false)
   if(!menu)return
@@ -144,6 +164,19 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
   log(prev=>appendTurn(prev,{text,me,omit}))
  }
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
+ function present(result:Reply,pl:boolean){
+  setHelpOffer(undefined);showSurvey(false);showStep(false)
+  setLang(language(pl?'pl-PL':'en-GB'));setPolish(pl);setAlarms([])
+  if(!result.change||planSchema.safeParse(merge(p,result.change)).success){
+   offer(result.change);snapshot.current=p;suggest(result.choices);question(result.text);add(result.text,false,true)
+  }else add(pl?'Sprawdź dane. Nie udało się przygotować zmian.':'Check the details. I could not prepare those changes.',false,true)
+ }
+ useEffect(()=>{
+  if(!feedback)return
+  if(dialog||proposal||follow||busy){notify('Finish or discard the current draft first.');return}
+  const result=askReview([feedback],lang.code==='pl-PL')
+  setReview(result.next);present(result,result.pl)
+ },[feedback])
  async function apply(){
   if(!proposal||busy||editing)return
   if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
@@ -155,7 +188,7 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
   const ok=await change(approve(p,proposal))
   if(ok){
    setAlarms(proposal.items?.filter(i=>i.kind==='Alarm').map(i=>i.id)||[])
-   const saved=proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
+   const saved=proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
@@ -176,8 +209,22 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
+  if(reviewState&&cancelled){setReview(undefined);suggest(undefined);add(input,true,true);add(reviewState.pl?'Zostawiam plan bez zmian.':'No changes made.',false,true);return}
+  if(!confirm&&!cancel&&!editing&&!dialog&&!follow){
+   const search=memorySearchReply(q,p)
+   const response=review(q,p,reviewState)??progressCommand(q,p)
+   if(search){add(input,true,true);add(search.text,false,true);return}
+   if(response){
+    add(input,true,true);setReview(response.next);present(response,response.pl);return
+   }
+  }
   const command=guide(q,p)
   const yes=/^(tak|ok|yes|zrob to|do it|prosze|jasne|no dobra)[.!]?$/i.test(clean(q))
+  if(invite&&!messages.length&&!helpOffer&&!proposal&&!dialog&&!follow&&yes){
+   if(/dobra|tak|jasne|prosze/.test(clean(q)))setLang(language('pl-PL'))
+   add(input,true,true);quickCheck();return
+  }
   if(command||helpOffer&&(yes||/^(nie|no|anuluj|cancel)[.!]?$/i.test(q))){
    const chosen=command||helpOffer!
    add(input,true,true);setHelpOffer(command?.ask?command:undefined)
@@ -195,7 +242,7 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
   if(state==='low'){
    add(input,true,true);add(locale.ask,false,true);quickCheck();return
   }
-  if(state==='fine'){showSurvey(false);showStep(false);setPulse(undefined)}
+  if(state==='fine'){showSurvey(false);showStep(false);setSession({day:today})}
   if(confirm&&editing){add('Finish editing your draft first.',false,true);return}
   showStep(false);showSurvey(false)
   const direct=!dialog&&!follow&&!confirm&&!cancel?billCommand(q,p)??workspaceCommand(q,p)??dayCommand(q,p,new Date(),pulse)??languageCommand(q,locale,p):null
@@ -232,7 +279,7 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
    if(!r&&!follow&&!sensitive)r=studyWindow(q,p)
    if(!r&&(shortcut||follow||sensitive||timedRequest(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
    if(!r&&!shortcut&&!sensitive&&local){
-    try{r=await api('local',{prompt:q,history,consent:true,plan:signed?undefined:p})}catch{notify('Local model unavailable. Checking local commands.')}
+    try{r=await api('local',{prompt:q,history,consent:true,plan:signed?undefined:{...p,checkins:undefined}})}catch{notify('Local model unavailable. Checking local commands.')}
    }
    if(!r&&!shortcut&&!sensitive&&!local&&cloud&&signed&&cloudEnabled()){
     try{r=await api('ask',{prompt:q,history,consent:true})}catch{notify(pl?'Nie udało się sprawdzić odpowiedzi AI. Używam lokalnego planera.':'Cloud AI unavailable. Using local commands.')}
@@ -274,16 +321,18 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  setReview(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
+  setReview(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(dialog||follow||proposal)
+ const openDraft=!!(reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
- const checkIn=survey?<CheckIn lang={lang} initial={pulse} apply={v=>{setPulse(v);showSurvey(false);showStep(true)}} skip={()=>showSurvey(false)}/>:
+ const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
  const toggleMenu=()=>{setDayOpen(false);showMenu(!menu)}
  return <section ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
@@ -295,7 +344,7 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
     {menu&&<div className="taskyMenu" role="group" aria-label="Tasky options">
      <button onClick={focusNext}><Timer/>{pl?'Skupienie':'Focus'}</button>
      <button onClick={quickCheck}><Heart/>{pl?'Samopoczucie':'Check in'}</button>
-     {pulse&&<button onClick={forget}>{pl?'Usuń odpowiedzi':'Forget scores'}</button>}
+     {pulse&&<button onClick={forget}>{pl?'Zakończ sugestie':'End suggestions'}</button>}
      <button disabled={busy} onClick={()=>run(pl?'Przeplanuj dzień':'Reschedule my day',true)}><RefreshCw/>{pl?'Zmień plan dnia':'Reschedule my day'}</button>
      <button onClick={()=>{showMenu(false);customise()}}><SlidersHorizontal/>{pl?'Dostosuj menu':'Customise workspace'}</button>
      <label>{pl?'Język Tasky’ego':'Tasky language'}
@@ -307,7 +356,7 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
     </div>}
     {!messages.length&&<div className="welcome">
      {!checkIn&&<h1 dir="auto">{pl?'Cześć!':international?primary(lang.hello):greeting}</h1>}
-     {checkIn||(!openDraft&&<Briefing p={p} run={v=>run(v,true)} focus={focus} pulse={pulse} check={quickCheck} pl={pl}/>)}
+     {checkIn||(!openDraft&&<Briefing invite={invite} p={p} run={v=>run(v,true)} focus={focus} pulse={pulse} check={quickCheck} pl={pl}/>)}
      {!checkIn&&(openDraft?<div className="resume">
       <button className="soft" onClick={()=>add(lastQuestion||'Review your draft.',false,true)}>
        {polish?'Wróć do planowania':'Continue planning'}
@@ -326,12 +375,13 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {reviewState&&<button className="link" onClick={()=>run(reviewState.pl?'Anuluj':'Cancel')}>{reviewState.pl?'Anuluj':'Cancel'}</button>}
       {(dialog||suggestions)&&!busy&&<div className="replyOptions">
        {choices?.map(choice=><button key={choice} className="soft" onClick={()=>run(choice)}>{choice}</button>)}
        {dialog&&dialog.stage!=='offer'&&<button className="link" onClick={()=>run(dialog.pl?'Anuluj':'Cancel',true)}>{dialog.pl?'Anuluj':'Cancel'}</button>}
       </div>}
       {proposal&&<div className="preview">
-       <b>{proposal.memory||proposal.topic?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
+       <b>{(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}
@@ -340,7 +390,7 @@ export function Assistant({control,focus,customise,p,change,notify,signed,cloud,
        {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
-        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {proposal.memory||proposal.topic?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>
+        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>
         <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{primary(lang.cancel)}</button>
        </div>
       </div>}

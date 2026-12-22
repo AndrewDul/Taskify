@@ -1,6 +1,6 @@
 import {overlaps} from './schedule.ts'
 import {blank,dateKey,done,fit,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
-import {activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,studySuggestion,wellbeingText} from './memory.ts'
+import {activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,sessionLength,searchMemory,studySuggestion,wellbeingText} from './memory.ts'
 import {feedback,hasRule} from './feedback.ts'
 import type {Reply} from './tasky.ts'
 import {deadlineOffer} from './conversation.ts'
@@ -80,7 +80,7 @@ function projectDraft(d:Question,p:Plan,today:string,steps?:string[]):Reply{
  trip?[transportTask,t('Sprawdź dokumenty i rezerwacje','Check documents and reservations'),t('Przygotuj listę rzeczy i spakuj się','Make a packing list and pack'),t('Potwierdź godzinę i miejsce wyjazdu','Confirm the departure time and place')]:
  [t('Ustal pierwszy konkretny rezultat','Define the first deliverable'),t('Przygotuj pierwszą wersję','Prepare a first version'),t('Sprawdź wynik i nanieś poprawki','Review and refine the result'),t('Zamknij ostatni etap','Finish the final step')])
  const span=Math.round((Date.parse(due)-Date.parse(today))/86400000)
- const duration=trip?20:study?studyMinutes(p):30
+ const duration=trip?20:study?sessionLength(p,group):30
  const items=tasks.map((task,index)=>{
   const daysBefore=trip?[21,14,2,1][index]:Math.round(span*(1-index/Math.max(1,tasks.length-1)))
   const date=shift(due,-Math.min(span,daysBefore))
@@ -167,7 +167,7 @@ export function organise(raw:string,p:Plan,now:Date,dialog?:Question):Reply|null
  const about=s.match(/^(co ustalilismy|co pamietasz|what did we (?:agree|decide)|what do you remember) (?:o |dla |about |for )(?:projekcie |projektu |project )?(.+?)[?.!]?$/)
  if(about&&about[2]!=='mnie'&&about[2]!=='me'){
   const note=p.memory.find(m=>briefKey(m)===about[2])
-  return {text:note||(/^co /.test(s)?'Nie mam zapisanych ustaleń dla tego tematu.':'I have no saved decisions for this topic.')}
+  return {text:note||(!/ustalilismy|agree|decide/.test(s)&&searchMemory(p,about[2]).slice(0,5).join('\n'))||(/^co /.test(s)?'Nie mam zapisanych ustaleń dla tego tematu.':'I have no saved decisions for this topic.')}
  }
  if(memoryRequest(s))return {text:recall(p,!/^what|^show/.test(s),/cele|goals/.test(s))}
  if(/^(?:do czego (?:mamy )?wrocic|otwarte tematy|what should we revisit|open topics)\b/.test(s)){

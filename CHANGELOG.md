@@ -4,6 +4,12 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Memory and feedback
+
+- Added local search across notes, projects and open topics, plus feedback on upcoming tasks and study sessions. Confirmed study lengths can be reused for the same subject.
+- Added optional daily check-ins with a choice of temporary responses or saved history and calendar summaries in Insights.
+- Added progress summaries and reviewed savings transfers in chat.
+
 ### Planning
 
 - Kept completed sessions and actual study minutes together when correcting dates, including calendar moves and undo.

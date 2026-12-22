@@ -5,7 +5,7 @@ import {budgetAt,setBudget} from './planner.ts'
 import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
-import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,studyMinutes,terms} from './memory.ts'
+import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,sessionLength,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
 import {workspaceCommand} from './workspace.ts'
@@ -205,8 +205,8 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const end=dueDate(s.split(/\b(?:do|until|by|przed|before)\s+/).pop()!,today)
   if(!end)return answer(t('Kiedy jest termin? Podaj np. 29 stycznia lub datę RRRR-MM-DD.','When is the deadline? Try 29 January or YYYY-MM-DD.'),undefined,withoutDate(raw).trim())
   if(end<=today)return answer(t('Potrzebuję daty po dzisiejszym dniu.','Choose a date after today.'))
-  const duration=Math.min(180,Math.max(10,Number(s.match(/(\d+)\s*min/)?.[1])||studyMinutes(p)))
   const subject=raw.match(/(?:nauk[ęeai]|powt[oó]rki?|study|revision)\s+(.+?)(?= (?:do |codzien|przez |po \d|until |by |for \d|daily|\d{4}-))/i)?.[1]?.trim().slice(0,40)||'Assessment'
+  const duration=Math.min(180,Math.max(10,Number(s.match(/(\d+)\s*min/)?.[1])||sessionLength(p,subject)))
   const group=p.groups.find(g=>clean(g)===clean(subject))||subject
   const afternoon=(preferredTime([raw])||preferredTime(p.memory,'study'))==='evening'
   const items:Item[]=[]
