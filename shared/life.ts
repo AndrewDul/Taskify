@@ -35,19 +35,20 @@ export function lifeContext(p:Plan,query:string){
  })
  const context=matches.length===1?matches:[]
  for(const n of notes){
-  if(lifeKey(n)==='life-goal'&&/\b(?:moj(?:ego|emu|im)? (?:glown\w+ )?cel\w*|my (?:main )?goal)\b/.test(s))context.push(n)
+  if(lifeKey(n)==='life-goal'&&/\b(?:jaki mam (?:glowny |obecny )?cel|moj(?:ego|emu|im)? (?:glown\w+ )?cel\w*|my (?:main )?goal)\b/.test(s))context.push(n)
   if(lifeKey(n)==='life-habit'&&/\b(?:moj\w* (?:glown\w+ )?nawyk\w*|my (?:daily )?habit)\b/.test(s))context.push(n)
  }
  return context
 }
-const during=/^(?:a )?(?:co bylo wczesniej|co wczesniej|wczesniej|jeszcze wczesniej|przedtem|before that|and before that|what about before that|what came before that|and earlier|what was it before)$/
+const during=/^(?:a )?(?:a co przedtem|co bylo przedtem|jak bylo wczesniej|wczesniej co|co bylo wczesniej|co wczesniej|wczesniej|jeszcze wczesniej|przedtem|before that|and before that|what about before that|what came before that|and earlier|what was it before)$/
 export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):Response|undefined{
  const input=raw.trim().normalize('NFC')
  if(sensitiveText(input)||/[\r\n·]/.test(input))return
  const body=input.replace(/^(?:(?:hej|sluchaj|słuchaj|tasky|hey|please)[, !]+)+/iu,'')
   .replace(/^(?:zapami[eę]taj(?:,? [żz]e)?|remember(?: that)?)\s+/iu,'').replace(/[.?!]+$/,'')
  const s=clean(body).replace(/’/g,"'")
- const pl=!/^(?:my |i |i'm |what |who |when |how |tell |show |and |before |why |from |whose |what's |forget |do |these days )| is my /.test(s)
+ const question=s.replace(/\s+/g,' ').replace(/^(?:a |no dobrze,? |w sumie,? |czy (?:ty )?pamietasz,? |przypomnij mi,? |can you (?:tell|remind) me |do you remember |so,? )/,'').replace(/^(?:jakie|jaki) (?:mam|mialem|mialam) (glowny |obecny |poprzedni )?(cel|nawyk)$/,(_,period,kind)=>'jaki '+(/mial/.test(s)?'byl':'jest')+' moj '+(period||'glowny ')+kind).replace(/^what's my /,'what is my ')
+ const pl=!/^(?:so,? |can you |where |my |i |i'm |what |who |when |how |tell |show |and |before |why |from |whose |what's |forget |do |these days )| is my /.test(s)
  const t=(a:string,b:string)=>pl?a:b
  const goal=s.match(/^(?:(?:od teraz|teraz|now|these days) )?(?:moj (?:glowny|najwazniejszy|obecny) cel to |moim (?:glownym|najwazniejszym) celem jest |my (?:main|current|biggest) goal is (?:to )?)(.+)$/)
  const habit=s.match(/^(?:moj (?:glowny |codzienny |nowy )?nawyk to |my (?:main |daily |new )?habit is |od teraz codziennie |these days i always )(.+)$/)
@@ -62,7 +63,7 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
    goal?t('Zapamiętać to jako Twój główny cel?','Remember this as your main goal?'):
    t('Zapamiętać to jako Twój główny nawyk?','Remember this as your main habit?'),change:{memory:note}}
  }
- const role=s.match(/^(?:kto jest (?:moim|moja) |jak (?:ma na imie|nazywa sie) (?:moj|moja) |who is my |what(?: is|'s) my )([a-z]+)(?:'s name)?$/)?.[1]
+ const role=question.match(/^(?:kto jest (?:moim|moja) |jak (?:ma na imie|nazywa sie) (?:moj|moja) |who is my |what is the name of my |what(?: is|'s) my )([a-z]+)(?:'s name| called)?$/)?.[1]??(last?.key.startsWith('life-person-')?s.match(/^(?:a (?:moja|moj)|and my|what about my) ([a-z]+)$/)?.[1]:undefined)
  if(role&&aliases.some(group=>group.includes(role))){
   const people=namedRelative(activeMemory(p,today),'my '+role)
   if(!people.length)return {pl,text:t('Nie mam zapisanej takiej relacji.','I have no saved relationship like that.')}
@@ -71,16 +72,17 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
   return {pl,text:names+'.',thread:{key:lifeKey(people[0]),index:0,pl}}
  }
  const more=last&&during.test(s)
- const source=last&&/^(?:skad (?:to )?wiesz|how do you know|when did i tell you|kiedy ci to mowil[ae]m)$/.test(s)
- const named=s.match(/^(?:kim (?:jest|byl|byla) (?:dla mnie )?|who (?:is|was) )([a-z]+(?: [a-z]+)?)(?: to me)?$/)
+ const source=last&&/^(?:skad (?:o tym |to )?wiesz|skad masz te informacje|how do you know that|where did you get that|how do you know|when did i tell you|kiedy ci to mowil[ae]m)$/.test(s)
+ const named=question.match(/^(?:kim (?:jest|byl|byla) (?:dla mnie )?|who (?:is|was) )([a-z]+(?: [a-z]+)?)(?: to me)?$/)
  const events=s.match(/^(?:kiedy (?:ostatnio )?(?:wspominalem o|wspominalam o|bylo|byl|byla|mialem|mialam)|when (?:did i last mention|was|did i have)|co pamietasz z wydarzen o|show events about) (.+)$/)
  const key=more||source?last.key:
-  /^(?:jaki (?:jest|byl) moj (?:glowny|obecny|poprzedni|najwazniejszy) cel|nad czym teraz pracuje|what (?:is|was) my (?:main|previous|current) goal|what am i working towards)$/.test(s)?'life-goal':
-  /^(?:jaki (?:jest|byl) moj (?:glowny |poprzedni )?nawyk|what (?:is|was) my (?:main |daily |previous )?habit)$/.test(s)?'life-habit':
+  /^(?:jaki (?:jest|byl) moj (?:glowny |obecny |poprzedni |najwazniejszy )?cel|nad czym teraz pracuje|what (?:is|was) my (?:main |previous |current )?goal|what am i working towards)$/.test(question)?'life-goal':
+  /^(?:jaki (?:jest|byl) moj (?:glowny |poprzedni )?nawyk|what (?:is|was) my (?:main |daily |previous )?habit)$/.test(question)?'life-habit':
   /^(?:co mnie teraz interesuje|what am i interested in)$/.test(s)?'main-interest':
   named?'life-person-'+named[1]:events?'event/'+events[1]:''
  const overview=/^(?:co sie u mnie zmienilo|jak zmienily sie moje cele|jak zmienialy sie moje cele|jak zmienily sie moje nawyki|what has changed in my life|how have my goals changed|how have my habits changed)$/.test(s)
  if(!key&&!overview)return
+ if(key==='life-goal'&&/^(?:jaki jest moj cel|what is my goal)$/.test(s)&&!p.memory.some(n=>lifeKey(n)===key))return
  const points=timeline(p)
  if(overview){
   const filter=/cele|goals/.test(s)?'life-goal':/nawyki|habits/.test(s)?'life-habit':''
@@ -92,7 +94,7 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
  const event=key.startsWith('event/')
  const rows=points.filter(r=>event?isEpisode(r.note)&&(' '+clean(r.note.split(' · ').slice(2).join(' · ')).replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+key.slice(6)+' '):r.key===key).reverse()
  if(!rows.length&&named)return
- const index=source?last.index:more?last.index+1:/\b(?:poprzedni|previous|byl|byla|was)\b/.test(s)&&!event?1:0
+ const index=source?last.index:more?last.index+1:/\b(?:poprzedni|previous|byl|byla|was)\b/.test(question)&&!event?1:0
  const row=rows[index]
  if(!row)return {pl,text:index?t('Nie mam wcześniejszego wpisu na ten temat.','I have no earlier entry for that.'):t('Nie mam takiej informacji w pamięci.','I have no saved information about that.')}
  const thread={key,index,pl}
