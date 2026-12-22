@@ -1,0 +1,175 @@
+import {createServer} from 'node:http'
+import {DatabaseSync} from 'node:sqlite'
+import {randomBytes,createHash,timingSafeEqual,scrypt,createCipheriv,createDecipheriv} from 'node:crypto'
+import {promisify} from 'node:util'
+import {spawn} from 'node:child_process'
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {extname,resolve,sep} from 'node:path'
+import {empty,planSchema} from '../shared/planner.ts'
+import {instructions,decode,context} from '../shared/tasky.ts'
+import {setupPush} from './push.mjs'
+const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
+mkdirSync(folder,{recursive:true,mode:0o700})
+const token=()=>randomBytes(32).toString('hex')
+const digest=s=>createHash('sha256').update(s).digest('hex')
+const file=folder+'/local.key'
+if(!existsSync(file))writeFileSync(file,randomBytes(32),{mode:0o600,flag:'wx'})
+const key=readFileSync(file)
+function seal(uid,value){
+ const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv)
+ c.setAAD(Buffer.from(String(uid)))
+ const data=Buffer.concat([c.update(JSON.stringify(value)),c.final()])
+ return Buffer.concat([iv,c.getAuthTag(),data])
+}
+function open(uid,box){
+ if(!box)return empty()
+ const c=createDecipheriv('aes-256-gcm',key,box.slice(0,12))
+ c.setAAD(Buffer.from(String(uid)));c.setAuthTag(box.slice(12,28))
+ return JSON.parse(Buffer.concat([c.update(box.slice(28)),c.final()]).toString())
+}
+const db=new DatabaseSync(folder+'/planner.db')
+db.exec(`PRAGMA journal_mode=WAL;
+ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, salt TEXT, pwd BLOB, created INTEGER,last INTEGER,logins INTEGER DEFAULT 0,rev INTEGER DEFAULT 0,box BLOB,locked INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
+ CREATE TABLE IF NOT EXISTS stats(uid INTEGER,day TEXT,messages INTEGER DEFAULT 0, replies INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, PRIMARY KEY(uid,day));`)
+const push=setupPush(folder,db)
+const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
+const owner=process.env.TASKIFY_OWNER?.trim().toLowerCase()
+const hasAI=!!(process.env.CF_TOKEN&&/^[a-f0-9]{32}$/i.test(process.env.CF_ACCOUNT||'')&&process.env.CF_FREE_ONLY==='yes')
+const today=()=>new Date().toISOString().slice(0,10)
+const max=1024*1024*2, rates=new Map()
+function limit(k,n){
+ const a=(rates.get(k)||[]).filter(t=>t>Date.now()-60000)
+ if(a.length>=n)return true
+ a.push(Date.now());rates.set(k,a);return false
+}
+const replyHeaders={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'}
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json','.json':'application/json','.txt':'text/plain'}
+const server=createServer(async(req,res)=>{
+ const send=(status,data)=>{res.writeHead(status,replyHeaders);res.end(JSON.stringify(data))}
+ const fail=(status,error)=>send(status,{error})
+ const ok=data=>send(200,data)
+ const host=req.headers.host
+ if(![`127.0.0.1:${port}`,`localhost:${port}`].includes(host))return fail(403,'Local access only')
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('Referrer-Policy','no-referrer')
+ res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
+ try{
+ const url=new URL(req.url,base),path=url.pathname
+ if(!path.startsWith('/api/')){
+  const target=resolve(root,'.'+(path==='/'?'/index.html':decodeURIComponent(path)))
+  if(!target.startsWith(root+sep)||!types[extname(target)]||!existsSync(target))return fail(404,'File not found')
+  res.writeHead(200,{'Content-Type':types[extname(target)],'Cache-Control':'no-cache'})
+  return res.end(readFileSync(target))
+ }
+ if(path==='/api/portfolio'&&req.method==='GET'){
+  res.setHeader('Access-Control-Allow-Origin','*')
+  return ok(db.prepare('SELECT count(*) AS registered,coalesce(sum(last>=?),0) AS active30 FROM users WHERE locked=0 AND email!=?').get(Date.now()-30*86400000,owner||''))
+ }
+ const write=req.method==='POST'
+ if(write&&(req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json'))return fail(403,'Request not allowed')
+ if(!write&&req.method!=='GET')return fail(405,'Unsupported method')
+ let b={}
+ if(write){
+  let bytes=0,parts=[]
+  for await(const part of req){bytes+=part.length;if(bytes>max)return fail(413,'Your planner is too large');parts.push(part)}
+  b=JSON.parse(Buffer.concat(parts).toString())
+ }
+ const now=Date.now(),sid=digest(req.headers.cookie?.match(/(?:^|; )taskify=([0-9a-f]{64})(?:;|$)/)?.[1]||'')
+ const u=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.sid=? AND s.expires>? AND u.locked=0').get(sid,now)
+ const view=user=>({email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?open(user.id,user.box):undefined,ai:hasAI,pub:push.pub})
+ if(path==='/api/me')return ok(view(u))
+ if(write&&['/api/register','/api/login'].includes(path)){
+  if(limit('login',12))return fail(429,'Too many attempts. Try in a minute.')
+  const email=String(b.email).trim().toLowerCase()
+  if(!/^[^@\s]{1,80}@[^@\s]{1,100}\.[a-z]{2,20}$/.test(email)||typeof b.password!=='string'||b.password.length<12||b.password.length>150)return fail(400,'Use a valid email and a password of 12–150 characters.')
+  const get=()=>db.prepare('SELECT * FROM users WHERE email=?').get(email)
+  let row=get()
+  const salt=row?.salt||token()
+  const pwd=await promisify(scrypt)(b.password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024})
+  if(path==='/api/register'){
+   if(row||email===owner)return fail(409,'This email cannot be registered.')
+   db.prepare('INSERT INTO users(email,salt,pwd,created,last) VALUES(?,?,?,?,?)').run(email,salt,pwd,now,now)
+   row=get()
+  }
+  if(!row||row.locked||!timingSafeEqual(row.pwd,pwd))return fail(401,'Check your email and password.')
+  const raw=token()
+  db.prepare('DELETE FROM sessions WHERE expires<? OR sid=?').run(now,sid)
+  db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw),row.id,now+30*86400000)
+  db.prepare('UPDATE users SET logins=logins+1 WHERE id=?').run(row.id)
+  res.setHeader('Set-Cookie','taskify='+raw+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000')
+  return ok(view(row))
+ }
+ if(!u)return fail(401,'Sign in to your local account.')
+ const uid=u.id
+ if(path==='/api/admin'&&owner&&u.email===owner){
+  if(write){
+   if(b.id===uid||typeof b.locked!=='boolean')return fail(400,'Invalid account')
+   db.prepare('UPDATE users SET locked=? WHERE id=?').run(Number(b.locked),b.id)
+   db.prepare('DELETE FROM sessions WHERE uid=?').run(b.id)
+  }
+  return ok(db.prepare('SELECT u.id,u.created,u.last,u.logins,u.locked,count(s.day) days,coalesce(sum(messages),0) messages,coalesce(sum(replies),0) replies,coalesce(sum(tokens),0) tokens FROM users u LEFT JOIN stats s ON s.uid=u.id WHERE u.id!=? GROUP BY u.id').all(uid))
+ }
+ if(path==='/api/bell'&&!write){
+   if(!db.prepare('SELECT endpoint FROM devices WHERE sid=?').get(sid))return fail(403,'Push disabled')
+   const {nextAlerts}=await import('../shared/planner.ts')
+   const alerts=nextAlerts(open(uid,u.box),now-300000)
+   const next=alerts.find(x=>x.at>now)
+   db.prepare('UPDATE devices SET due=?,retries=0 WHERE sid=?').run(next?.at||null,sid)
+   const latest=alerts.filter(x=>x.at<=now).pop()
+   return ok({text:latest?.title||'Open your planner to check your day.',tag:latest?.id})
+ }
+ if(!write)return fail(404,'Unknown endpoint')
+ if(path==='/api/logout'||path==='/api/delete'){
+  if(path==='/api/delete'){
+   if(b.confirm!==u.email)return fail(400,'Email mismatch')
+   for(const table of ['sessions','stats','devices'])db.prepare('DELETE FROM '+table+' WHERE uid=?').run(uid)
+   db.prepare('DELETE FROM users WHERE id=?').run(uid)
+  }else{
+   db.prepare('DELETE FROM devices WHERE sid=?').run(sid)
+   db.prepare('DELETE FROM sessions WHERE sid=?').run(sid)
+  }
+  res.setHeader('Set-Cookie','taskify=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+  return ok({})
+ }
+ function track(messages=0,replies=0,tokens=0){
+  db.prepare('UPDATE users SET last=? WHERE id=?').run(now,uid)
+  db.prepare('INSERT INTO stats VALUES(?,?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET messages=messages+excluded.messages,replies=replies+excluded.replies,tokens=tokens+excluded.tokens').run(uid,today(),messages,replies,tokens)
+ }
+ if(path==='/api/state'){
+  const p=planSchema.safeParse(b.plan)
+  if(!p.success)return fail(400,'Check dates, amounts and reminder times.')
+  if(!db.prepare('UPDATE users SET box=?,rev=rev+1 WHERE id=? AND rev=?').run(seal(uid,p.data),uid,b.rev).changes)return fail(409,'Newer version on another device. Reload before editing.')
+  track();return ok({rev:u.rev+1})
+ }
+ if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
+ if(path==='/api/push'){
+  if(!b.endpoint){db.prepare('DELETE FROM devices WHERE sid=?').run(sid);return ok({})}
+  if(typeof b.endpoint!=='string'||b.endpoint.length>2200)return fail(400,'Invalid push subscription')
+  push.origin(b.endpoint)
+  const due=Number.isSafeInteger(b.due)&&b.due>now?b.due:null
+  db.prepare('INSERT OR REPLACE INTO devices(endpoint,uid,sid,due) VALUES(?,?,?,?)').run(b.endpoint,uid,sid,due)
+  if(b.test&&!limit('test',3)&&!await push.deliver(b.endpoint))return fail(502,'Push service unreachable. Check the network.')
+  return ok({})
+ }
+ if(path==='/api/ask'){
+  if(!hasAI||!b.consent)return fail(503,'Cloud AI is off.')
+  if(limit('ai',12)||limit('user'+uid,5))return fail(429,'Please slow down.')
+  const prompt=String(b.prompt).slice(0,900)
+  if(/medic|pill|leki|leków|tablet|prescription|dawk|dosage/i.test(prompt))return fail(400,'Use private reminders.')
+  const recent=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,250)):[]
+  const input=JSON.stringify({data:context(open(uid,u.box)),recent,request:prompt})
+  const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CF_ACCOUNT+'/ai/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({model:'@cf/openai/gpt-oss-120b',instructions,input,stream:false,max_output_tokens:1700}),signal:AbortSignal.timeout(38000)})
+  if(!r.ok)return fail(503,'Cloud AI unavailable. Local commands still work.')
+  const result=await r.json()
+  track(0,0,Number(result.usage?.total_tokens)||0)
+  return ok(decode(result.output_text||result.output.find(v=>v.type==='message').content.find(v=>v.type==='output_text').text))
+ }
+ return fail(404,'Unknown endpoint')
+ }catch{return fail(400,'Could not complete the request. No action confirmed.')}
+})
+server.on('error',e=>{if(e.code==='EADDRINUSE')console.error('Taskify may already be running at '+base);else console.error(e.message);process.exitCode=1})
+server.listen(port,'127.0.0.1',()=>{
+ console.log('Taskify · '+base+' · local only · Cloud AI '+(hasAI?'configured':'off'))
+ if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[base],{windowsHide:true,detached:true,stdio:'ignore'}).unref()
+})
