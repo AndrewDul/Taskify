@@ -5,7 +5,7 @@ import type {Reply} from './tasky.ts'
 
 // Keep a reference to the original question, never a second copy of the answer.
 export type RecallThread={key:string,index:number,pl:boolean}
-type Response=Reply&{pl:boolean,thread?:RecallThread}
+type Response=Reply&{pl:boolean,thread?:RecallThread,person?:string}
 const roles='siostra|brat|mama|tata|partner|partnerka|przyjaciel|przyjaciolka|kolega|kolezanka|mentor|mentorka|sister|brother|mother|father|partner|friend|colleague|mentor'
 const family=new RegExp('^([a-z]+(?: [a-z]+)?) (?:to (?:moj|moja)|is my) ('+roles+')$')
 const aliases=[
@@ -69,7 +69,7 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
   if(!people.length)return {pl,text:t('Nie mam zapisanej takiej relacji.','I have no saved relationship like that.')}
   const names=people.map(n=>n.split(' · ')[1]).join(', ')
   if(people.length>1)return {pl,text:names+t('. O kogo pytasz?','. Who do you mean?')}
-  return {pl,text:names+'.',thread:{key:lifeKey(people[0]),index:0,pl}}
+  return {pl,text:names+'.',person:names,thread:{key:lifeKey(people[0]),index:0,pl}}
  }
  const more=last&&during.test(s)
  const source=last&&/^(?:skad (?:o tym |to )?wiesz|skad masz te informacje|how do you know that|where did you get that|how do you know|when did i tell you|kiedy ci to mowil[ae]m)$/.test(s)
@@ -79,6 +79,8 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
   /^(?:jaki (?:jest|byl) moj (?:glowny |obecny |poprzedni |najwazniejszy )?cel|nad czym teraz pracuje|what (?:is|was) my (?:main |previous |current )?goal|what am i working towards)$/.test(question)?'life-goal':
   /^(?:jaki (?:jest|byl) moj (?:glowny |poprzedni )?nawyk|what (?:is|was) my (?:main |daily |previous )?habit)$/.test(question)?'life-habit':
   /^(?:co mnie teraz interesuje|what am i interested in)$/.test(s)?'main-interest':
+  /^(?:gdzie (?:kiedys |wczesniej )?mieszkal[ae]m|where did i (?:use to )?live)$/.test(question)?'home-city':
+  /^(?:kim (?:kiedys |wczesniej )?byl[ae]m z zawodu|what was my previous job)$/.test(question)?'occupation':
   named?'life-person-'+named[1]:events?'event/'+events[1]:''
  const overview=/^(?:co sie u mnie zmienilo|jak zmienily sie moje cele|jak zmienialy sie moje cele|jak zmienily sie moje nawyki|what has changed in my life|how have my goals changed|how have my habits changed)$/.test(s)
  if(!key&&!overview)return
@@ -94,7 +96,7 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
  const event=key.startsWith('event/')
  const rows=points.filter(r=>event?isEpisode(r.note)&&(' '+clean(r.note.split(' · ').slice(2).join(' · ')).replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+key.slice(6)+' '):r.key===key).reverse()
  if(!rows.length&&named)return
- const index=source?last.index:more?last.index+1:/\b(?:poprzedni|previous|byl|byla|was)\b/.test(question)&&!event?1:0
+ const index=source?last.index:more?last.index+1:!event&&(['home-city','occupation'].includes(key)||/\b(?:poprzedni|previous|byl|byla|was)\b/.test(question))?1:0
  const row=rows[index]
  if(!row)return {pl,text:index?t('Nie mam wcześniejszego wpisu na ten temat.','I have no earlier entry for that.'):t('Nie mam takiej informacji w pamięci.','I have no saved information about that.')}
  const thread={key,index,pl}

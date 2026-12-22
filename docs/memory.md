@@ -2,6 +2,14 @@
 
 A useful test is to agree on a deadline, talk about other things, correct the deadline and ask for a plan in a new conversation. Tasky should use the correction, respect existing appointments and ask about any missing details. Clearing a chat should leave only information the user chose to keep.
 
+## Changing circumstances
+
+Tasky can propose a new home or job from a direct statement such as “I just moved to York” or “Zaczęłam pracę jako grafik”. Confirmation replaces the matching current fact. Only an enabled history keeps its previous value. Asking where you used to live reads the previous entry, and “And before that?” steps back again. An expired note still needs review before Tasky can use it as current context.
+
+“Moja siostra lubi teatr” needs one active, confirmed relationship. When several people match, Tasky asks for a name. “Moja siostra już nie lubi teatru” can only remove an interest after confirmation and an exact match of the stored interest after case and accent folding. Different grammatical forms may require manual review. A follow-up about interests uses the person identified in the preceding answer. No new relationship is inferred from shared interests.
+
+After recalling the current main goal, a direct creative follow-up can pass its title to the local model as a single line of history. This excludes previous goals and unrelated turns. The usual planner context still depends on the question and the account. “Without memory” skips that history. A goal from the archive cannot supply the title.
+
 ## Research and decisions
 
 - [LangChain short-term memory](https://docs.langchain.com/oss/python/langchain/short-term-memory) describes trimming and summarising history. Keep recent turns verbatim where possible and select earlier planning constraints locally. This avoids a second model call each time.

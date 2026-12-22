@@ -94,7 +94,7 @@ export function topic(note:string){
  const fav=s.match(/^(?:moj[ae]? ulubion\w+ |my favou?rite )(.+?) (?:to|jest|is) .+/)??s.match(/^(.+?) · (?:teraz )?(?:wole |lubie |i prefer )/)
  if(/^(?:moje (?:glowne )?zainteresowanie to |my (?:main )?interest is )/.test(s))return 'main-interest'
  if(fav)return favourite(fav[1])
- if(/^(?:mieszkam w |i live in )/.test(s))return 'home-city'
+ if(/^(?:mieszkam w |i live in |(?:(?:wlasnie|niedawno|nareszcie|od niedawna) )?przeprowadzil[ae]m sie do )/.test(s))return 'home-city'
  if(/^(?:pracuje jako |i work as )/.test(s))return 'occupation'
  const link=readLink(note)
  if(link)return 'link-'+linkKey(link)

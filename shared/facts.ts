@@ -27,6 +27,7 @@ export function factTurn(input:string,p:Plan,last?:RecallThread):(Reply&{pl:bool
  if(parts.length>6||/\b(?:nie|not|perhaps|maybe|chyba|moze|albo|or|zapomnij|forget|usun|delete|add|dodaj|przypomnij|zaplanuj|schedule|remind)\b/.test(s))return {pl,text:unsure}
  const notes:string[]=[]
  for(const part of parts){
+  if(/^(?:moj|moja|my) [a-z]+ (?:lubi|likes|interesuje sie|is interested in) /.test(clean(part)))return {pl,text:unsure}
   const note=lifeTurn(part,{...p,memory:[]})?.change?.memory||
    (declaration.test(clean(part))&&topic(part)||readLink(part)?part:'')
   if(!note||note.length>300||!topic(note))return notes.length||intro.test(input)?{pl,text:unsure}:undefined
