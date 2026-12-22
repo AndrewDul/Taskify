@@ -69,6 +69,7 @@ export const planSchema=z.object({
  lastTasks:z.optional(z.array(z.uuid()).check(z.maxLength(5))),projects:z.optional(z.array(projectSchema).check(z.maxLength(150))),
  items:z.array(itemSchema).check(z.maxLength(5000)),groups:z.array(group).check(z.maxLength(150)),income:money,costs:money,estimate:z.optional(money),
  reserve:money,focus:z.record(day,z.number().check(z.gte(0),z.lte(1e7))),health:z.boolean(),
+ past:z.optional(z.array(z.object({note:label(300),from:z.union([day,z.literal('')]),until:day})).check(z.maxLength(500))),
  memoryDates:z.optional(z.array(z.union([day,z.literal('')]))),
  memory:z.array(z.string().check(z.maxLength(300))),openTopics:z.optional(z.array(label(300))),
  planChoices:z.optional(z.array(z.object({day,kind:z.enum(['Study','Task']),period:z.enum(['morning','afternoon','evening']),accepted:z.boolean()})).check(z.maxLength(40))),

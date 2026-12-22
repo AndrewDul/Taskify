@@ -32,7 +32,7 @@ function preferenceDomain(text:string){
  return /nauk|ucz[eiy]|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
 }
 function timeOfDay(entry:string){
- if(briefKey(entry)||readLink(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
+ if(isEpisode(entry)||briefKey(entry)||readLink(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
  const s=clean(entry)
  if(/wieczor|evening/.test(s))return 'evening'
  if(/po poludniu|afternoon/.test(s))return 'afternoon'
@@ -53,6 +53,7 @@ export function preferredTime(memory:string[],activity?:'study'|'work'){
   if(time)return time
  }
 }
+export const isEpisode=(note:string)=>/^(?:Wydarzenie|Event) · \d{4}-\d{2}-\d{2} · /.test(note)
 export function briefKey(note:string){
  const name=note.match(/^(?:Ustalenia|Decisions) · ([^\n]+)\n/i)?.[1]?.trim()
  return name?clean(name):undefined
@@ -76,8 +77,10 @@ export function favourite(category:string){
  return 'favourite-'+(Object.hasOwn(categories,key)?categories[key]:key)
 }
 export function topic(note:string){
+ if(isEpisode(note))return ''
  const s=clean(note.trim()).replace(/^(?:(?:od teraz|teraz|jednak|now|actually)[, ]+)+/,'')
  const fav=s.match(/^(?:moj[ae]? ulubion\w+ |my favou?rite )(.+?) (?:to|jest|is) .+/)??s.match(/^(.+?) · (?:teraz )?(?:wole |lubie |i prefer )/)
+ if(/^(?:moje (?:glowne )?zainteresowanie to |my (?:main )?interest is )/.test(s))return 'main-interest'
  if(fav)return favourite(fav[1])
  if(/^(?:mieszkam w |i live in )/.test(s))return 'home-city'
  if(/^(?:pracuje jako |i work as )/.test(s))return 'occupation'
@@ -105,7 +108,20 @@ export function writeNote(p:Plan,entry?:string,forget?:string,today=dateKey()):P
  const memory=entry?remember(keep,entry):keep
  const stamps=new Map(p.memory.map((note,i)=>[note,p.memoryDates?.[i]||'']))
  if(entry)stamps.set(entry.trim(),today)
- return {...p,memory,memoryDates:memory.map(note=>stamps.get(note)||'')}
+ const next={...p,memory,memoryDates:memory.map(note=>stamps.get(note)||'')}
+ if(p.past){
+  // Correcting or forgetting a note also removes its historical versions.
+  const erase=forget&&topic(forget)
+  const past=erase?p.past.filter(row=>topic(row.note)!==erase):p.past.slice()
+  const key=entry&&topic(entry)
+  if(!forget&&entry&&key&&/^(?:main-interest|brief-|time-|home-city|occupation|favourite-)/.test(key)&&!sensitiveText(entry)){
+   const previous=p.memory.filter(note=>topic(note)===key&&!sensitiveText(note))
+   if(previous.length===1&&clean(previous[0])!==clean(entry.trim()))
+    past.push({note:previous[0],from:stamps.get(previous[0])||'',until:today})
+  }
+  next.past=past.slice(-500)
+ }
+ return next
 }
 export function replacedNotes(p:Plan,entry:string){
  const key=topic(entry)
@@ -116,7 +132,7 @@ export function reviewReason(p:Plan,i:number,today=dateKey()){
  const deadline=briefKey(note)&&clean(note).match(/\b(?:termin|deadline)\b[^\n]*?(\d{4}-\d\d-\d\d)/)?.[1]
  if(deadline&&deadline<today)return 'past'
  const day=p.memoryDates?.[i]
- if(day&&/^(?:time-|home-city|occupation|favourite-|link-)/.test(key)&&shift(day,90)<=today)return 'old'
+ if(day&&/^(?:time-|home-city|occupation|favourite-|main-interest|link-)/.test(key)&&shift(day,90)<=today)return 'old'
 }
 // Multiple older records for the same fact need a decision, even on a legacy account.
 export function activeMemory(p:Plan,today=dateKey()){
@@ -125,7 +141,7 @@ export function activeMemory(p:Plan,today=dateKey()){
   if(key&&seen.has(key))ambiguous.add(key)
   seen.add(key)
  }
- return p.memory.filter((_,i)=>!ambiguous.has(keys[i])&&!reviewReason(p,i,today))
+ return p.memory.filter((_,i)=>!isEpisode(p.memory[i])&&!ambiguous.has(keys[i])&&!reviewReason(p,i,today))
 }
 export function projectProgress(p:Plan,project:Project){
  const tasks=p.items.filter(i=>project.steps.includes(i.id))
@@ -237,7 +253,7 @@ export function relevantNotes(notes:string[],query:string,followUp=''){
  if(!matches.size&&!/\b(?:projekt\w*|project)\b/.test(clean(query)))matches=namedTopics(followUp,names)
  const focus=(query+' '+followUp).trim()
  const words=terms(focus)
- return notes.filter(note=>!sensitiveText(note)&&!profileName([note])&&!readLink(note)).map((note,i)=>{
+ return notes.filter(note=>!sensitiveText(note)&&!profileName([note])&&!readLink(note)&&!isEpisode(note)).map((note,i)=>{
   const key=briefKey(note),rule=sessionRule(note)
   if(rule&&!namedTopics(focus,[rule.subject]).size)return {note,i,score:0}
   const score=key?(matches.has(key)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)

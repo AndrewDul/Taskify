@@ -1,3 +1,4 @@
+import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
 import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
 import {knowledge} from '../shared/knowledge'
@@ -232,7 +233,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   if(ok){
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
-   const saved=proposal.forget&&proposal.memory?(polish?'Notatka poprawiona.':'Note updated.'):proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
+   const saved=proposal.history!==undefined?(proposal.history?(polish?'Historia pamięci włączona.':'Memory history enabled.'):(polish?'Poprzednie wersje usunięte.':'Older versions erased.')):proposal.forget&&proposal.memory?(polish?'Notatka poprawiona.':'Note updated.'):proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
@@ -277,6 +278,8 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
     add(input,true,true)
     add(explanation.current,false,true);return
    }
+   const remembered=!proposal&&!missing&&timelineTurn(input,p)
+   if(remembered){add(input,true,true);present(remembered,remembered.pl);return}
    const interruption=!proposal&&!missing&&(multiDay(q,p)??disruption(q,p))
    if(interruption){add(input,true,true);present(interruption,interruption.pl);return}
    const turn=requestTurn(q,p,new Date(),proposal,missing)

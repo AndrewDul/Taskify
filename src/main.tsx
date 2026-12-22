@@ -192,7 +192,7 @@ function Planner({user,guest,initial}:Workspace){
     guestSnapshot.current=await saveGuest(localStorage,{...snapshot,demo:!startEmpty&&snapshot.demo},next)
    }
    const reversible=!undoing&&base.health===next.health&&base.learnPatterns===next.learnPatterns&&
-    JSON.stringify([base.checkins,base.memory,base.memoryDates,base.openTopics])===JSON.stringify([next.checkins,next.memory,next.memoryDates,next.openTopics])
+    JSON.stringify([base.checkins,base.past,base.memory,base.memoryDates,base.openTopics])===JSON.stringify([next.checkins,next.past,next.memory,next.memoryDates,next.openTopics])
    setUndo(reversible?{prev:base,after:next}:undefined)
    current.current=next;load(next)
    void refresh(next,signed).catch(()=>flash('Saved. Push sync is pending. Check Settings.'))

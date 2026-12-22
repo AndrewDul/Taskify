@@ -1,4 +1,4 @@
-import {activeMemory,briefKey,clean,namedTopics,profileName,remember,searchMemory,sensitiveText} from './memory.ts'
+import {isEpisode,activeMemory,briefKey,clean,namedTopics,profileName,remember,searchMemory,sensitiveText} from './memory.ts'
 import type {Reply} from './tasky.ts'
 import type {Plan} from './planner.ts'
 
@@ -73,7 +73,7 @@ export function followMemory(raw:string,p:Plan,old?:string):(Reply&{pl:boolean})
 // Supplement only the local model, with approved notes from the current plan.
 export function localNotes(p:Plan,hits:string[]){
  const safe=new Set(memoryEntries(p))
- return hits.filter(x=>safe.has(x)&&p.memory.includes(x)&&!profileName([x])).slice(0,2)
+ return hits.filter(x=>safe.has(x)&&p.memory.includes(x)&&!isEpisode(x)&&!profileName([x])).slice(0,2)
 }
 export function recallAnswer(p:Plan,request:NonNullable<ReturnType<typeof lookup>>,neural:string[]=[]){
  const {pl,query}=request
