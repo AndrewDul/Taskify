@@ -8,6 +8,7 @@ import {chromium} from 'playwright-core'
 import {checkModules} from './check-modules.mjs'
 import {checkMemory} from './check-memory-browser.mjs'
 import {checkReminders} from './check-reminders.mjs'
+import {checkDialogue} from './check-dialogue.mjs'
 import {checkCoach} from './check-coach.mjs'
 import {checkPersonal} from './check-personal.mjs'
 
@@ -154,6 +155,7 @@ try{
  await checkModules(browser,url,errors)
  await checkMemory(browser,url,errors)
  await checkPersonal(browser,url,errors)
+ await checkDialogue(browser,url,errors)
  await checkCoach(browser,url,errors)
  await checkReminders(browser,url,errors)
  assert.deepEqual(errors,[])

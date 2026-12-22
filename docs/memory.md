@@ -41,6 +41,12 @@ Use Feedback on an upcoming task or say “Słuchaj, plan nie działa”. Tasky 
 
 Check-ins have their own history inside the encrypted account plan. Guest history is unencrypted in browser storage. Session-only responses are excluded from that history. Only manual approval saves responses. Skipping for the day saves just the date.
 
+## When Tasky offers help
+
+The briefing and bell flag overdue public tasks, unfinished work that exceeds the remaining free minutes up to 21:00 and project steps at risk within a week. “Check my plan” previews up to three whole task moves into free daytime slots with five-minute margins around busy periods. Private items block time without appearing in the suggestion. A project deadline limits moves. “Mute suggestions today”, “Mute suggestions for a week” and “Turn off suggestions” take effect on approval. An explicit review remains available.
+
+“Compare weeks” compares completed tasks by scheduled date across the previous two complete seven-day periods. With Planning patterns enabled it also checks repeated postponements and actual study durations over 28 days. Three completed sessions in one subject and a typical duration differing from at least 70% of plans by ten minutes or more can trigger an offer. Only an approved rule changes subject defaults. Removing patterns erases observations. A supportive exchange can stop at listening or lead to a small step or a schedule preview. Comments in that exchange stay out of model history.
+
 ## What the planner learns
 
 With Planning patterns enabled, Tasky looks at up to twelve eligible completed study sessions ordered by scheduled date. At least three check-offs and a 70% majority in the morning or evening trigger a question in Memory or in response to “What have you noticed?”. A check-off can happen hours after the work. The preference takes effect only if accepted. A one-off request overrides it. The median of at least three actual durations informs study length unless the user specifies a duration.

@@ -56,6 +56,7 @@ export const planSchema=z.object({
  checkins:z.array(z.object({id:z.string().uuid(),day,time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),scores})).max(10000).optional(),
  skipCheck:z.string().pipe(day).optional(),
  muteCheck:z.boolean().optional(),
+ suggestions:z.enum(['on','off']).optional(),snoozeUntil:day.optional(),
  budgets:z.record(day.refine(d=>d.endsWith('-01')),z.object({income:money,costs:money,reserve:money,estimate:money})).optional(),
  layout:layoutSchema.optional(),
  lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),

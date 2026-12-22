@@ -1,3 +1,4 @@
+import {personal,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
 import {lookup,recallAnswer} from '../shared/recall'
@@ -42,19 +43,20 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
- onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
+ advice:number;onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
  const live=useRef(p)
  live.current=p
+ const [support,setSupport]=useState<Support>()
  const [reviewState,setReview]=useState<Review>()
  const [helpOffer,setHelpOffer]=useState<Guide>()
  const [dialog,setDialog]=useState<Question>()
@@ -178,8 +180,15 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
   }else add(pl?'Sprawdź dane. Nie udało się przygotować zmian.':'Check the details. I could not prepare those changes.',false,true)
  }
  useEffect(()=>{
+  if(!advice)return
+  if(dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
+  setSupport(undefined)
+  void run(lang.code==='pl-PL'?'Sprawdź mój plan':'Check my plan',true)
+ },[advice])
+ useEffect(()=>{
   if(!feedback)return
   if(dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
+  setSupport(undefined)
   const result=askReview([feedback],lang.code==='pl-PL')
   setReview(result.next);present(result,result.pl)
  },[feedback])
@@ -213,7 +222,7 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
  }
  async function run(value:string,shortcut=false){
   const input=value.trim();if(!input||busy)return
-  const q=routine||reviewState||dialog||follow?input:repairInput(input.replace(/^tasky[ ,!]+/i,''))
+  const q=routine||reviewState||support||dialog||follow?input:repairInput(input.replace(/^tasky[ ,!]+/i,''))
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -225,6 +234,12 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
+  if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&!proposal){
+   const result=personal(input,p,support)
+   setSupport(result?.support)
+   if(result){add(input,true,true);present(result,result.pl);return}
+   if(support)suggest(undefined)
+  }
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing){
    const response=routineTurn(input,p,routine)
    if(response){
@@ -273,7 +288,7 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
   if(confirm&&editing){add('Finish editing your draft first.',false,true);return}
   showStep(false);showSurvey(false)
   const direct=!dialog&&!follow&&!confirm&&!cancel?billCommand(q,p)??workspaceCommand(q,p)??dayCommand(q,p,new Date(),pulse)??languageCommand(q,locale,p):null
-  const privateTurn=!!proposal?.grantHealth||!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
+  const privateTurn=!!support||!!proposal?.grantHealth||!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
   const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
@@ -348,13 +363,13 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
-  setReview(undefined);setRoutine(undefined)
+  setReview(undefined);setRoutine(undefined);setSupport(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
-  setReview(undefined);setRoutine(undefined)
+  setReview(undefined);setRoutine(undefined);setSupport(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
  const openDraft=!!(routine||reviewState||dialog||follow||proposal)
