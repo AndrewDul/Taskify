@@ -8,6 +8,7 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 - Added English and Polish commands, draft changes and follow-up questions.
 - Added recurring reminders, study sessions, projects, shopping, spending and calendar export.
+- Added separate hours and minutes, quick duration choices and a live finish time. Existing plans still store durations in minutes.
 - Added an optional local account server and separate experiments for Android and iPhone.
 
 ### Workspace and money
