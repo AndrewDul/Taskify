@@ -68,6 +68,11 @@ export function wantsDraft(prompt){
 }
 export function polishChat(prompt,recent){
  const s=clean(prompt)
+ // The language someone is learning may differ from the requested reply.
+ if(/\b(?:jak|chce|ucze sie|cwicze|probuje)\b.*\b(?:mowic|rozmawiac|pisac|czytac|mowienie|rozmowe) po angielsku\b/.test(s)&&
+    !/\b(?:odpowiedz|wyjasnij|napisz|powiedz)(?: mi)? po angielsku\b/.test(s))return true
+ if(/\b(?:how|i want|learning|practise|practising)\b.*\b(?:speak|talk|write|read|speaking|writing) in polish\b/.test(s)&&
+    !/\b(?:reply|answer|explain) in polish\b/.test(s))return false
  if(/\b(?:in english|po angielsku)\b/.test(s))return false
  if(/\b(?:po polsku|in polish)\b/.test(s))return true
  if(/^(?:i (?:am|have|want|need)|i['’]m|is there|where can|that sounds|could we|let['’]s|suggest a|write a)\b/.test(s))return false
@@ -185,6 +190,13 @@ export function captionTitle(prompt,recent){
  const title=recent.at(-1)?.match(/^Tasky: (?:Twój główny cel|Your main goal) · ([^·\n]{1,100})$/u)?.[1]
  if(title&&!sensitiveText(title))return title
 }
+export function adviceConstraint(prompt,pl){
+ const q=clean(prompt)
+ if(!/\b(?:jedn[aey] (?:krotk[ae] |prosta )?(?:rad[ae]|wskazowk[ae])|one (?:short |quick |simple )?(?:tip|piece of advice))\b/.test(q))return ''
+ if(/\b(?:(?:nie(?: tylko)?|wiecej niz|zamiast) jedn|(?:not(?: just)?|more than|instead of) one\b)/.test(q))return ''
+ return pl?' Podaj tylko jedną praktyczną wskazówkę. Jedno krótkie zdanie z jednym czasownikiem. Nie zakładaj dostępu do specjalnego sprzętu ani dodatkowych funkcji.':
+  ' Choose a single practical action. Give it in one plain sentence without listing alternatives.'
+}
 let running=false
 export async function infer(p,prompt,history,related=[],selected){
  if(!prompt?.trim()||sensitiveText(prompt))throw Error('Use local commands')
@@ -225,7 +237,7 @@ export async function infer(p,prompt,history,related=[],selected){
     if(line.startsWith('User: '))messages.push({role:'user',content:line.slice(6)})
     if(line.startsWith('Tasky: '))messages.push({role:'assistant',content:line.slice(7)})
    }
-   messages.push({role:'user',content:input.request+preserve})
+   messages.push({role:'user',content:input.request+preserve+adviceConstraint(prompt,polish)})
   }
   const signal=AbortSignal.timeout(150000)
   let tokens=0

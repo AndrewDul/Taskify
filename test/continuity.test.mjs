@@ -8,7 +8,7 @@ import {timeline} from '../shared/timeline.ts'
 import {lifeTurn} from '../shared/life.ts'
 import {knowledge} from '../shared/knowledge.ts'
 import {afterTopicSwitch,conversationalPhrase} from '../shared/phrasing.ts'
-import {localReply,polishChat} from '../server/local-model.mjs'
+import {adviceConstraint,localReply,polishChat} from '../server/local-model.mjs'
 import {language,languages,budgetLabel,primary,exact} from '../shared/languages.ts'
 import {readGuest,restoreGuest,saveGuest,PlanConflict} from '../src/guest.ts'
 
@@ -57,10 +57,18 @@ test('changing topic or language does not require a separate command',()=>{
  assert.equal(afterTopicSwitch('My book is called New Topic. Read it.'),undefined)
  assert.equal(polishChat('A gdyby tak pojechac w gory?',['User: I want to go on holiday']),true)
  assert.equal(polishChat('I am visiting Łódź. Suggest a walk.',['User: Opowiedz mi o Łodzi']),false)
+ assert.equal(polishChat('Jak zacząć mówić po angielsku w domu?',[]),true)
+ assert.equal(polishChat('Odpowiedz po angielsku. Jak zacząć mówić po angielsku?',[]),false)
+ assert.equal(polishChat('How do I learn to speak in Polish?',[]),false)
+ assert.equal(polishChat('Answer in Polish. How do I learn to speak in Polish?',[]),true)
  const reply=(text,q='Any ideas?')=>localReply(JSON.stringify({text,items:[]}),q,empty()).text
  assert.equal(reply('Sure! Try **rice and beans**.'),'Try rice and beans.')
  assert.equal(reply('Write **this**','Explain Markdown'),'Write **this**')
  assert.throws(()=>reply('Sure! **Task saved**.'))
+ assert.match(adviceConstraint('Podaj jedną krótką radę',true),/jedną/)
+ assert.match(adviceConstraint('One simple tip please',false),/single/)
+ assert.equal(adviceConstraint('More than one tip',false),'')
+ assert.equal(adviceConstraint('Zamiast jednej rady daj mi trzy',true),'')
 })
 test('every bundled language has distinct readable save and cancel actions',()=>{
  assert.equal(new Set(languages.map(l=>l.code)).size,languages.length)

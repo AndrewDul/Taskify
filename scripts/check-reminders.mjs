@@ -32,7 +32,7 @@ export async function checkReminders(browser,url,errors){
    await ask('wieczorem 19-22')
    await click('Pomiń')
    await click('Zapisz')
-   await click('Cancel')
+   await page.locator('dialog').getByRole('button',{name:'Anuluj',exact:true}).click()
    assert.equal((await plan()).health,false)
    assert.equal((await plan()).items.length,0)
   }
