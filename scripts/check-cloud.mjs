@@ -16,7 +16,7 @@ const {server}=await import('../server/main.mjs')
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const origin='http://127.0.0.1:'+server.address().port
-let cookie=''
+let cookie='',session='guest'
 // Limit diagnostics to this isolated test process. Never log the account URL,
 // request headers, credentials or raw provider payload.
 const originalFetch=globalThis.fetch
@@ -41,13 +41,14 @@ globalThis.fetch=async (url,options)=>{
  return response
 }
 async function api(path,b){
- const r=await fetch(origin+'/api/'+path,{method:b?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
+ const r=await fetch(origin+'/api/'+path,{method:b?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json','X-Taskify-Session':session},body:b?JSON.stringify(b):undefined})
  cookie=r.headers.get('set-cookie')?.split(';')[0]||cookie
  if(!r.ok)throw Error('HTTP '+r.status+' at '+path)
  return r.json()
 }
 try{
  const user=await api('register',{email:'planner@project.invalid',password:randomUUID()})
+ session=user.session
  assert.equal(user.ai,true)
  const tomorrow=shift(dateKey(),1)
  const meeting={...blank('Event',tomorrow,'Work'),title:'Spotkanie',time:'18:00',duration:60}

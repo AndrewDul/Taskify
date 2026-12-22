@@ -1,0 +1,61 @@
+import {empty,id,planSchema,sample,type Plan} from '../shared/planner.ts'
+
+export class PlanConflict extends Error {
+ constructor(){super('Another tab saved this plan. Your changes have not been saved.')}
+}
+
+type Store=Pick<Storage,'getItem'|'setItem'>
+type Exclusive=(write:()=>void)=>Promise<void>
+export type Guest={raw:string|null,plan:Plan,demo:boolean}
+
+export function readGuest(store:Store):Guest{
+ const raw=store.getItem('guest')
+ const demo=store.getItem('started')!=='yes'
+ if(raw===null)return {raw,demo,plan:demo?sample():empty()}
+ const value=JSON.parse(raw)
+ const plan=planSchema.parse(value)
+ return {raw,plan,demo:value.guestDemo===false?false:demo}
+}
+
+// Serialise the comparison and write across tabs. Older web views may only
+// support IndexedDB. A read/write transaction on one store queues the writers.
+async function exclusive(write:()=>void){
+ if(navigator.locks)return navigator.locks.request('taskify-guest',write)
+ if(typeof indexedDB==='undefined')throw Error('Safe storage is unavailable in this browser.')
+ return new Promise<void>((resolve,reject)=>{
+  const open=indexedDB.open('taskify-write-lock',1)
+  open.onupgradeneeded=()=>open.result.createObjectStore('lock')
+  open.onerror=()=>reject(open.error)
+  open.onsuccess=()=>{
+   const db=open.result
+   const tx=db.transaction('lock','readwrite')
+   tx.oncomplete=()=>{db.close();resolve()}
+   tx.onabort=()=>{db.close();reject(tx.error)}
+   tx.objectStore('lock').get('guest').onsuccess=()=>{
+    try{write()}catch(error){reject(error);tx.abort()}
+   }
+  }
+ })
+}
+
+export async function saveGuest(store:Store,base:Pick<Guest,'raw'|'demo'>,plan:Plan,lock:Exclusive=exclusive){
+ const checked=planSchema.parse(plan)
+ // Keep the original plan shape readable by older versions. A new stamp
+ // distinguishes a later undo from the original snapshot.
+ const raw=JSON.stringify({...checked,guestRevision:id(),guestDemo:base.demo})
+ await lock(()=>{
+  if(store.getItem('guest')!==base.raw)throw new PlanConflict()
+  store.setItem('guest',raw)
+ })
+ return {raw,plan:checked,demo:base.demo}
+}
+
+export async function restoreGuest(store:Store,damaged:string,file:string,lock:Exclusive=exclusive){
+ const plan=planSchema.parse(JSON.parse(file))
+ return saveGuest(store,{raw:damaged,demo:false},plan,write=>lock(()=>{
+  if(store.getItem('guest')!==damaged)throw new PlanConflict()
+  // A full disk must leave the original in place.
+  store.setItem('taskify-recovery-'+id(),damaged)
+  write()
+ }))
+}

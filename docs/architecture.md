@@ -10,6 +10,12 @@ Taskify has three parts. React renders the planner, a shared TypeScript library 
 4. Taskify checks the response structure, dates and scheduling conflicts. A private appointment can block a slot without its title going to the model. The user reviews the proposal before saving.
 5. The browser saves guest changes locally. For a signed-in user, the server checks the submitted revision. If another edit has already advanced that revision, the server rejects the stale save.
 
+### Concurrent changes and recovery
+
+The browser loads the session before opening a workspace. Each account request carries a separate session marker issued with the plan. A changed cookie invalidates the old tab even when both accounts have the same revision. Signing in or out starts a fresh document. Other tabs recheck on an account change and on return. Cloud consent and push registration are tied to the session. Older clients must be reloaded before saving.
+
+Guest saves compare the exact snapshot under a Web Lock, with an IndexedDB transaction as a fallback. Each write stamps a new revision, including undo and starting empty. A stale edit stays in its form and the proposed plan can be downloaded before reloading. If a guest plan cannot be parsed, editing is blocked. Recovery accepts a validated Taskify JSON export after confirmation and keeps the original locally. Recovery files are unencrypted. A failed server lookup never silently switches to a guest plan.
+
 ## Chat feedback
 
 Tasky sits above the right edge of the composer, including on the welcome screen. The [character renderer](../src/mascot.tsx) uses one canvas for glances, head tilts, stretches and sleepy blinks. Typing interrupts idle gestures. Sending a message triggers a small hop, even when a local command returns immediately.

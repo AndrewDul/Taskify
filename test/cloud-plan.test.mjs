@@ -19,9 +19,9 @@ test('a simulated Workers AI response stays a draft until the client explicitly 
  })
  const origin='http://127.0.0.1:'+server.address().port
  const request=globalThis.fetch
- let cookie=''
+ let cookie='',session='guest'
  async function api(path,body,status=200){
-  const response=await request(origin+'/api/'+path,{method:body?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const response=await request(origin+'/api/'+path,{method:body?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json','X-Taskify-Session':session},body:JSON.stringify(body)})
   cookie=response.headers.get('set-cookie')?.split(';')[0]||cookie
   assert.equal(response.status,status,path)
   return response.json()
@@ -40,6 +40,7 @@ test('a simulated Workers AI response stays a draft until the client explicitly 
   return Response.json({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]})
  })
  const account=await api('register',{email:'planner@example.invalid',password:'temporary test user'})
+ session=account.session
  assert.equal(account.ai,true)
  const body={prompt,history:['Report','moje hasło'],consent:true}
  await api('ask',{...body,consent:false},503)

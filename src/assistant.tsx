@@ -15,7 +15,7 @@ import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Rep
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
-import {api,localAI,standalone} from './device'
+import {api,cloudEnabled,localAI,standalone} from './device'
 import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
 // Restart the deadline on each edit without restarting the animation on every key.
 function useRecent(value:unknown,duration:number){
@@ -86,7 +86,7 @@ export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemo
  const [builtin,setBuiltin]=useState(false)
  useEffect(()=>{const check=()=>window.LanguageModel?.availability().then((v:string)=>setBuiltin(v==='available')).catch(()=>{});check();window.addEventListener('modelchange',check);return ()=>window.removeEventListener('modelchange',check)},[])
  const local=!standalone&&localStorage.ollama
- const mode=local|| (signed&&cloud&&localStorage.useAI==='yes'?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?'Device AI':'Local commands')
+ const mode=local|| (signed&&cloud&&cloudEnabled()?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?'Device AI':'Local commands')
  const stage=useRef<HTMLElement>(null),bar=useRef<HTMLDivElement>(null)
  // One moving track keeps the composer between two equal, independently scrollable panes.
  useLayoutEffect(()=>{
@@ -210,7 +210,7 @@ export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemo
    if(!r&&!shortcut&&!sensitive&&local){
     try{r=await api('local',{prompt:q,history,consent:true,plan:signed?undefined:p})}catch{notify('Local model unavailable. Checking local commands.')}
    }
-   if(!r&&!shortcut&&!sensitive&&!local&&cloud&&signed&&localStorage.useAI==='yes'){
+   if(!r&&!shortcut&&!sensitive&&!local&&cloud&&signed&&cloudEnabled()){
     try{r=await api('ask',{prompt:q,history,consent:true})}catch{notify(pl?'Nie udało się sprawdzić odpowiedzi AI. Używam lokalnego planera.':'Cloud AI unavailable. Using local commands.')}
    }
    if(!r&&!shortcut&&!sensitive&&builtin&&localStorage.builtinAI==='yes'){

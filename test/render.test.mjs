@@ -10,7 +10,7 @@ test('the offline React view renders for a demo and a blank workspace',async()=>
  const target={exports:{}}
  globalThis.window={addEventListener(){}}
  globalThis.location={protocol:'file:'}
- Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{}})
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(key){return this[key]??null}}})
  const create=new Function('module','exports','require',outputFiles[0].text)
  create(target,target.exports,createRequire(import.meta.url))
  const render=()=>renderToStaticMarkup(createElement(target.exports.App))

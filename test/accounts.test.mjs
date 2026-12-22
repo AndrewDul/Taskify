@@ -23,10 +23,13 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
   rmSync(folder,{recursive:true})
  })
  const base='http://127.0.0.1:'+server.address().port
- async function request(path,body,cookie='',status=200,origin=base){
-  const r=await fetch(base+'/api/'+path,{method:body?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+ const sessions=new Map()
+ async function request(path,body,cookie='',status=200,origin=base,session=sessions.get(cookie)){
+  const r=await fetch(base+'/api/'+path,{method:body?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json',...session?{'X-Taskify-Session':session}:{}},body:body?JSON.stringify(body):undefined})
   assert.equal(r.status,status,path)
-  return {value:await r.json(),cookie:(r.headers.get('set-cookie')||'').split(';')[0]}
+  const result={value:await r.json(),cookie:(r.headers.get('set-cookie')||'').split(';')[0]}
+  if(result.cookie&&result.value.session)sessions.set(result.cookie,result.value.session)
+  return result
  }
  const account={email:'test@example.invalid',password:'test credentials for this run'}
  const second={...account,email:'second@example.invalid'}
@@ -38,6 +41,21 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  assert.ok(a.cookie)
  assert.deepEqual(a.value.plan,empty())
  const start={...empty(),memory:['my private plan']}
+ await t.test('another tab cannot apply changes after a cookie switch, even at the same revision',async()=>{
+  assert.equal(a.value.rev,b.value.rev)
+  assert.notEqual(a.value.session,b.value.session)
+  assert.equal((await request('me',undefined,a.cookie)).value.session,a.value.session)
+  for(const session of [a.value.session,'guest','']){
+   for(const route of ['state','activity','push','ask','local','admin','logout','delete','session']){
+    const data=route==='session'?undefined:{rev:0,plan:start}
+    const result=await request(route,data,b.cookie,409,base,session)
+    assert.equal(result.value.code,'SESSION_CHANGED')
+   }
+  }
+  assert.deepEqual((await request('me',undefined,b.cookie)).value.plan,empty())
+  assert.equal((await request('session',undefined,a.cookie)).value.session,a.value.session)
+  await request('state',{plan:start},a.cookie,400)
+ })
  const offer=talk('I am flying to Paris tomorrow',start)
  const plan=merge(start,talk('Yes',start,new Date(),'',offer.dialog).change)
  assert.equal(plan.projects.length,1)
@@ -57,10 +75,11 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  await request('push',{endpoint:'https://example.invalid/'},a.cookie,400)
  assert.deepEqual((await request('portfolio')).value,{registered:2,active30:2})
  await request('logout',{},a.cookie)
- await request('activity',{},a.cookie,401)
+ await request('activity',{},a.cookie,409)
  const signed=await request('login',account)
+ await request('state',{plan:empty(),rev:signed.value.rev},signed.cookie,409,base,a.value.session)
  assert.deepEqual(signed.value.plan,plan)
  await request('delete',{confirm:account.email},signed.cookie)
  assert.deepEqual((await request('portfolio')).value,{registered:1,active30:1})
- await request('activity',{},signed.cookie,401)
+ await request('activity',{},signed.cookie,409)
 })

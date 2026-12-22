@@ -11,10 +11,11 @@ import {WorkspaceEditor} from './workspace'
 import {layoutOf,colours} from '../shared/workspace'
 import {Finance} from './finance'
 import {Assistant,Ribbon} from './assistant'
-import {ReplyOrb} from './neural'
+import {Startup,Conflict,type Workspace} from './startup'
+import {saveGuest,PlanConflict} from './guest'
 import {Amount,Dialog,Editor} from './editor'
 import {askText,confirmAction} from './questions'
-import {api,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
+import {api,cloudEnabled,pushEnabled,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
 import './styles.css'
 import './glass.css'
 import './workspace.css'
@@ -25,18 +26,18 @@ const symbols:Record<Kind,LucideIcon>={Task:ListChecks,Event:CalendarDays,Study:
 
 const greeting=()=>new Date().getHours()<12?'Good morning':new Date().getHours()<18?'Good afternoon':'Good evening'
 const when=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
-const getGuest=():Plan=>{try{return planSchema.parse(JSON.parse(localStorage.guest))}catch{return localStorage.started?empty():sample()}}
-type Session={email?:string;admin?:boolean;pub?:string;rev?:number;ai?:boolean;plan?:Plan}
 const homeDay=(d:string)=>formatDay(d,{weekday:'long',day:'numeric',month:'long'})
-export function App(){
- const [p,load]=useState(getGuest),[user,setUser]=useState<Session>({}),[ready,setReady]=useState(standalone)
+export function App(){return <Startup planner={Planner}/>}
+function Planner({user,guest,initial}:Workspace){
+ const [p,load]=useState(initial),guestSnapshot=useRef(guest)
+ const [conflict,setConflict]=useState<Plan>()
  const [cheer,celebrate]=useState(0)
  useEffect(()=>{
   if(!cheer)return
   const timer=window.setTimeout(()=>celebrate(0),1900)
   return ()=>clearTimeout(timer)
  },[cheer])
- const [demo,demoMode]=useState(!localStorage.started),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(false)
+ const [demo,demoMode]=useState(guest?.demo??false),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(false)
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
  const [settings,rerender]=useState(0),[saving,busy]=useState(false),[list,scope]=useState('Open'),[accountMode,signup]=useState(false),[accessError,fail]=useState(''),[users,admin]=useState<any[]>([])
@@ -61,7 +62,7 @@ export function App(){
    if(!document.querySelector('.shade')&&!wide?.matches)trigger?.focus({preventScroll:true})
   }
  },[side])
- const revision=useRef(0),writing=useRef(false),to=useRef(0),current=useRef(p)
+ const revision=useRef(user.rev??0),writing=useRef(false),to=useRef(0),current=useRef(p)
  const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
  const items=p.items,allToday=onDay(p,today),timeline=allToday.filter(i=>i.time),todayTasks=allToday.filter(i=>!i.time).sort((a,b)=>Number(done(a,today))-Number(done(b,today))||rank(a)-rank(b))
@@ -92,13 +93,9 @@ export function App(){
   show(section==='Tasky'?'Today':section)
   window.scrollTo(0,0)
  }
- function account(s:Session){
-  setUndo(undefined);focusFor(0);left(1500);setLength(25);setFocusItem(undefined);setUser(s);revision.current=s.rev||0;const state=s.plan||getGuest();current.current=state;load(state);setReady(true);demoMode(!s.email&&!localStorage.started)
-  if(s.email){refresh(state,true).catch(()=>{});api('activity',{}).catch(()=>{})}
- }
  useEffect(()=>{
   if(native)void refresh(current.current,false)
-  if(!standalone)api('me').then(account).catch(()=>setReady(true))
+  if(signed){refresh(initial,true).catch(()=>{});api('activity',{}).catch(()=>{})}
   const handle=(e:KeyboardEvent)=>{
    if(document.querySelector('dialog.question[open]'))return
    if(e.key==='Escape'){
@@ -117,7 +114,7 @@ export function App(){
    const upcoming=nextAlerts(current.current,Math.max(time-65000,last),10).filter(i=>i.at<=time)
    if(upcoming.length)for(const a of upcoming){
     flash(a.title)
-    if(!standalone&&!localStorage.pushOn&&localStorage.foreground&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Taskify',{body:a.title,icon:'/icon192.png',tag:a.id}))
+    if(!standalone&&!pushEnabled()&&localStorage.foreground&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Taskify',{body:a.title,icon:'/icon192.png',tag:a.id}))
    }
   },12000)
   return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',syncOnResume);window.removeEventListener('keydown',handle);window.removeEventListener('taskify',msg)}
@@ -134,22 +131,31 @@ export function App(){
   },500)
   return ()=>clearInterval(t)
  },[focus,focusLength])
- async function change(next:Plan,base=p,undoing=false){
+ async function change(next:Plan,base=p,undoing=false,startEmpty=false){
   if(base!==current.current){flash('Your plan changed. Please review it and try again.');return false}
   if(writing.current){flash('Finishing the previous change. Try again.');return false}
   writing.current=true;busy(true)
   try{
    if(!undoing)next=observeChanges(current.current,next)
-   if(!planSchema.safeParse(next).success)throw Error('Check the dates, times and amounts in this change.')
+   const valid=planSchema.safeParse(next)
+   if(!valid.success)throw Error('Check the dates, times and amounts in this change.')
+   next=valid.data
    if(signed){const out=await api('state',{plan:next,rev:revision.current});revision.current=out.rev}
-   else localStorage.guest=JSON.stringify(next)
+   else {
+    const snapshot=guestSnapshot.current!
+    guestSnapshot.current=await saveGuest(localStorage,{...snapshot,demo:!startEmpty&&snapshot.demo},next)
+   }
    const reversible=!undoing&&base.health===next.health&&base.learnPatterns===next.learnPatterns&&
     JSON.stringify([base.memory,base.openTopics])===JSON.stringify([next.memory,next.openTopics])
    setUndo(reversible?{prev:base,after:next}:undefined)
    current.current=next;load(next)
    void refresh(next,signed).catch(()=>flash('Saved. Push sync is pending. Check Settings.'))
    return true
-  }catch(e){flash((e as Error).message);return false}finally{writing.current=false;busy(false)}
+  }catch(e){
+   if(e instanceof PlanConflict)setConflict(next)
+   else flash((e as Error).message)
+   return false
+  }finally{writing.current=false;busy(false)}
  }
  function create(kind:Kind='Task',d=tab==='Calendar'?day:today){
   close();expand(false)
@@ -264,12 +270,15 @@ export function App(){
  }
  async function auth(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget))
-  try{const s=await api(accountMode?'register':'login',data);account(s);go('Tasky');flash('Signed in on this computer.')}catch(e){fail((e as Error).message)}
+  try{await api(accountMode?'register':'login',data);sessionChanged()}catch(e){fail((e as Error).message)}
+ }
+ function sessionChanged(){
+  try{localStorage.setItem('taskify-session',String(Date.now()))}finally{location.reload()}
  }
  async function signout(remove=false){
   if(remove&&await askText('Delete all account data permanently? Type your email to confirm.','','Delete account')!==user.email)return
   await api(remove?'delete':'logout',remove?{confirm:user.email}:{})
-  localStorage.removeItem('pushOn');localStorage.removeItem('useAI');location.reload()
+  localStorage.removeItem('pushOn');localStorage.removeItem('useAI');sessionChanged()
  }
  const switchLine=(text:string,checked:boolean,action:()=>void)=><label className="switch">{text}<input type="checkbox" checked={checked} onChange={action}/></label>
  async function act(fn:()=>Promise<any>){try{const result=await fn();if(typeof result==='string')flash(result);rerender(v=>v+1)}catch(e){flash((e as Error).message)}}
@@ -284,7 +293,7 @@ export function App(){
    <hr/><b>Device & reminders</b>
    {standalone&&!native?<small>Open Launch-Taskify.cmd for device notifications, installation and account access.</small>:<div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> Enable alerts</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return 'Alerts disabled here.'})}>Disable</button>
    {native?<button className="soft" onClick={()=>sendDevice('alarms')}>Alarm permission</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> Install Taskify</button>}</div>}
-   <div className="hint">{native?'Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.':localStorage.pushOn?'Push subscription saved on this browser.':localStorage.foreground?'Foreground notifications only.':'In-app reminders only. Sign in for background push. On iPhone install Taskify first.'}</div>
+   <div className="hint">{native?'Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.':pushEnabled()?'Push subscription saved on this browser.':localStorage.foreground?'Foreground notifications only.':'In-app reminders only. Sign in for background push. On iPhone install Taskify first.'}</div>
    {native&&<><b>Phone calendar</b><div className="hint">One-way updates for timed tasks, events, study and habits. Edits and deletions in Taskify update those calendar copies. Your calendar provider may sync these titles to its cloud. Alarms and private reminders are excluded.</div><div className="line wrap">
     <button className="soft" onClick={async()=>{if(demo)return flash('Start an empty planner first to avoid copying demo data.');if(await confirmAction('Allow calendar access to keep timed entries updated? New entries will also sync.','Link calendar'))sendDevice('link',calendarItems(p))}}>Link calendar</button>
     <button className="soft" onClick={()=>sendDevice('unlink')}>Stop updates</button>
@@ -311,7 +320,7 @@ export function App(){
     if(localStorage.builtinAI){localStorage.removeItem('builtinAI');return 'Browser AI off.'}
     return prepareBrowserAI()
    })}>{localStorage.builtinAI?'Disable browser AI':'Set up browser AI · English'}</button>}
-   {signed&&user.ai&&switchLine('Cloudflare GPT-OSS 120B · optional',!!localStorage.useAI,async()=>{if(localStorage.useAI)localStorage.removeItem('useAI');else if(await confirmAction('Allow sending your prompt, up to twelve recent message excerpts, group names, relevant preferences, goals and non-private schedule to Cloudflare for planning?','Allow'))localStorage.useAI='yes';rerender(settings+1)})}
+   {signed&&user.ai&&switchLine('Cloudflare GPT-OSS 120B · optional',cloudEnabled(),async()=>{if(cloudEnabled())localStorage.removeItem('useAI');else if(await confirmAction('Allow sending your prompt, up to twelve recent message excerpts, group names, relevant preferences, goals and non-private schedule to Cloudflare for planning?','Allow'))localStorage.useAI=user.session;rerender(settings+1)})}
    <button className="link" onClick={()=>open('Tasky memory')}>Tasky memory <ArrowRight/></button>
    <hr/><button className="link" onClick={()=>open('Privacy')}>Privacy & storage <ArrowRight/></button>
    {!native&&<button className="soft" onClick={async()=>{if(await confirmAction('Export your entire plan as a readable, unencrypted file?','Export plan'))download('taskify-'+today+'.json','application/json',JSON.stringify(p,null,2))}}>Export my plan</button>}
@@ -320,7 +329,7 @@ export function App(){
  }
  async function newPlanner(){
   if(!await confirmAction('Start an empty planner? This removes the example plan and all changes to it from this device.','Start empty'))return
-  if(await change(empty())){setUndo(undefined);focusFor(0);setLength(25);left(1500);setFocusItem(undefined);localStorage.started='yes';demoMode(false);go('Tasky')}
+  if(await change(empty(),p,false,true)){setUndo(undefined);focusFor(0);setLength(25);left(1500);setFocusItem(undefined);demoMode(false);go('Tasky')}
  }
  function dialogs(){
   if(edit)return <Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>{close();open('Settings')}}/>
@@ -355,7 +364,6 @@ export function App(){
  const ordered=layout.sections.flatMap(section=>nav.filter(([title])=>title===section))
  const currentTab=home&&!dayOpen?'Tasky':tab
  const newItemButton=<button className="white add" aria-label={'New '+addType.toLowerCase()} onClick={()=>create(addType)}><Plus/><span>New {addType.toLowerCase()}</span></button>
- if(!ready)return <div className="loading"><ReplyOrb phase="thinking"/> Opening Taskify</div>
  return <>{side&&<div className="scrim" onClick={()=>expand(false)}/>}<aside id="plannerMenu" ref={menu} aria-label="Planner navigation" role={side?'dialog':undefined} aria-modal={side||undefined} className={side?'visible':''}>
  <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/><span>Taskify</span><button className="icon desk foldNav" aria-label={compact?'Expand sidebar':'Collapse sidebar'} onClick={()=>collapseNav(!compact)}><PanelLeft/></button><button className="icon mobile" aria-label="Close menu" onClick={()=>expand(false)}><X/></button></div>
  <button aria-label="Search" className="search" onClick={()=>{expand(false);open('Search')}}><Search/> <span>Search</span> <kbd>Ctrl K</kbd></button>
@@ -381,7 +389,7 @@ export function App(){
   <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
  </>}
  </div></main>
- {dialogs()}{!side&&alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
+ {dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{!side&&alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render(<App/>)

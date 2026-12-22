@@ -1,6 +1,7 @@
 import {confirmAction} from './questions'
 import {calendarItems,eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
 import {decode,instructions,modelInput} from '../shared/tasky'
+import {PlanConflict} from './guest'
 declare global {
  interface Window {
   TaskifyBridge?:{send:(s:string)=>void}
@@ -17,9 +18,21 @@ export function sendDevice(action:string,value:unknown={}){
  if(window.TaskifyBridge)window.TaskifyBridge.send(data)
  else window.webkit?.messageHandlers?.taskify?.postMessage(data)
 }
+// Only bind on initial load. Sign-in and sign-out start a new document so a
+// delayed callback from the previous workspace cannot adopt a new identity.
+let session='guest'
+export function bindSession(value:string){session=value}
+export const cloudEnabled=()=>session!=='guest'&&localStorage.useAI===session
+export const pushEnabled=()=>session!=='guest'&&localStorage.pushOn===session
 export async function api(route:string,body?:unknown){
- const r=await fetch('/api/'+route,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const headers={'Content-Type':'application/json','X-Taskify-Session':session}
+ const r=await fetch('/api/'+route,body===undefined?{cache:'no-store',headers}:{method:'POST',headers,body:JSON.stringify(body)})
  const value=await r.json()
+ if(value.code==='SESSION_CHANGED'||r.status===401&&session!=='guest'){
+  window.dispatchEvent(new Event('taskify-session-changed'))
+  throw Error('Your session has changed. Reload Taskify.')
+ }
+ if(value.code==='STALE_PLAN')throw new PlanConflict()
  if(!r.ok)throw Error(value.error||'Try again later.')
  return value
 }
@@ -57,7 +70,7 @@ export async function enablePush(pub:string,test:boolean,p:Plan){
  }
  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pub})
  await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at,test})
- localStorage.pushOn='yes'
+ localStorage.pushOn=session
  return 'Push subscription saved. Keep the local server running.'
 }
 export async function disablePush(signed:boolean){
@@ -68,7 +81,7 @@ export async function disablePush(signed:boolean){
 }
 export async function refresh(p:Plan,signed:boolean){
  if(native){sendDevice('sync',nextAlerts(p));sendDevice('mirror',calendarItems(p));return}
- if(!signed||!localStorage.pushOn||!('serviceWorker' in navigator))return
+ if(!signed||!pushEnabled()||!('serviceWorker' in navigator))return
  const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
  if(sub)await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at})
 }

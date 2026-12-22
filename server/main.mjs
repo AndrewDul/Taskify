@@ -88,8 +88,16 @@ export const server=createServer(async(req,res)=>{
  }
  const now=Date.now(),sid=digest(req.headers.cookie?.match(/(?:^|; )taskify=([0-9a-f]{64})(?:;|$)/)?.[1]||'')
  const u=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.sid=? AND s.expires>? AND u.locked=0').get(sid,now)
- const view=user=>({email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?plans.read(user):undefined,ai:hasAI,pub:push.pub})
+ // The tab must identify the session it loaded. The cookie alone can change in another tab.
+ const binding=hash=>digest('taskify/view/'+hash)
+ const view=(user,hash=sid)=>({session:user?binding(hash):'guest',email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?plans.read(user):undefined,ai:hasAI,pub:push.pub})
  if(path==='/api/me')return ok(view(u))
+ const expected=u?binding(sid):'guest'
+ const supplied=req.headers['x-taskify-session']
+ if((write||path==='/api/admin'||path==='/api/session')&&
+    (u||supplied)&&supplied!==expected)
+  return send(409,{code:'SESSION_CHANGED',error:'The account changed. Reload Taskify.'})
+ if(path==='/api/session'&&!write)return ok({session:expected})
  if(write&&['/api/register','/api/login'].includes(path)){
   if(limit('login',12))return fail(429,'Too many attempts. Try in a minute.')
   const email=String(b.email).trim().toLowerCase()
@@ -109,7 +117,7 @@ export const server=createServer(async(req,res)=>{
   db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw),row.id,now+30*86400000)
   db.prepare('UPDATE users SET logins=logins+1 WHERE id=?').run(row.id)
   res.setHeader('Set-Cookie','taskify='+raw+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000')
-  return ok(view(row))
+  return ok(view(row,digest(raw)))
  }
  if(path==='/api/model'&&write)return ok({name:await detect()})
  if(path==='/api/local'&&write){
@@ -159,7 +167,8 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/state'){
   const p=planSchema.safeParse(b.plan)
   if(!p.success)return fail(400,'Check dates, amounts and reminder times.')
-  if(!plans.write(uid,b.rev,p.data))return fail(409,'Newer version on another device. Reload before editing.')
+  if(!Number.isSafeInteger(b.rev)||b.rev<0)return fail(400,'Missing plan revision.')
+  if(!plans.write(uid,b.rev,p.data))return send(409,{code:'STALE_PLAN',error:'A newer plan is available. Reload before editing.'})
   track();return ok({rev:u.rev+1})
  }
  if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
