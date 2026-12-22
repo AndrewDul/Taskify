@@ -9,7 +9,8 @@ import {budgetAt,setBudget,carried,removeItem} from '../shared/planner'
 import {formatDuration} from './duration'
 import {conflictCount,horizon,planIssue,sameSchedule} from '../shared/schedule'
 import {merge} from '../shared/tasky'
-import {profileName,observeChanges} from '../shared/memory'
+import {PlannerRows} from './planner-rows'
+import {clean,profileName,observeChanges} from '../shared/memory'
 import {MemoryPanel,ProjectList} from './memory'
 import {foregroundAlerts} from '../shared/reminders'
 import {promptLine} from '../shared/guidance'
@@ -61,6 +62,19 @@ function Planner({user,guest,initial}:Workspace){
  }
  const menu=useRef<HTMLElement>(null),menuTrigger=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
+  const nav=menu.current
+  if(!nav)return
+  function resizing(e:TransitionEvent){
+   if(e.target===nav&&e.propertyName==='width')nav?.classList.toggle('resizing',e.type==='transitionrun')
+  }
+  const events=['transitionrun','transitioncancel','transitionend'] as const
+  for(const event of events)nav.addEventListener(event,resizing)
+  return ()=>{
+   for(const event of events)nav.removeEventListener(event,resizing)
+   nav.classList.remove('resizing')
+  }
+ },[])
+ useEffect(()=>{
   localStorage.mobileSidebar=side?'open':'closed'
   if(side&&window.matchMedia?.('(max-width: 940px)').matches){
    menu.current?.querySelector<HTMLButtonElement>('[aria-label="Close menu"]')?.focus({preventScroll:true})
@@ -73,6 +87,11 @@ function Planner({user,guest,initial}:Workspace){
  const revision=useRef(user.rev??0),writing=useRef(false),to=useRef(0),current=useRef(p)
  const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
+ const matches=React.useMemo(()=>{
+  if(popup!=='Search')return []
+  const term=clean(search.trim())
+  return term?p.items.filter(i=>clean(i.title+' '+i.group+' '+i.notes).includes(term)):p.items
+ },[p.items,search,popup])
  const items=p.items,allToday=onDay(p,today),timeline=allToday.filter(i=>i.time),todayTasks=allToday.filter(i=>!i.time).sort((a,b)=>Number(done(a,today))-Number(done(b,today))||rank(a)-rank(b))
  const overnight=carried(p,today)
  const [financeMonth,selectMonth]=useState('')
@@ -384,7 +403,7 @@ function Planner({user,guest,initial}:Workspace){
   let rows=tasks
   if(tab==='Tasks'){
    rows=(group?items.filter(i=>i.group===group):tasks).filter(i=>list==='All'||!!listDate(i,today)&&(list==='Done')===done(i,listDate(i,today))).sort((a,b)=>rank(a)-rank(b))
-   return <section className="panel full"><div className="line wrap"><div className="segment">{['Open','Done','All'].map(k=><button key={k} className={k===list?'chosen':''} onClick={()=>scope(k)}>{k}</button>)}</div><div className="grow"/>{group&&group!=='Personal'&&<><button className="soft" onClick={()=>manageGroup()}>Rename</button><button className="icon" aria-label="Remove group" onClick={()=>manageGroup(true)}><Trash2/></button></>}<button className="soft" onClick={()=>addGroup()}><Plus/>Group</button></div>{rows.length?rows.map(i=>row(i)):noItems(addType)}</section>
+   return <section className="panel full"><div className="line wrap"><div className="segment">{['Open','Done','All'].map(k=><button key={k} className={k===list?'chosen':''} onClick={()=>scope(k)}>{k}</button>)}</div><div className="grow"/>{group&&group!=='Personal'&&<><button className="soft" onClick={()=>manageGroup()}>Rename</button><button className="icon" aria-label="Remove group" onClick={()=>manageGroup(true)}><Trash2/></button></>}<button className="soft" onClick={()=>addGroup()}><Plus/>Group</button></div>{rows.length?<PlannerRows key={JSON.stringify([list,group])} items={rows} row={row}/>:noItems(addType)}</section>
   }
   const selections:Record<string,string[]>={Study:['Study'],Finance:['Expense'],Goals:['Goal'],Shopping:['Shopping'],Routines:['Habit','Alarm','Medication']}
   rows=items.filter(i=>selections[tab].includes(i.kind)).sort((a,b)=>b.date.localeCompare(a.date))
@@ -503,7 +522,7 @@ function Planner({user,guest,initial}:Workspace){
      <button className="soft" onClick={()=>{focusFor(0);left(focusLength*60);setFocusItem(undefined)}}>Reset</button></div>
     <small>Close to keep the timer running in this tab. Only completed sessions are logged.</small>
    </div>}
-   {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/>{items.filter(i=>(i.title+' '+i.group+' '+i.notes).toLowerCase().includes(search.toLowerCase())).map(i=>row(i))}</>}
+   {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/><PlannerRows key={search} items={matches} row={row}/></>}
    {popup==='Reminders'&&<div className="stack">{notice&&<button className="link" onClick={()=>{go('Tasky');askAdvice(n=>n+1)}}>{notice}</button>}{invite&&<button className="soft" onClick={check}>How are you feeling today?</button>}<div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.kind==='Medication'?p.items.find(i=>i.id===x.id.slice(0,36))?.title||x.title:x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
    {popup==='Customise workspace'&&<WorkspaceEditor p={p} change={change} close={()=>{close();go('Tasky')}}/>}

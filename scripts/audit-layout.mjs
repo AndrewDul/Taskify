@@ -147,6 +147,10 @@ try{
     if(width>940){await click('Collapse sidebar');await p.waitForTimeout(330);await click('Expand sidebar')}
     else await click('Menu')
    })
+   if(width>940){
+    assert.equal(await p.locator('aside.resizing').count(),0,'Sidebar transition did not finish')
+    assert.deepEqual(await state(),['running'])
+   }
    await ctx.close()
    continue
   }

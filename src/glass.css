@@ -60,6 +60,19 @@ body:has(.question[open]) {overflow:hidden}
 .shade .popup,.shade .popup button,.shade .popup .segment {
   -webkit-backdrop-filter:none;backdrop-filter:none;
 }
+/* The full-screen dialog already filters the page. Avoid re-filtering glass
+   controls behind it during the entrance animation. Keep mobile drawers intact. */
+@media (min-width:941px) and (prefers-reduced-motion:no-preference){
+  body:has(.shade) :is(.toolbar,.toolbar button,aside,aside button,.composer,.composer button) {
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  .shade .popup {will-change:opacity,translate}
+  /* Reuse the parent's glass during the brief desktop width transition. */
+  aside.resizing button,aside.resizing+main :is(.toolbar,.composer) button {
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  aside.resizing+main :is(.neuralGlow,.neuralSignal) {animation-play-state:paused}
+}
 .search,.icon,.demo {color:#d5d5d5}
 .nextPlan {color:white}
 .empty {border-style:dashed}
