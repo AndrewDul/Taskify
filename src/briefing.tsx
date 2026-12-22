@@ -14,7 +14,7 @@ export function Briefing({p,run,focus,pulse,check,pl,invite}:{invite?:boolean,p:
  const [folded,set]=useState(localStorage.briefHidden==='yes')
  const now=new Date(),day=dateKey(now),minute=now.getHours()*60+now.getMinutes()
  const bills=React.useMemo(()=>layoutOf(p).sections.includes('Finance')?billsDueSoon(p,day).length:0,[p,day])
- const {all,left,deadlines,free,evening,next}=React.useMemo(()=>overview(p),[p,day,minute])
+ const {all,left,deadlines,free,late,evening,next}=React.useMemo(()=>overview(p),[p,day,minute])
  const warning=React.useMemo(()=>promptLine(p,now,pl),[p,day,minute,pl])
  const suggested=React.useMemo(()=>suggestTask(p,new Date(),pulse),[p,pulse,day,minute])
  const t=(a:string,b:string)=>pl?a:b
@@ -27,7 +27,7 @@ export function Briefing({p,run,focus,pulse,check,pl,invite}:{invite?:boolean,p:
    <div className="briefNumbers">
     <div><ListChecks/><b>{evening?all.length-left.length+' / '+all.length:left.length}</b><small>{evening?t('Gotowe','Completed'):t('Pozostało','Left today')}</small></div>
     <div><Flag/><b>{deadlines.length}</b><small>{t('Terminy · 7 dni','Due in 7 days')}</small></div>
-    <div><Clock3/><b>{Math.floor(free/60)}h {free%60}m</b><small>{t('Wolne do 21:00','Free until 9 pm')}</small></div>
+    <div><Clock3/><b>{Math.floor(free/60)}h {free%60}m</b><small>{late?t('Wolne do północy','Free until midnight'):t('Wolne do 21:00','Free until 9 pm')}</small></div>
    </div>
    {warning&&<button className="link billPrompt" onClick={()=>run(t('Sprawdź mój plan','Check my plan'))}>{warning}<ArrowRight/></button>}
    {next&&<small className="nextLine">{next.time} · {next.private||next.kind==='Medication'?t('Prywatne przypomnienie','Private reminder'):next.title}</small>}

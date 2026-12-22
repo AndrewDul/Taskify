@@ -14,14 +14,25 @@ export function pace(pulse?:Pulse){
  const score=sample.reduce((a,b)=>a+b,0)/sample.length
  return score<4?10:score>=7&&pulse.energy!==undefined&&strain<5?45:25
 }
+// Count gaps directly. Generating one-minute tasks would add a rest after every minute.
+export function freeMinutes(p:Plan,day:string,start:number,end=1260){
+ let cursor=Math.max(480,start),total=0
+ for(const interval of busyIntervals(p,day,p.rest||0)){
+  if(interval.start>=end)break
+  total+=Math.max(0,interval.start-cursor)
+  cursor=Math.max(cursor,interval.end)
+ }
+ return total+Math.max(0,end-cursor)
+}
 export function overview(p:Plan,now=new Date()){
  const today=dateKey(now),start=now.getHours()*60+now.getMinutes()
  const all=onDay(p,today),left=all.filter(i=>!done(i,today))
  const next=busyIntervals(p,today).find(i=>i.start<1440&&i.end>start)?.item
  const deadlines=(p.projects||[]).filter(project=>project.due>=today&&project.due<=shift(today,7)&&
   p.items.some(i=>project.steps.includes(i.id)&&!done(i,i.date)))
- const free=freeSlots(p,today,Math.max(480,start),1260,1,780,0).length
- return {all,left,next,deadlines,free,evening:start>=17*60}
+ const late=start>=1260
+ const free=freeMinutes(p,today,start,late?1440:1260)
+ return {all,left,next,deadlines,free,late,evening:start>=17*60}
 }
 // A rough effort estimate for ordering, never a stored judgement about the user.
 export function effort(i:Item){
@@ -155,10 +166,10 @@ export function dayCommand(raw:string,p:Plan,now:Date,pulse?:Pulse):Reply|null{
   return {text:(partial?(pl?'Zacznij od małego kroku. ':'Start with a small step. '):'')+item.title+' · '+minutes+' min'}
  }
  if(/^(morning briefing|evening review|daily briefing|podsumuj dzien|poranny plan|podsumowanie dnia)/.test(s)){
-  const {all,left,free}=overview(p,now)
+  const {all,left,free,late}=overview(p,now)
   const titles=left.filter(i=>!i.private&&i.kind!=='Medication').slice(0,4).map(i=>[i.time,i.title].filter(Boolean).join(' '))
   return {text:[(pl?'Ukończone ':'Completed ')+(all.length-left.length)+' / '+all.length,
-   free+(pl?' min wolnych do 21:00':' min free before 9 pm'),...titles].join('\n')}
+   free+(late?(pl?' min wolnych do północy':' min free before midnight'):(pl?' min wolnych do 21:00':' min free before 9 pm')),...titles].join('\n')}
  }
  return null
 }

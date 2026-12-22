@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {dateKey,shift,empty,blank,planSchema} from '../shared/planner.ts'
 import {signals,promptLine,personal,guidance,learningReport} from '../shared/guidance.ts'
 import {approve,overlaps} from '../shared/tasky.ts'
+import {overview,dayCommand} from '../shared/day.ts'
 import {sessionLength,setLearning} from '../shared/memory.ts'
 
 const now=new Date('2026-03-16T08:00'),today=dateKey(now)
@@ -10,6 +11,17 @@ const task=(name,patch={})=>({...blank('Task',today),title:name,...patch})
 const overdue=task('Report',{date:shift(today,-1)})
 const fixed=task('Appointment',{kind:'Event',time:'08:00',duration:120,private:true})
 const p={...empty(),items:[overdue,fixed,task('Lab',{duration:700}),task('Private',{private:true,date:shift(today,-1)})]}
+test('briefing counts actual gaps with breaks and journeys, even after the planning day',()=>{
+ const event=task('Out',{kind:'Event',time:'12:00',duration:60,journey:{out:[15],back:[25]}})
+ const plan={...empty(),rest:10,items:[event,task('Review',{duration:25})]}
+ assert.equal(overview(plan,now).free,660)
+ assert.equal(signals(plan,now,true).free,659)
+ const night=new Date(today+'T21:30')
+ assert.equal(overview(plan,night).free,150)
+ assert.match(dayCommand('Podsumuj dzien',plan,night).text,/150 min wolnych do północy/)
+ assert.match(promptLine(plan,night,false),/Unfinished today.*25 min/)
+ assert.equal(signals(plan,night,false).free,0)
+})
 test('warning respects overnight and fixed hours, changes require review and can be silenced',()=>{
  const info=signals(p,now,true)
  assert.equal(info.free,660)

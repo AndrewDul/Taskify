@@ -81,6 +81,9 @@ export async function checkEveryday(browser,url,errors){
  await page.waitForTimeout(2300)
  assert.equal(await button('Nie teraz').count(),0)
  await answer('Jak czesto proponujesz pomoc?',/2026-06-05/)
+ await page.clock.setFixedTime(new Date('2026-06-05T21:30'))
+ await page.reload()
+ await page.locator('.briefNumbers').filter({hasText:/2h 30m/}).filter({hasText:/północy|midnight/}).waitFor()
  await ctx.close()
  console.log('Life history, guest sync, measured journeys, draft protection and adaptive suggestions passed')
 }

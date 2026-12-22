@@ -3,7 +3,7 @@ import {eligible,clean,savedLength,sensitiveText} from './memory.ts'
 import {hasRule,proposeAdjustment} from './feedback.ts'
 import {choiceReport} from './choices.ts'
 import {offerAllowed} from './outreach.ts'
-import {pace} from './day.ts'
+import {pace,freeMinutes} from './day.ts'
 import type {Reply} from './tasky.ts'
 
 const subject=(i:Item)=>i.title.split(' · ')[0].replace(/^(?:nauka|study|learning|learn)\s+/i,'').trim()
@@ -46,11 +46,7 @@ export function signals(p:Plan,now=new Date(),pl=true){
  const available=new Map<string,number>()
  function capacityOn(day:string){
   if(available.has(day))return available.get(day)!
-  let at=day===today?start:480,total=0
-  for(const b of [...busyIntervals(p,day,p.rest||0),{start:1260,end:1260}]){
-   total+=Math.max(0,Math.min(1260,b.start)-at)
-   at=Math.max(at,b.end)
-  }
+  const total=freeMinutes(p,day,day===today?start:480)
   available.set(day,total)
   return total
  }
@@ -68,7 +64,7 @@ export function signals(p:Plan,now=new Date(),pl=true){
  const warnings:string[]=[]
  if(risks.length)warnings.push(t('Sprawdź termin','Check deadline')+' · '+risks[0].project.title+' · '+risks[0].project.due)
  if(late.length)warnings.push(t('Zaległe zadania','Overdue tasks')+' · '+late.length)
- if(demand>free)warnings.push(t('Do 21:00 brakuje ','Short by ')+(demand-free)+t(' min na dzisiejsze zadania.',' min before 9 pm.'))
+ if(demand>free)warnings.push(minute>1260?t('Pozostało na dziś','Unfinished today')+' · '+demand+' min':t('Do 21:00 brakuje ','Short by ')+(demand-free)+t(' min na dzisiejsze zadania.',' min before 9 pm.'))
  const friction=p.learnPatterns&&open.find(i=>i.date<=today&&(i.pattern?.moved||0)>=2)
  if(friction)warnings.push(t('Często odkładane','Often postponed')+' · '+friction.title)
  const candidates=[...new Set([...risks.flatMap(r=>r.tasks.filter(i=>!i.time||i.date<today||i.date>r.project.due)),...[...late,...due].sort((a,b)=>rank(a)-rank(b)||a.date.localeCompare(b.date))])]
