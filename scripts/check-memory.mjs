@@ -46,7 +46,7 @@ if(process.argv.includes('--live')){
   const reply=await requestAI(config,{instructions:cloudInstructions,input,max_output_tokens:1600})
   const parsed=decode(reply.text,JSON.parse(input).request,plan)
   counts[name]=reply.inputTokens
-  const pass=name==='unknown'?/nie wiem/i.test(parsed.text):parsed.text.includes(deadline)&&/raport/i.test(parsed.text)
+  const pass=name==='unknown'?/nie wiem/i.test(parsed.text):parsed.text.includes(deadline)&&/\brapor(?:t\w*|cie)\b/i.test(parsed.text)
   console.log(name,'input tokens',reply.inputTokens||'unavailable','recall',pass,'answer',parsed.text.slice(0,170))
   if(parsed.change||(!pass&&name!=='before'))process.exitCode=1
  }
