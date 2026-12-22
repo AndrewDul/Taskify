@@ -18,6 +18,17 @@ test('guest validation keeps private time blocks without private details or unre
  assert.deepEqual(plan.items.map(i=>i.time),['11:00','16:00'])
  assert.deepEqual(localInput(plan,prompt,[]).data.schedule,[])
 })
+test('one-off local requests omit schedule, groups, notes and earlier turns for guests and accounts',()=>{
+ const full={...p,groups:['Studio'],items:[{...blank('Event',tomorrow),title:'Workshop',time:'12:30'}]}
+ for(const text of ['Bez pamięci wymyśl nazwę dla Oli','Bez moich danych zaplanuj jutro spacer','Without memory schedule a meeting tomorrow']){
+  assert.deepEqual(guestContext(full,text),empty())
+  const input=localInput(full,text,['User: Ola likes hiking'],p.memory)
+  assert.deepEqual(input.recent,[])
+  assert.deepEqual(input.data.schedule,[])
+  assert.deepEqual(input.data.preferences,[])
+  assert.doesNotMatch(JSON.stringify(input),/Studio|Workshop|12:30|Atlas|coffee|hiking/)
+ }
+})
 test('local context includes confirmed relationships only and restricts schedule and history',()=>{
  const input=localInput(p,prompt,['User: My password is secret','User: Explain the topic'],[p.memory[3]])
  assert.deepEqual(input.data.connections,p.memory.slice(0,3))

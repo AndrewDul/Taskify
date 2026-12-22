@@ -84,6 +84,19 @@ export async function checkEveryday(browser,url,errors){
  await page.clock.setFixedTime(new Date('2026-06-05T21:30'))
  await page.reload()
  await page.locator('.briefNumbers').filter({hasText:/2h 30m/}).filter({hasText:/północy|midnight/}).waitFor()
+ const conflict={...blank('Task',date),title:'Collision',time:'14:00'}
+ await page.clock.setFixedTime(new Date(date+'T10:00'))
+ await page.evaluate(()=>{localStorage.ollama='test'})
+ let request
+ await page.route('**/api/local',route=>{
+  request=route.request().postDataJSON()
+  return route.fulfill({json:{text:'Save?',change:{items:[conflict]}}})
+ })
+ await page.reload()
+ await answer('Without memory, book a meeting',/already booked|już zajęty/)
+ assert.deepEqual(request.plan.items,[])
+ assert.equal(await review.count(),0)
+ assert.ok(!(await read()).items.some(i=>i.title==='Collision'))
  await ctx.close()
  console.log('Life history, guest sync, measured journeys, draft protection and adaptive suggestions passed')
 }

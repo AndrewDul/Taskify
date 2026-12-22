@@ -5,7 +5,7 @@ import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
 import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
 import {knowledge} from '../shared/knowledge'
-import {replacedNotes} from '../shared/memory'
+import {replacedNotes,withoutMemory} from '../shared/memory'
 import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
 import {initiative,guidance,personal,social,chatStyle,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
@@ -32,6 +32,7 @@ import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Rep
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
+import {overlaps} from '../shared/schedule'
 import {guestContext} from '../shared/guest-context'
 import {PlanConflict} from './guest'
 import {multiDay} from '../shared/multiday'
@@ -502,14 +503,20 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    if(!r&&(shortcut||follow||sensitive||timedRequest(q)||!!local&&/^(?:dodaj|ustaw|add|create)\s/i.test(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
    if(!r&&!shortcut&&!sensitive&&local){
     try{
-     const result:Reply=await api('local',{prompt:q,history:localTurns.current,consent:true,model:local,rev:revision,
+     const skip=withoutMemory(q)
+     const result:Reply=await api('local',{prompt:q,history:skip?[]:localTurns.current,consent:true,model:local,rev:revision,
       plan:signed?undefined:guestContext(p,q)})
      if(live.current!==p||localStorage.ollama!==local){
       add(pl?'Plan lub model się zmienił. Zapytaj ponownie.':'The plan or model changed. Please ask again.',false,true,'warning')
       return
      }
+     // A guest can withhold the whole calendar from the local server.
+     if(result.change?.items&&overlaps(p,result.change.items)){
+      add(pl?'Ten termin jest już zajęty. Wybierz inną godzinę.':'That time is already booked. Please choose another time.',false,true,'warning')
+      return
+     }
      r=result
-     if(!r.change)localTurns.current=[...localTurns.current,'User: '+q,'Tasky: '+r.text].slice(-10)
+     if(!r.change&&!skip)localTurns.current=[...localTurns.current,'User: '+q,'Tasky: '+r.text].slice(-10)
     }catch(error){
      if(error instanceof PlanConflict||live.current!==p||localStorage.ollama!==local){
       localTurns.current=[]

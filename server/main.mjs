@@ -8,7 +8,7 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {extname,resolve,sep} from 'node:path'
 import {planIssue} from '../shared/schedule.ts'
 import {empty,nextAlerts,planSchema} from '../shared/planner.ts'
-import {sensitiveText} from '../shared/tasky.ts'
+import {sensitiveText,withoutMemory} from '../shared/memory.ts'
 import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
@@ -141,7 +141,7 @@ export const server=createServer(async(req,res)=>{
   if(u&&b.rev!==u.rev)return send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'})
   const plan=u?plans.read(u):planSchema.parse(b.plan)
   const history=Array.isArray(b.history)?b.history:[]
-  const related=u&&!sensitiveText(b.prompt)?localNotes(plan,await vectors.find(u,plan,b.prompt)):[]
+  const related=u&&!withoutMemory(b.prompt)&&!sensitiveText(b.prompt)?localNotes(plan,await vectors.find(u,plan,b.prompt)):[]
   if(!stillCurrent())return
   const {reply,tokens}=await infer(plan,b.prompt,history,related,b.model)
   if(!stillCurrent())return

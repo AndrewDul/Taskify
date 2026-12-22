@@ -1,5 +1,5 @@
 import {dateKey,shift,type Plan} from './planner.ts'
-import {activeMemory,clean,isEpisode,lifeKey,namedTopics,sensitiveText} from './memory.ts'
+import {activeMemory,clean,isEpisode,lifeKey,namedTopics,sensitiveText,withoutMemory} from './memory.ts'
 import {timeline} from './timeline.ts'
 import type {Reply} from './tasky.ts'
 
@@ -25,7 +25,7 @@ export function namedRelative(notes:string[],query:string){
 // Resolve only explicit references to approved facts. Avoid guessing between namesakes.
 export function lifeContext(p:Plan,query:string){
  const s=clean(query)
- if(sensitiveText(s)||/\b(?:bez pamieci|bez moich danych|without memory|ignore my preferences)\b/.test(s))return []
+ if(sensitiveText(s)||withoutMemory(s))return []
  const notes=activeMemory(p).filter(n=>lifeKey(n)&&!sensitiveText(n))
  const people=notes.filter(n=>lifeKey(n).startsWith('life-person-'))
  const related=s.match(/\b(?:moj|moja|mojego|mojej|my) [a-z]+\b/g)?.flatMap(fragment=>namedRelative(people,fragment))||[]

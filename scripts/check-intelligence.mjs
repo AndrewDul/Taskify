@@ -127,6 +127,15 @@ export async function checkIntelligence(browser,url,errors){
    await tab.locator('.taskyMessage').last().filter({hasText:body.text.slice(0,12)}).waitFor()
    lines.push('User: '+prompt,'Tasky: '+body.text)
   }
+  const fresh=tab.waitForResponse(r=>r.url().endsWith('/api/local'),{timeout:165000})
+  await tab.getByLabel('Ask Tasky',{exact:true}).fill('Bez pamieci wymysl nazwe dla klubu graczy.')
+  await press('Send message')
+  const response=await fresh
+  assert.equal(response.status(),200)
+  const request=response.request().postDataJSON()
+  assert.deepEqual(request.history,[])
+  assert.deepEqual(request.plan.memory,[])
+  assert.deepEqual(request.plan.items,[])
   await guest.close()
   console.log('Guest conversation and follow-up with Ollama passed')
  }
