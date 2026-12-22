@@ -25,7 +25,7 @@ export const itemSchema=z.object({
 }).refine(i=>!i.end||i.end>=i.date).refine(i=>!i.remind||!!i.time).refine(i=>!['Alarm','Medication'].includes(i.kind)||!!i.time)
 export type Item=z.infer<typeof itemSchema>
 export type Kind=Item['kind']
-export const planSchema=z.object({items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),memory:z.array(z.string().max(300)).max(150),health:z.boolean()}).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
+export const planSchema=z.object({items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),memory:z.array(z.string().max(300)).max(150),health:z.boolean()}).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
 export type Plan=z.infer<typeof planSchema>
 export function blank(kind:Kind='Task',when=dateKey(),group='Personal'):Item{
  return {id:id(),kind,title:'',date:when,time:'',duration:30,group,priority:'Medium',repeat:kind==='Habit'?'Daily':'Once',end:'',checks:[],remind:false,value:0,saved:0,notes:''}
@@ -69,8 +69,9 @@ export function onDay(p:Plan,d:string){return p.items.filter(i=>scheduled(i)&&oc
 export const rank=(i:Item)=>['High','Medium','Low'].indexOf(i.priority)
 export function report(p:Plan,d=dateKey()){
  const spent=p.items.filter(i=>i.kind==='Expense'&&i.date.startsWith(d.slice(0,7))).reduce((a,b)=>a+b.value,0)
- const free=p.income-p.costs-p.reserve-spent
- return {spent,free}
+ const outgoings=Math.max(p.costs+spent,p.estimate||0)
+ const free=p.income-p.reserve-outgoings
+ return {spent,free,outgoings}
 }
 export function fit(p:Plan,d:string,start=540,finish=1260){
  const items=onDay(p,d).filter(i=>!done(i,d)), fixed=items.filter(i=>i.time).map(i=>[minutes(i.time),minutes(i.time)+i.duration])

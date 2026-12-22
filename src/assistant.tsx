@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowUp,ArrowUpRight,AudioLines,CalendarDays,Check,ChevronRight,Clock3,Mic,Plus,RotateCcw,Sparkles,Wallet,X} from 'lucide-react'
 import {dateKey,formatDay,gbp,planSchema,type Plan} from '../shared/planner'
-import {merge,talk,type Change,type Reply} from '../shared/tasky'
+import {merge,talk,revise,type Change,type Reply} from '../shared/tasky'
 import {api,localAI,standalone} from './device'
 export function Orb(){return <i className="orb"><span/></i>}
 const waves=Array.from({length:86},(_,i)=>{
@@ -34,13 +34,13 @@ export function Assistant({p,change,notify,signed,cloud,open,setOpen}:Props){
   if(proposal&&/^(tak|ok|yes|save|zapisz|zatwierdz|zatwierdź|apply)[.!]?$/i.test(q))return apply()
   offer(undefined)
   if(/^(nie|no|cancel|anuluj|skip)[.!]?$/i.test(q)){ask('');add('No changes made.');return}
-  wait(true);let r:Reply|null=null
+  wait(true);let r:Reply|null=proposal?revise(q,proposal):null
   try{
    const privateText=/medic|pill|\blek(?:i|ów|ow|u)?\b|tablet|dawk|drugs|prescription|has[lł]o|password|£|\bincome\b|zarab|wydat|saved|konto|salary|bank/i
    const sensitive=privateText.test(q)
    const history=messages.map(m=>m.text).slice(-4)
    const offline=()=>talk(q,p,new Date(),follow)
-   if(follow||sensitive||/zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień/i.test(q))r=offline()
+   if(!r&&(follow||sensitive||/zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień/i.test(q)))r=offline()
    if(!r&&!sensitive&&local){
     try{r=await api('local',{prompt:q,history,consent:true,plan:signed?undefined:p})}catch{notify('Local model unavailable. Checking local commands.')}
    }
