@@ -281,6 +281,10 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  }
  async function run(value:string,shortcut=false){
   const input=value.trim().normalize('NFC');if(!input||busy||committing.current)return
+  if(editing&&!shortcut){
+   notify(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.')
+   return
+  }
   const q=missing||routine||reviewState||pick||dialog||follow?input:repairInput(conversationalInput(input))
   if(!shortcut){
    set('')
@@ -556,6 +560,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  if(editing||busy){notify(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.');return}
   recallThread.current=undefined
   invitation.current=undefined
   localTurns.current=[]
@@ -577,7 +582,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
  const toggleMenu=()=>{setDayOpen(false);showMenu(!menu)}
- return <section ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
+ return <section data-tasky-pending={!!(openDraft||prompt||busy||listening||editing||survey||step||pick||helpOffer)} ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
     <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen}/>

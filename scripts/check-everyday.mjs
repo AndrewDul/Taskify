@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import {blank,empty} from '../shared/planner.ts'
+
+export async function checkEveryday(browser,url,errors){
+ const ctx=await browser.newContext({serviceWorkers:'block',locale:'pl-PL',isMobile:true,hasTouch:true,viewport:{width:360,height:640}})
+ ctx.on('page',page=>page.on('pageerror',err=>errors.push(err.message)))
+ ctx.setDefaultTimeout(7500)
+ const page=await ctx.newPage()
+ const button=(name,tab=page)=>tab.getByRole('button',{name,exact:true})
+ const field=(name,tab=page)=>tab.getByLabel(name,{exact:true})
+ const ask=async (line,tab=page)=>{
+  await field('Ask Tasky',tab).fill(line)
+  await button('Send message',tab).tap()
+ }
+ const review=page.locator('.preview')
+ const save=async(line,label='Zapisz')=>{
+  await ask(line)
+  await review.waitFor()
+  await button(label).tap()
+  await review.waitFor({state:'hidden'})
+ }
+ const answer=async(line,pattern,tab=page)=>{
+  await ask(line,tab)
+  await tab.locator('.taskyMessage').last().filter({hasText:pattern}).waitFor()
+ }
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.guest))
+ const date='2026-06-01'
+ await page.clock.setFixedTime(new Date(date+'T10:00'))
+ await page.goto(url)
+ await page.evaluate(p=>{localStorage.started='yes';localStorage.guest=JSON.stringify(p)},{
+  ...empty(),items:[{...blank('Event',date),title:'Trening',time:'14:00'},{...blank('Task','2026-05-30'),title:'Raport'}]})
+ await page.reload()
+ await save('Wlacz historie pamieci')
+ await save('Moj glowny cel to kurs ROS','Zapamiętaj')
+ const other=await ctx.newPage()
+ await other.clock.setFixedTime(new Date(date+'T10:00'))
+ await other.goto(url)
+ await field('Ask Tasky',other).waitFor()
+ await save('Teraz moj glowny cel to robotyka','Zapamiętaj')
+ await other.bringToFront()
+ await other.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+ await answer('Jaki jest moj glowny cel?',/robotyka/,other)
+ await answer('A wcześniej?',/kurs ROS/,other)
+ await answer('Skad to wiesz?',/zatwierdzonej notatki/,other)
+ await other.close()
+ await page.bringToFront()
+ await save('Wczoraj zdalem egzamin ROS','Zapamiętaj')
+ await answer('Kiedy ostatnio mialem egzamin ROS?',/Wczoraj.*ROS/)
+ await save('Dojazd na Trening zajął mi 27 minut')
+ await save('Powrot z Trening zajal mi 18 minut')
+ await answer('Ile trwa dojazd na Trening?',/27 min.*18 min/)
+ await ask('Dodaj nauke ROS jutro od 14 do 18')
+ await page.locator('.draftCard button').first().tap()
+ await field('Tytuł').fill('Robotyka')
+ await field('Minuty').fill('88')
+ await button('Zmień szkic').tap()
+ await review.getByText(/Sprawdź czas trwania/).waitFor()
+ await ask('Dodaj zadanie jutro o 11')
+ assert.equal(await field('Tytuł').inputValue(),'Robotyka')
+ assert.equal(await field('Ask Tasky').inputValue(),'Dodaj zadanie jutro o 11')
+ await field('Ask Tasky').fill('')
+ await field('Minuty').fill('15')
+ await button('Zmień szkic').tap()
+ await button('Zapisz').tap()
+ await review.waitFor({state:'hidden'})
+ assert.equal((await read()).items.find(i=>i.title==='Robotyka').duration,255)
+ await save('Włącz adaptacyjne sugestie')
+ for(const date of ['2026-06-01','2026-06-02']){
+  await page.clock.setFixedTime(new Date(date+'T10:00'))
+  await page.reload()
+  await button('Nie teraz').tap()
+  await page.locator('.taskyMessage').last().filter({hasText:/Dzisiaj już nie zapytam/}).waitFor()
+ }
+ assert.equal((await read()).outreach.responses.length,2)
+ await page.clock.setFixedTime(new Date('2026-06-03T10:00'))
+ await page.reload()
+ await field('Ask Tasky').waitFor()
+ await page.waitForTimeout(2300)
+ assert.equal(await button('Nie teraz').count(),0)
+ await answer('Jak czesto proponujesz pomoc?',/2026-06-05/)
+ await ctx.close()
+ console.log('Life history, guest sync, measured journeys, draft protection and adaptive suggestions passed')
+}

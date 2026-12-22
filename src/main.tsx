@@ -21,7 +21,7 @@ import {areaOf,areaKind,defaultAreas,layoutOf,colours} from '../shared/workspace
 import {Finance} from './finance'
 import {Assistant,Ribbon} from './assistant'
 import {Startup,Conflict,type Workspace} from './startup'
-import {saveGuest,PlanConflict} from './guest'
+import {readGuest,saveGuest,PlanConflict} from './guest'
 import {Amount,Dialog,Editor} from './editor'
 import {askText,confirmAction} from './questions'
 import {api,cloudEnabled,pushEnabled,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
@@ -136,6 +136,44 @@ function Planner({user,guest,initial}:Workspace){
   show(section==='Tasky'?'Today':section)
   window.scrollTo(0,0)
  }
+ // Only replace an idle view. Drafts retain their original revision for conflict checks.
+ const paused=useRef(false)
+ paused.current=!!(popup||edit||conflict||focus||saving||billing)
+ useEffect(()=>{
+  let live=true
+  const idle=()=>live&&!paused.current&&!writing.current&&!document.hidden&&
+   !document.querySelector('.shade,dialog[open],[data-tasky-pending="true"]')
+  const check=async()=>{
+   if(!idle())return
+   const base=current.current
+   try{
+    let next:Plan
+    if(signed){
+     const result=await api('snapshot',{rev:revision.current})
+     if(!idle()||base!==current.current||!Number.isSafeInteger(result.rev)||result.rev<=revision.current)return
+     next=planSchema.parse(result.plan)
+     revision.current=result.rev
+    }else{
+     if(localStorage.getItem('guest')===guestSnapshot.current?.raw)return
+     const latest=readGuest(localStorage)
+     if(!latest.raw)return
+     guestSnapshot.current=latest
+     demoMode(latest.demo)
+     next=latest.plan
+    }
+    setUndo(undefined)
+    current.current=next
+    load(next)
+   }catch{if(idle())flash('Could not refresh your plan. Your current view is unchanged.')}
+  }
+  const update=(event:StorageEvent)=>{
+   if(event.key===(signed?'taskify-refresh':'guest'))void check()
+  }
+  window.addEventListener('storage',update)
+  document.addEventListener('visibilitychange',check)
+  window.addEventListener('pageshow',check)
+  return ()=>{live=false;window.removeEventListener('storage',update);document.removeEventListener('visibilitychange',check);window.removeEventListener('pageshow',check)}
+ },[signed])
  useEffect(()=>{
   if(native)void refresh(current.current,false)
   if(signed){refresh(initial,true).catch(()=>{});api('activity',{}).catch(()=>{})}
@@ -202,6 +240,10 @@ function Planner({user,guest,initial}:Workspace){
     JSON.stringify([base.checkins,base.outreach,base.past,base.memory,base.memoryDates,base.openTopics])===JSON.stringify([next.checkins,next.outreach,next.past,next.memory,next.memoryDates,next.openTopics])
    setUndo(reversible?{prev:base,after:next}:undefined)
    current.current=next;load(next)
+   if(signed){
+    // A storage signal carries no account or plan data.
+    try{localStorage.setItem('taskify-refresh',crypto.randomUUID())}catch{/* also checked on resume */}
+   }
    void refresh(next,signed).catch(()=>flash('Saved. Push sync is pending. Check Settings.'))
    return true
   }catch(e){

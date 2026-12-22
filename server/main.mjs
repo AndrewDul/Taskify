@@ -194,6 +194,10 @@ export const server=createServer(async(req,res)=>{
   db.prepare('UPDATE users SET last=? WHERE id=?').run(now,uid)
   db.prepare('INSERT INTO stats VALUES(?,?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET messages=messages+excluded.messages,replies=replies+excluded.replies,tokens=tokens+excluded.tokens').run(uid,today(),messages,replies,tokens)
  }
+ if(path==='/api/snapshot'&&write){
+  if(!Number.isSafeInteger(b.rev)||b.rev<0)return fail(400,'Missing plan revision.')
+  return ok(b.rev===u.rev?{rev:u.rev}:{rev:u.rev,plan:plans.read(u)})
+ }
  if(path==='/api/state'){
   const p=planSchema.safeParse(b.plan)
   if(!p.success)return fail(400,'Check dates, amounts and reminder times.')
