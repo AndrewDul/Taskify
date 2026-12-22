@@ -34,6 +34,6 @@ export function setupPush(folder,db){
    }
   }finally{busy=false}
  }
- setInterval(()=>tick().catch(()=>console.warn('Reminder service unavailable')),15000).unref()
+ if(process.env.TASKIFY_TEST!=='yes')setInterval(()=>tick().catch(()=>console.warn('Reminder service unavailable')),15000).unref()
  return {pub,origin,deliver}
 }

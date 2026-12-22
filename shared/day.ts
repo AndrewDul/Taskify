@@ -1,4 +1,4 @@
-import {dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
+import {busyIntervals,dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
 import {clean,eligible} from './memory.ts'
 import type {Reply} from './tasky.ts'
 
@@ -11,7 +11,7 @@ export function pace(pulse?:Pulse){
 export function overview(p:Plan,now=new Date()){
  const today=dateKey(now),start=now.getHours()*60+now.getMinutes()
  const all=onDay(p,today),left=all.filter(i=>!done(i,today))
- const next=left.find(i=>i.time&&minutes(i.time)+i.duration>start)
+ const next=busyIntervals(p,today).find(i=>i.start<1440&&i.end>start)?.item
  const deadlines=(p.projects||[]).filter(project=>project.due>=today&&project.due<=shift(today,7)&&
   p.items.some(i=>project.steps.includes(i.id)&&!done(i,i.date)))
  const free=freeSlots(p,today,Math.max(480,start),1260,1,780,0).length
@@ -20,11 +20,8 @@ export function overview(p:Plan,now=new Date()){
 export function suggestTask(p:Plan,now=new Date(),pulse?:Pulse,limit=pace(pulse)){
  const today=dateKey(now),start=now.getHours()*60+now.getMinutes()
  const available=Math.max(0,Math.min(limit,1440-start))
- const busy=[-1,0].flatMap(offset=>{const d=shift(today,offset);return onDay(p,d).filter(i=>i.time&&!done(i,d)).map(i=>({at:offset*1440+minutes(i.time),duration:i.duration}))})
- const remaining=busy.reduce((n,i)=>{
-  const at=i.at
-  return at+i.duration<=start?n:Math.max(0,Math.min(n,at-start))
- },available)
+ const busy=busyIntervals(p,today)
+ const remaining=busy.reduce((n,i)=>i.end<=start?n:Math.max(0,Math.min(n,i.start-start)),available)
  const candidates=p.items.filter(i=>eligible(i)&&!done(i,i.date)&&i.date<=today&&
   (!i.time||i.date<today||minutes(i.time)+i.duration<=start))
  const score=(i:Item)=>(i.duration>remaining?100:0)+rank(i)*8+Math.min(i.duration,120)/30

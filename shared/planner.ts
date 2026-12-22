@@ -90,8 +90,28 @@ export function occurs(i:Item,d:string){
  }
 }
 export const done=(i:Item,d:string)=>i.checks.includes(i.repeat==='Once'?i.date:d)
+// A corrected one-off date moves its completion. Only an explicit reopen
+// removes the check. Recurring checks always belong to their own dates.
+export function correctDate(old:Item|undefined,item:Item):Item{
+ if(!old||old.kind!==item.kind||old.repeat!=='Once'||item.repeat!=='Once'||old.date===item.date||
+    !done(old,old.date)||!item.checks.includes(old.date))return item
+ return {...item,checks:[item.date]}
+}
+export function listDate(i:Item,today:string){
+ if(i.repeat==='Once')return i.date
+ if(i.end&&i.end<today)return ''
+ let day=i.date>today?i.date:today
+ // A monthly task on the 31st may skip a short month.
+ for(let n=0;n<=62&&(!i.end||day<=i.end);n++,day=shift(day,1))if(occurs(i,day))return day
+ return ''
+}
 export function onDay(p:Plan,d:string){return p.items.filter(i=>scheduled(i)&&occurs(i,d)).sort((a,b)=>(a.time||'z').localeCompare(b.time||'z')||rank(a)-rank(b))}
 export const rank=(i:Item)=>['High','Medium','Low'].indexOf(i.priority)
+// Show the end of a night session without counting a second completion.
+export function carried(p:Plan,day:string){
+ const date=shift(day,-1)
+ return onDay(p,date).filter(i=>i.time&&finishAt(date,i.time,i.duration).date===day&&finishAt(date,i.time,i.duration).time!=='00:00')
+}
 export const monthStart=(d:string)=>d.slice(0,8)+'01'
 export function moveMonth(d:string,n:number){
  const dt=new Date(monthStart(d)+'T12:00')
@@ -121,15 +141,18 @@ export function report(p:Plan,d=dateKey()){
 }
 // Boundaries are inclusive for the start, exclusive for the end. The buffer
 // belongs to the appointment, so a session can finish exactly at its edge.
-export function freeSlots(p:Plan,day:string,start:number,end:number,duration:number,count:number,buffer:number){
- if(start<0||end>1440||end<=start||duration<1||count<1||buffer<0)return []
- const blocked=[-1,0,1].flatMap(offset=>{
+export function busyIntervals(p:Plan,day:string,buffer=0){
+ return [-1,0,1].flatMap(offset=>{
   const date=shift(day,offset)
   return onDay(p,date).filter(i=>i.time&&!done(i,date)).map(i=>{
    const at=offset*1440+minutes(i.time)
-   return {start:at-buffer,end:at+i.duration+buffer}
+   return {start:at-buffer,end:at+i.duration+buffer,item:i,date}
   })
  }).sort((a,b)=>a.start-b.start)
+}
+export function freeSlots(p:Plan,day:string,start:number,end:number,duration:number,count:number,buffer:number){
+ if(start<0||end>1440||end<=start||duration<1||count<1||buffer<0)return []
+ const blocked=busyIntervals(p,day,buffer)
  const slots:string[]=[]
  let cursor=start
  for(const stop of [...blocked,{start:end,end}]){
@@ -143,27 +166,30 @@ export function freeSlots(p:Plan,day:string,start:number,end:number,duration:num
  return slots
 }
 export function fit(p:Plan,d:string,start=540,finish=1260){
- const items=onDay(p,d).filter(i=>!done(i,d)), fixed=items.filter(i=>i.time).map(i=>[minutes(i.time),minutes(i.time)+i.duration])
+ const items=onDay(p,d).filter(i=>!done(i,d))
+ const fixed=busyIntervals(p,d).map(i=>[i.start,i.end])
  const result:Item[]=[]
  for(const i of items.filter(i=>!i.time&&i.repeat==='Once').sort((a,b)=>rank(a)-rank(b))){
   for(let m=start;m+i.duration<=finish;m+=5){
    if(fixed.some(([a,b])=>m<b&&m+i.duration>a))continue
-   fixed.push([m,m+i.duration+10]);result.push({...i,time:clock(m)});break
+   fixed.push([m-10,m+i.duration+10]);result.push({...i,time:clock(m)});break
   }
  }
  return result
 }
-export function nextAlerts(p:Plan,now=Date.now(),limit=60){
+export function nextAlerts(p:Plan,now=Date.now(),limit=60,until=Infinity){
  const out:{id:string,at:number,kind:Kind,title:string}[]=[]
  const active=p.items.filter(i=>i.remind&&(scheduled(i)||i.bill)&&i.time)
  if(!active.length)return out
  const day=dateKey(new Date(now))
+ const last=Number.isFinite(until)?dateKey(new Date(until)):''
  for(let n=0;n<=90&&out.length<limit;n++){
   const d=shift(day,n)
+  if(last&&d>last)break
   for(const i of active){
    if(!occurs(i,d)||done(i,d))continue
    const at=new Date(d+'T'+i.time).getTime()
-   if(at>now)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.bill?'Bill due in Taskify':i.private||i.kind==='Medication'?'Private reminder':i.title})
+   if(at>now&&at<=until)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.bill?'Bill due in Taskify':i.private||i.kind==='Medication'?'Private reminder':i.title})
   }
  }
  return out.sort((a,b)=>a.at-b.at).slice(0,limit)

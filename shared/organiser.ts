@@ -1,3 +1,4 @@
+import {overlaps} from './schedule.ts'
 import {blank,dateKey,done,fit,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
 import {activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,studySuggestion,wellbeingText} from './memory.ts'
 import {feedback,hasRule} from './feedback.ts'
@@ -101,11 +102,8 @@ function routineDraft(d:Question,p:Plan,now:Date,s:string):Reply{
  const once=d.routine==='appointment',duration=d.routine==='pause'?5:15
  const title=d.routine==='pause'?t('Przerwa na oddech','Breathing break'):once?t('Umów wizytę','Arrange an appointment'):t('Wieczorne wyciszenie','Wind down')
  const end=once?'':shift(day,6)
- for(let n=0;n<(once?1:7);n++){
-  if(!freeSlots(p,shift(day,n),minutes(time),minutes(time)+duration,duration,1,0).length)
-   return {...nextQuestion(d),text:t('Ten termin koliduje z planem lub przekracza północ. Wybierz inną godzinę.','That time clashes with your plan or crosses midnight. Choose another time.')}
- }
  const item:Item={...blank(once?'Task':'Habit',day,'Wellbeing'),title,time,end,duration,private:true,remind:true}
+ if(overlaps(p,[item],today))return {...nextQuestion(d),text:t('Ten termin koliduje z planem. Wybierz inną godzinę.','That time clashes with your plan. Choose another time.')}
  return {text:once?t('Mogę przypomnieć o umówieniu wizyty. Niczego nie rezerwuję.','I can remind you to arrange the appointment. No booking will be made.'):
   t('Proponuję przypomnienie przez siedem dni. Powiadomienie ukryje tytuł.','Try this for seven days. Notifications will hide the title.'),
   change:{items:[item],groups:['Wellbeing']}}

@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
 import {dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
-import {overlaps} from '../shared/tasky'
+import {itemIssue,overlaps,horizon} from '../shared/schedule'
 import {primary,type Language} from '../shared/languages'
 import {DurationPicker,formatDuration} from './duration'
 type Props={p:Plan,items:Item[],update:(items:Item[])=>void,lang:Language,busy:boolean,onEditing:(b:boolean)=>void}
@@ -13,7 +13,9 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  function commit(){
   if(!draft?.duration)return
   const valid=itemSchema.safeParse(draft)
-  if(!valid.success||draft.kind==='Alarm'&&new Date(draft.date+'T'+draft.time)<=new Date())return show(t('Sprawdź pola i termin.','Check the fields and the date.'))
+  const issue=itemIssue(draft,p.items.find(i=>i.id===draft.id),new Date(),pl)
+  if(issue)return show(issue)
+  if(!valid.success)return show(t('Sprawdź pola i termin.','Check the fields and the date.'))
   update(items.map(i=>i.id===draft.id?valid.data:i));edit()
  }
  function move(i:Item){
@@ -61,7 +63,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
     </div>}
    </div>
   })}
-  {overlaps(p,items)&&<small className="late">{t('Terminy się nakładają. Sprawdź godziny przed zapisem.','Times overlap. Check the schedule before saving.')}</small>}
+  {overlaps(p,items)&&<small className="late">{t('Terminy się nakładają. Serie sprawdzono przez '+horizon+' dni.','Times overlap. Repeating schedules checked for '+horizon+' days.')}</small>}
   {message&&<small role="alert">{message}</small>}
  </div>
 }

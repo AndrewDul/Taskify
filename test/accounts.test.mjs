@@ -6,7 +6,7 @@ import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {merge,talk} from '../shared/tasky.ts'
-import {empty} from '../shared/planner.ts'
+import {blank,dateKey,empty,shift} from '../shared/planner.ts'
 
 test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  const folder=mkdtempSync(join(tmpdir(),'taskify-test-'))
@@ -41,6 +41,14 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  assert.ok(a.cookie)
  assert.deepEqual(a.value.plan,empty())
  const start={...empty(),memory:['my private plan']}
+ await t.test('invalid new alerts and costs never advance the saved revision',async()=>{
+  for(const item of [
+   {...blank('Alarm'),title:'No alert',time:'09:30'},
+   {...blank('Event','2001-01-01'),title:'Expired',time:'10:00',remind:true},
+   {...blank('Expense'),title:'Missing amount'}
+  ])await request('state',{rev:0,plan:{...start,items:[item]}},a.cookie,400)
+  assert.deepEqual((await request('me',undefined,a.cookie)).value.plan,empty())
+ })
  await t.test('another tab cannot apply changes after a cookie switch, even at the same revision',async()=>{
   assert.equal(a.value.rev,b.value.rev)
   assert.notEqual(a.value.session,b.value.session)
@@ -73,6 +81,23 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  assert.deepEqual((await request('me',undefined,b.cookie)).value.plan,empty())
  await request('admin',undefined,a.cookie,404)
  await request('push',{endpoint:'https://example.invalid/'},a.cookie,400)
+ await t.test('one wake-up returns all simultaneous alerts with separate tags and redacted titles',async sub=>{
+  const date=shift(dateKey(),1)
+  const items=['First reminder','Hidden name'].map((title,index)=>({
+   ...blank('Task',date),title,time:'12:00',remind:true,...index?{private:true}:{}
+  }))
+  await request('push',{endpoint:'https://fcm.googleapis.com/taskify-offline-test'},b.cookie)
+  await request('state',{rev:0,plan:{...empty(),items}},b.cookie)
+  const at=new Date(date+'T12:00').getTime()
+  const db=new DatabaseSync(join(folder,'planner.db'),{readOnly:true})
+  try{assert.equal(db.prepare('SELECT due FROM devices').get().due,at)}finally{db.close()}
+  sub.mock.method(Date,'now',()=>at+1000)
+  const bell=(await request('bell',undefined,b.cookie)).value
+  assert.deepEqual(bell.messages.map(m=>m.text),['First reminder','Private reminder'])
+  assert.equal(new Set(bell.messages.map(m=>m.tag)).size,2)
+  assert.ok(!JSON.stringify(bell).includes('Hidden name'))
+  await request('push',{},b.cookie)
+ })
  assert.deepEqual((await request('portfolio')).value,{registered:2,active30:2})
  await request('logout',{},a.cookie)
  await request('activity',{},a.cookie,409)

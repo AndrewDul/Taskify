@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {chromium} from 'playwright-core'
+import {checkModules} from './check-modules.mjs'
 
 const folder=mkdtempSync(join(tmpdir(),'taskify-browser-'))
 Object.assign(process.env,{TASKIFY_TEST:'yes',TASKIFY_DATA:folder,CF_FREE_ONLY:'no'})
@@ -146,6 +147,7 @@ try{
  assert.equal(await menu.getAttribute('aria-expanded'),'false')
  await nav.waitFor({state:'hidden'})
  console.log('Pinned and collapsed left sidebar, reload and modal blur passed')
+ await checkModules(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{
  await browser?.close()

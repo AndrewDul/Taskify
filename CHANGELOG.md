@@ -6,6 +6,9 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 ### Planning
 
+- Kept completed sessions and actual study minutes together when correcting dates, including calendar moves and undo.
+- Checked overnight availability and recurring conflicts across the planner, Tasky and the editor. Kept simultaneous alerts separate and checked new reminder dates on save.
+
 - Protected guest and account saves across tabs, kept conflicting edits available for review and added recovery for unreadable guest plans.
 - Taught Tasky to read time ranges and combined hours and minutes in Polish and English, update draft lengths and show the finish time before approval.
 

@@ -10,6 +10,7 @@ import {Drafts} from './drafts'
 import {Teddy} from './mascot'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
+import {itemIssue} from '../shared/schedule'
 import {formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
 import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
@@ -143,6 +144,10 @@ export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemo
  async function apply(){
   if(!proposal||busy||editing)return
   if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
+  for(const item of proposal.items||[]){
+   const issue=itemIssue(item,p.items.find(old=>old.id===item.id),new Date(),polish)
+   if(issue){add(issue,false,true,'warning');return}
+  }
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){

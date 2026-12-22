@@ -2,7 +2,8 @@ import {askText} from './questions'
 import {PhoneAlarm} from './phone-alarm'
 import React,{useState} from 'react'
 import {AlarmClock,Bell,CalendarPlus,Check,Download,Trash2,X} from 'lucide-react'
-import {done,Item,itemSchema,kinds,Plan,scheduled} from '../shared/planner'
+import {itemIssue} from '../shared/schedule'
+import {correctDate,done,Item,itemSchema,kinds,Plan,scheduled} from '../shared/planner'
 import {DurationPicker} from './duration'
 import {calendar,native,sendDevice} from './device'
 import {eligible} from '../shared/memory'
@@ -16,7 +17,7 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  const [i,edit]=useState(initial),[err,error]=useState(''),[busy,wait]=useState(false)
  const canRecord=(item:Item)=>p.learnPatterns&&eligible(item)&&done(item,item.date)
  const set=(v:Partial<Item>)=>edit(o=>{
-  const next={...o,...v}
+  const next=correctDate(o,{...o,...v})
   if(next.pattern?.actual===0&&!canRecord(next))next.pattern=initial.pattern
   return next
  })
@@ -24,8 +25,8 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  const timed=scheduled(i),forceTime=['Alarm','Medication'].includes(i.kind),med=i.kind==='Medication'
  const validate=()=>{
   if(med&&!p.health)return 'Enable private reminders first.'
-  if((i.kind==='Goal'||i.kind==='Expense')&&!i.value)return 'Enter a positive amount.'
-  if(i.kind==='Alarm'&&i.repeat==='Once'&&new Date(i.date+'T'+i.time).getTime()<=Date.now())return 'Choose a future alarm time.'
+  const problem=itemIssue(i,p.items.find(old=>old.id===i.id))
+  if(problem)return problem
   if(!itemSchema.safeParse(i).success)return 'Check the title, time and repeat dates.'
   return ''
  }
@@ -58,7 +59,7 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  </>}
  <label className="wide">Notes<textarea rows={2} placeholder="Optional details" maxLength={1200} value={i.notes} onChange={e=>set({notes:e.target.value})}/></label>
  {i.private&&<small className="wide">Private routine · excluded from AI context and calendar sharing.</small>}
- {timed&&!i.private&&<div className="wide line wrap">
+ {timed&&!i.private&&!med&&<div className="wide line wrap">
  <button className="soft" type="button" onClick={()=>{if(check())calendar(i,'google')}}><CalendarPlus/>{native?'Phone calendar':'Google Calendar'}</button>
  {!native&&<button type="button" className="soft" onClick={()=>{if(check())calendar(i,'ics')}}><Download/> Export .ics</button>}
  {i.kind==='Alarm'&&native==='Android'&&<button className="soft" type="button" onClick={()=>{if(check())sendDevice('clock',i.time)}}><AlarmClock/>Open Clock</button>}

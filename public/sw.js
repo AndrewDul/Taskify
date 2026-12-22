@@ -27,7 +27,10 @@ self.addEventListener('fetch',ev=>{
 })
 self.addEventListener('push',ev=>ev.waitUntil((async()=>{
  const info=await fetch('/api/bell',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
- await self.registration.showNotification('Taskify',{body:info.text||'Check your reminders',icon:'/icon192.png',tag:info.tag||'taskify',data:'/'})
+ const messages=info.messages?.length?info.messages:[info]
+ await Promise.all(messages.map(message=>self.registration.showNotification('Taskify',{
+  body:message.text||'Check your reminders',icon:'/icon192.png',tag:message.tag||'taskify',data:'/'
+ })))
 })()))
 self.addEventListener('notificationclick',event=>{
  event.notification.close()

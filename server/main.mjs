@@ -5,7 +5,8 @@ import {promisify} from 'node:util'
 import {spawn} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {extname,resolve,sep} from 'node:path'
-import {empty,planSchema} from '../shared/planner.ts'
+import {planIssue} from '../shared/schedule.ts'
+import {empty,nextAlerts,planSchema} from '../shared/planner.ts'
 import {sensitiveText} from '../shared/tasky.ts'
 import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
@@ -140,12 +141,13 @@ export const server=createServer(async(req,res)=>{
  }
  if(path==='/api/bell'&&!write){
    if(!db.prepare('SELECT endpoint FROM devices WHERE sid=?').get(sid))return fail(403,'Push disabled')
-   const {nextAlerts}=await import('../shared/planner.ts')
-   const alerts=nextAlerts(open(uid,u.box),now-300000)
-   const next=alerts.find(x=>x.at>now)
+   const plan=plans.read(u)
+   const alerts=nextAlerts(plan,now-300000,Infinity,now)
+   const next=nextAlerts(plan,now,1)[0]
    db.prepare('UPDATE devices SET due=?,retries=0 WHERE sid=?').run(next?.at||null,sid)
-   const latest=alerts.filter(x=>x.at<=now).pop()
-   return ok({text:latest?.title||'Open your planner to check your day.',tag:latest?.id})
+   const latest=alerts.at(-1)
+   const messages=alerts.filter(a=>a.at===latest?.at).map(a=>({text:a.title,tag:a.id}))
+   return ok({messages,text:latest?.title||'Open your planner to check your day.',tag:latest?.id})
  }
  if(!write)return fail(404,'Unknown endpoint')
  if(path==='/api/logout'||path==='/api/delete'){
@@ -168,7 +170,12 @@ export const server=createServer(async(req,res)=>{
   const p=planSchema.safeParse(b.plan)
   if(!p.success)return fail(400,'Check dates, amounts and reminder times.')
   if(!Number.isSafeInteger(b.rev)||b.rev<0)return fail(400,'Missing plan revision.')
+  if(b.rev===u.rev){
+   const problem=planIssue(plans.read(u),p.data)
+   if(problem)return fail(400,problem)
+  }
   if(!plans.write(uid,b.rev,p.data))return send(409,{code:'STALE_PLAN',error:'A newer plan is available. Reload before editing.'})
+  db.prepare('UPDATE devices SET due=?,retries=0 WHERE uid=?').run(nextAlerts(p.data,now,1)[0]?.at||null,uid)
   track();return ok({rev:u.rev+1})
  }
  if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
@@ -176,7 +183,7 @@ export const server=createServer(async(req,res)=>{
   if(!b.endpoint){db.prepare('DELETE FROM devices WHERE sid=?').run(sid);return ok({})}
   if(typeof b.endpoint!=='string'||b.endpoint.length>2200)return fail(400,'Invalid push subscription')
   push.origin(b.endpoint)
-  const due=Number.isSafeInteger(b.due)&&b.due>now?b.due:null
+  const due=nextAlerts(plans.read(u),now,1)[0]?.at||null
   db.prepare('INSERT OR REPLACE INTO devices(endpoint,uid,sid,due) VALUES(?,?,?,?)').run(b.endpoint,uid,sid,due)
   if(b.test&&!limit('test',3)&&!await push.deliver(b.endpoint))return fail(502,'Push service unreachable. Check the network.')
   return ok({})

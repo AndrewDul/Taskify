@@ -1,4 +1,4 @@
-import {dateKey,done,rank,scheduled,type Item,type Plan,type Project} from './planner.ts'
+import {correctDate,dateKey,done,rank,scheduled,type Item,type Plan,type Project} from './planner.ts'
 import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
 
 export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
@@ -120,11 +120,12 @@ export function setLearning(p:Plan,on:boolean):Plan{
  return {...p,learnPatterns:on,items:on?p.items:p.items.map(withoutPattern)}
 }
 export function observeChanges(p:Plan,next:Plan,now=new Date()):Plan{
- if(!p.learnPatterns||!next.learnPatterns)return next
  const previous=new Map(p.items.map(i=>[i.id,i]))
  const hour=now.getHours()
  return {...next,items:next.items.map(i=>{
   const old=previous.get(i.id)
+  i=correctDate(old,i)
+  if(!p.learnPatterns||!next.learnPatterns)return i
   if(!old||!eligible(old)||!eligible(i)||old.kind!==i.kind)return i.pattern?withoutPattern(i):i
   if(old===i)return i
   const wasDone=done(old,old.date),isDone=done(i,i.date)

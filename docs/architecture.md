@@ -16,6 +16,14 @@ The browser loads the session before opening a workspace. Each account request c
 
 Guest saves compare the exact snapshot under a Web Lock, with an IndexedDB transaction as a fallback. Each write stamps a new revision, including undo and starting empty. A stale edit stays in its form and the proposed plan can be downloaded before reloading. If a guest plan cannot be parsed, editing is blocked. Recovery accepts a validated Taskify JSON export after confirmation and keeps the original locally. Recovery files are unencrypted. A failed server lookup never silently switches to a guest plan.
 
+### Dates, completions and alerts
+
+Moving a completed one-off entry corrects its date and keeps its check and any recorded study minutes. Reopening clears the completion. A session crossing midnight appears on both days but counts towards progress on its start date only. Recurring checks belong to individual dates. Lists show the next occurrence on days without a scheduled entry. Ended series remain available under All.
+
+The planner includes adjacent days when checking availability. Appointments can meet at an exact boundary. A dated entry is compared with the relevant occurrence of each series, however far away. Two recurring schedules are compared for 90 days from their first shared active window. The editor and calendar ask before accepting a clash. Drafts warn before approval. Automatic scheduling avoids occupied slots including private activities.
+
+New alerts need a future occurrence. Historical reminders already stored can remain while other entries change. The account server checks changes against the saved revision and recalculates device schedules. Alerts due at the same time have distinct notification tags. Delivery still depends on browser permissions and the device.
+
 ## Chat feedback
 
 For a single timed activity, the local parser removes the date, reads a compound duration and resolves the start and end on the requested day. It keeps the rest of the title, including subject numbers. Explicit ranges and lengths must agree. An afternoon or evening start followed by a morning finish crosses midnight. Equal or ambiguous reverse times require clarification. A duration without a start stays untimed. Tasky checks these commands before asking an optional model. Requests for multiple blocks with breaks still use the scheduling window.
