@@ -5,6 +5,8 @@ import {type Plan} from './planner.ts'
 export type Action={mode:'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
 export type Guide={action:Action,text:string,pl:boolean,ask:boolean}
 const panels=[
+ ['Privacy',/prywatnos|privacy/,'Settings → Privacy'],
+ ['Install Taskify',/zainstal|instalac|install/,'Settings → Install Taskify'],
  ['Settings',/ustawieni|settings|konto|account|profil|powiadomieni|notifications?|push|prywatn|privacy|medication|leki|tabletki|model ai|cloud|eksport|export|kopi[ae]/,'Settings → Device & reminders / Tasky · Intelligence'],
  ['Tasky memory',/pamiec|pamieta|memory|zapomin|wzorce|learning|patterns/,'Tasky → Memory → Notes / Planning patterns'],
  ['Customise workspace',/sfer|grup|podgrup|obszar|workspace|area|groups?|kolejnosc|menu/,'Customise → Areas / My groups'],
@@ -20,7 +22,7 @@ const pages=[
 ] as const
 export function guide(raw:string,p:Plan):Guide|undefined{
  const s=clean(raw.trim()).replace(/^(?:tasky|sluchaj)[ ,!]+/,'').replace(/[?.!]+$/,'')
- const pl=/^(?:jak|gdzie|co |ustaw|wlacz|przelacz|zmien|otworz|przejdz|pokaz|zwin|rozwin|pomoc|pomoz)/.test(s)
+ const pl=/^(?:dodaj|utworz|jak|gdzie|co |ustaw|wlacz|przelacz|zmien|otworz|przejdz|pokaz|zwin|rozwin|pomoc|pomoz)/.test(s)
  const ask=/^(?:jak (?:moge |mam |sie |w taskify )?(?:ustawi|zmieni|przelacz|wlacz|wylacz|doda|stworzy|utworzy|znale|zapis|usun|zobacz|sprawdzi|korzyst|edyt|skas|zrobic|zaplano)|gdzie |where |how (?:can |do |to )|pomoc$|help$)/.test(s)
  const open=/^(?:otworz|przejdz do|open|go to|take me to) /.test(s)
  const result=(mode:Action['mode'],target:string,path:string,done=''):Guide=>({
@@ -33,6 +35,11 @@ export function guide(raw:string,p:Plan):Guide|undefined{
  }
  if(/^(?:zwin|rozwin|collapse|expand) (?:panel|menu|sidebar)/.test(s))
   return result('menu',/zwin|collapse/.test(s)?'close':'open','Menu')
+ if(!open&&!ask&&/^(?:dodaj|utworz|add|create|new) (?:now[eay] |a )?(?:zadanie|rachunek|wydatek|cel|wydarzenie|nauke|zakup|nawyk|task|bill|expense|goal|event|study|shopping|habit)$/.test(s)){
+  const item=s.split(' ').at(-1)!
+  const kind:Record<string,string>={zadanie:'Task',task:'Task',rachunek:'Bill',bill:'Bill',wydatek:'Expense',expense:'Expense',cel:'Goal',goal:'Goal',wydarzenie:'Event',event:'Event',nauke:'Study',study:'Study',zakup:'Shopping',shopping:'Shopping',nawyk:'Habit',habit:'Habit'}
+  return result('form',kind[item],kind[item])
+ }
  if(!open&&!ask)return
  if(/samopoczuc|check[ -]?in|jak sie czuje/.test(s))return result('check','','Tasky → Check in')
  const name=s.replace(/^(?:otworz|przejdz do|open|go to|take me to) (?:grupe |group |sfere |area )?/,'')

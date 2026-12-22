@@ -1,3 +1,4 @@
+import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
 import {personal,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
@@ -43,19 +44,20 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
- advice:number;onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
+ editItem:(i:Item)=>void;advice:number;onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
  const live=useRef(p)
  live.current=p
+ const [pick,setPick]=useState<PickItem>()
  const [support,setSupport]=useState<Support>()
  const [reviewState,setReview]=useState<Review>()
  const [helpOffer,setHelpOffer]=useState<Guide>()
@@ -210,7 +212,7 @@ export function Assistant({advice,onSessionResponse,feedback,checkRequest,contro
   const ok=await change(approve(p,proposal))
   if(ok){
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
-   const saved=proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
+   const saved=proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
@@ -222,7 +224,7 @@ export function Assistant({advice,onSessionResponse,feedback,checkRequest,contro
  }
  async function run(value:string,shortcut=false){
   const input=value.trim();if(!input||busy)return
-  const q=routine||reviewState||support||dialog||follow?input:repairInput(input.replace(/^tasky[ ,!]+/i,''))
+  const q=routine||reviewState||support||pick||dialog||follow?input:repairInput(conversationalInput(input))
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -234,6 +236,18 @@ export function Assistant({advice,onSessionResponse,feedback,checkRequest,contro
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
+  if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&(!support||/^(?:focus|skupienie) /.test(clean(q)))){
+   if(pick&&snapshot.current!==p){
+    setPick(undefined);suggest(undefined);add('The plan changed. Choose the entry again.',false,true);return
+   }
+   const result=dialogue(q,p,pick,new Date(),proposal)
+   if(result){
+    add(input,true,true);setPick(result.pick);setSupport(undefined);present(result,result.pl)
+    if(result.editor)editItem(result.editor)
+    if(result.focus)focus(result.focus)
+    return
+   }
+  }
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&!proposal){
    const result=personal(input,p,support)
    setSupport(result?.support)
@@ -363,13 +377,13 @@ export function Assistant({advice,onSessionResponse,feedback,checkRequest,contro
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
-  setReview(undefined);setRoutine(undefined);setSupport(undefined)
+  setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
-  setReview(undefined);setRoutine(undefined);setSupport(undefined)
+  setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
  const openDraft=!!(routine||reviewState||dialog||follow||proposal)
@@ -417,6 +431,7 @@ export function Assistant({advice,onSessionResponse,feedback,checkRequest,contro
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {pick&&<button className="link" onClick={()=>run(pick.request.pl?'Anuluj':'Cancel')}>{pick.request.pl?'Anuluj':'Cancel'}</button>}
       {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}
       {reviewState&&<button className="link" onClick={()=>run(reviewState.pl?'Anuluj':'Cancel')}>{reviewState.pl?'Anuluj':'Cancel'}</button>}
       {(dialog||suggestions)&&!busy&&<div className="replyOptions">
@@ -426,6 +441,8 @@ export function Assistant({advice,onSessionResponse,feedback,checkRequest,contro
       {proposal&&<div className="preview">
        <b>{(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
+       {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{polish?'Usuń':'Remove'} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
+       {proposal.forget&&<p>{polish?'Zapomnij':'Forget'} · {proposal.forget}</p>}
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}

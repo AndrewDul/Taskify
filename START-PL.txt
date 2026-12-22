@@ -139,6 +139,16 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
 
 8. Pamięć, samopoczucie i korekty planu
 
+   Dla konta lokalnego możesz włączyć wyszukiwanie po znaczeniu.
+   W repozytorium uruchom raz „py -3.11 scripts/setup-memory.py”.
+   Instalacja pobiera model i biblioteki. Wyszukiwanie działa lokalnie.
+   „Przełóż zadanie Raport na jutro o 14:00” przygotuje zmianę.
+   Dopisz „godzinę później”, potem sprawdź podgląd i zatwierdź.
+   Inne przykłady to „Oznacz Raport jako wykonane”, „Zapomnij o kursie”,
+   „Włącz analizę zadań”, „Porównaj tygodnie”, „Sprawdź mój plan”,
+   „Wycisz sugestie na tydzień” i „Skupienie 10 minut”.
+   Przy kilku wpisach o tej samej nazwie wybierz jeden z listy.
+
    Wpisz „Znajdź w pamięci ROS” albo użyj wyszukiwarki w Tasky memory.
    Napisz „Plan nie działa”, podaj nazwę i powiedz np. „Sesje są za długie,
    wolę 25 minut”. Przed zapisem sprawdź zmiany i proponowaną preferencję.

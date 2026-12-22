@@ -1,11 +1,11 @@
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
 import {z} from 'zod'
-import {budgetAt,setBudget} from './planner.ts'
+import {budgetAt,setBudget,removeItem} from './planner.ts'
 import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
-import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
+import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
 import {workspaceCommand} from './workspace.ts'
@@ -13,7 +13,7 @@ import {dayCommand} from './day.ts'
 import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
-export type Change={nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
+export type Change={remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(p,c)
@@ -23,6 +23,10 @@ export function approve(p:Plan,c:Change){
  return next
 }
 export function merge(p:Plan,c:Change){
+ if(c.remove)p=removeItem(p,c.remove)
+ if(c.forget)p={...p,memory:p.memory.filter(note=>note!==c.forget)}
+ if(c.muteCheck!==undefined)p={...p,muteCheck:c.muteCheck}
+ if(c.learn!==undefined)p=setLearning(p,c.learn)
  if(c.nudges)p={...p,suggestions:c.nudges.mode,snoozeUntil:c.nudges.until}
  if(c.grantHealth&&c.items?.some(i=>i.kind==='Medication'))p={...p,health:true}
  if(c.budget)p=setBudget(p,c.budgetDate||dateKey(),c.budget)
