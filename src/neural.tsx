@@ -1,5 +1,23 @@
 import React from 'react'
 
+export type ReplyTone='reply'|'saved'|'warning'
+type Phase='idle'|'thinking'|ReplyTone
+const synapses=[[3,10],[11,3.5],[21.8,7.3],[24,18.5],[15,24.5],[5,21],[14,9.5],[12,17]]
+
+// The orb shares the composer's line work, with a brighter tick across the centre.
+export const ReplyOrb=React.memo(function ReplyOrb({phase}:{phase:Phase}){
+ return <span className="replyOrb" data-phase={phase} aria-hidden="true">
+  <svg viewBox="0 0 28 28" fill="none" focusable="false">
+   <path d="M3 10 11 3.5 21.8 7.3 24 18.5 15 24.5 5 21 3 10 14 9.5 11 3.5M5 21 12 17 15 24.5M14 9.5 12 17 24 18.5 14 9.5 21.8 7.3"
+    stroke="currentColor" opacity=".60" strokeWidth=".85"/>
+   <path d="M3 10 12 17 21.8 7.3" stroke="currentColor" strokeWidth="1.55" strokeLinejoin="round"/>
+   {synapses.map(([cx,cy],i)=><circle key={i} cx={cx} cy={cy} r={i===7?2:i===2||i===0?1.65:1.28} fill="currentColor"/>)}
+   {phase!=='idle'&&<path className="replyPulse" d="M5 21 3 10 12 17 21.8 7.3 14 9.5 24 18.5 15 24.5 5 21"
+    stroke="white" strokeWidth="2" strokeLinecap="round" pathLength="100"/>}
+  </svg>
+ </span>
+})
+
 const nodes=[[0,42],[37,12],[58,52],[79,29],[105,6],[124,45],[142,21],[163,57],[185,4],[201,33],
  [218,62],[237,15],[252,44],[275,1],[288,23],[298,59],[335,9],[340,44],[120,79],[264,86],[170,-12],[58,-8]]
 const links=[[0,1],[0,2],[1,2],[1,3],[2,3],[2,5],[3,4],[3,5],[3,6],[4,6],[4,20],[5,6],[5,7],[5,18],

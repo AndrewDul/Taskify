@@ -10,6 +10,12 @@ Taskify has three parts. React renders the planner, a shared TypeScript library 
 4. Taskify checks the response structure, dates and scheduling conflicts. A private appointment can block a slot without its title going to the model. The user reviews the proposal before saving.
 5. The browser saves guest changes locally. For a signed-in user, the server checks the submitted revision. If another edit has already advanced that revision, the server rejects the stale save.
 
+## Chat feedback
+
+Tasky sits above the right edge of the composer, including on the welcome screen. The [character renderer](../src/mascot.tsx) uses one canvas for glances, head tilts, stretches and sleepy blinks. Typing interrupts idle gestures. Sending a message triggers a small hop, even when a local command returns immediately.
+
+The [network orb](../src/neural.tsx) pulses lilac while waiting and turns blue when Tasky replies. A confirmed save flashes mint and a validation warning flashes amber. Older replies remain silver. The visual cues never delay a reply or block typing. With reduced motion enabled, the character stays still and the orb changes colour without pulsing.
+
 ## Where data lives
 
 **Guest workspace.** Plans and approved notes use local browser storage without additional encryption. Each browser origin has separate guest data. A different port can therefore show a different guest workspace.
