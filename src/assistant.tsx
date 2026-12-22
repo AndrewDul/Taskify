@@ -1,3 +1,4 @@
+import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
 import {knowledge} from '../shared/knowledge'
 import {replacedNotes} from '../shared/memory'
 import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
@@ -60,6 +61,8 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  const live=useRef(p)
  live.current=p
  const previousNote=useRef<string|undefined>(undefined)
+ const calendar=useRef<Thread|undefined>(undefined)
+ const [missing,setMissing]=useState<MissingTime>()
  const [pick,setPick]=useState<PickItem>()
  const [support,setSupport]=useState<Support>()
  const [reviewState,setReview]=useState<Review>()
@@ -228,7 +231,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  }
  async function run(value:string,shortcut=false){
   const input=value.trim();if(!input||busy)return
-  const q=routine||reviewState||support||pick||dialog||follow?input:repairInput(conversationalInput(input))
+  const q=missing||routine||reviewState||support||pick||dialog||follow?input:repairInput(conversationalInput(input))
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -239,9 +242,21 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const thread=calendar.current
+  calendar.current=undefined
   const previous=previousNote.current
   previousNote.current=undefined
+  if(!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing&&!confirm&&!shortcut){
+   if((proposal||missing)&&snapshot.current!==p){
+    setMissing(undefined);suggest(undefined);offer(undefined)
+    add(polish?'Plan się zmienił. Powtórz proszę prośbę.':'Your plan changed. Please ask again.',false,true,'warning');return
+   }
+   const turn=requestTurn(q,p,new Date(),proposal,missing)
+   if(turn){setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
+  }
   if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing){
+   const answer=calendarTurn(q,p,thread)
+   if(answer){calendar.current=answer.thread;add(input,true,true);present(answer,answer.pl);return}
    const memory=knowledge(q,p,previous)??followMemory(q,p,previous)
    if(memory){if('note' in memory&&typeof memory.note==='string')previousNote.current=memory.note;add(input,true,true);present(memory,memory.pl);return}
   }
@@ -390,17 +405,19 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  calendar.current=undefined
   previousNote.current=undefined
-  setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
+  setMissing(undefined);setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
+  setMissing(undefined)
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(routine||reviewState||dialog||follow||proposal)
+ const openDraft=!!(missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
@@ -445,6 +462,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {missing&&<button className="link" onClick={()=>run(missing.pl?'Anuluj':'Cancel')}>{missing.pl?'Anuluj':'Cancel'}</button>}
       {pick&&<button className="link" onClick={()=>run(pick.request.pl?'Anuluj':'Cancel')}>{pick.request.pl?'Anuluj':'Cancel'}</button>}
       {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}
       {reviewState&&<button className="link" onClick={()=>run(reviewState.pl?'Anuluj':'Cancel')}>{reviewState.pl?'Anuluj':'Cancel'}</button>}
