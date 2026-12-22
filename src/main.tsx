@@ -5,8 +5,8 @@ import {blank,calendarItems,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,min
 import {merge} from '../shared/tasky'
 import {profileName,observeChanges} from '../shared/memory'
 import {MemoryPanel,ProjectList} from './memory'
-import {Assistant,Orb,Ribbon} from './assistant'
-import {Teddy} from './mascot'
+import {Assistant,Ribbon} from './assistant'
+import {ReplyOrb} from './neural'
 import {Amount,Dialog,Editor} from './editor'
 import {askText,confirmAction} from './questions'
 import {api,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
@@ -292,11 +292,11 @@ export function App(){
  const home=tab==='Today'
  const currentTab=home&&!dayOpen?'Tasky':tab
  const newItemButton=<button className="white add" aria-label={'New '+addType.toLowerCase()} onClick={()=>create(addType)}><Plus/><span>New {addType.toLowerCase()}</span></button>
- if(!ready)return <div className="loading"><Orb/> Opening Taskify</div>
+ if(!ready)return <div className="loading"><ReplyOrb phase="thinking"/> Opening Taskify</div>
  return <>{side&&<div className="scrim" onClick={()=>expand(false)}/>}<aside id="plannerMenu" ref={menu} aria-label="Planner navigation" role={side?'dialog':undefined} aria-modal={side||undefined} className={side?'visible':''}>
  <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/>Taskify<button className="icon mobile" aria-label="Close menu" onClick={()=>expand(false)}><X/></button></div>
  <button className="search" onClick={()=>{expand(false);open('Search')}}><Search/> Search <kbd>Ctrl K</kbd></button>
- <nav><button className={currentTab==='Tasky'?'active':''} onClick={()=>go('Tasky')}><Orb/>Tasky</button>{nav.map(([title,Icon])=><button key={title} className={currentTab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/>{title}{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
+ <nav><button className={currentTab==='Tasky'?'active':''} onClick={()=>go('Tasky')}><MessagesSquare/>Tasky</button>{nav.map(([title,Icon])=><button key={title} className={currentTab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/>{title}{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
  <div className="caption">Groups<button className="icon" title="Add group" aria-label="Add group" onClick={addGroup}><Plus/></button></div><nav className="groups">{p.groups.map(g=><button key={g} className={group===g?'active':''} onClick={()=>go('Tasks',g)}><i style={{background:groupColour(g)}}/>{g}<span>{items.filter(i=>i.group===g&&!done(i,today)).length||''}</span></button>)}</nav>
  <div className="foot"><button onClick={()=>{expand(false);open('Settings')}}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||'My planner'}</b><small>{signed?'Local account':demo?'Demo workspace':'On this device'}</small></div><Settings/></button></div>
  </aside>
@@ -309,11 +309,11 @@ export function App(){
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}
  </Assistant>
- {!!cheer&&(!home||dayOpen)&&<div className="taskyCheer" key={cheer} role="status" aria-label="Task complete"><Teddy mood="cheer"/></div>}
+ {!!cheer&&(!home||dayOpen)&&<div className="taskyCheer" key={cheer} role="status"><CheckCircle2/> Task complete</div>}
  {!home&&<>
   <div className="title"><div><p>{homeDay(today)}</p><h1>{group||tab}</h1></div>{newItemButton}</div>
   {content()}
-  <button className="floatAI desk" onClick={()=>go('Tasky')}><Orb/>Ask Tasky</button>
+  <button className="floatAI desk" onClick={()=>go('Tasky')}><MessagesSquare/>Ask Tasky</button>
   <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
  </>}
  </div></main>

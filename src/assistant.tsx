@@ -1,16 +1,26 @@
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
-import {TaskyIcon,Teddy} from './mascot'
+import {Teddy} from './mascot'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Eraser,BrainCircuit,Wallet} from 'lucide-react'
 import {formatDay,gbp,planSchema,type Plan} from '../shared/planner'
 import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
-import {NeuralCorner} from './neural'
+import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
 import {api,localAI,standalone} from './device'
 import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
-export const Orb=TaskyIcon
+// Restart the deadline on each edit without restarting the animation on every key.
+function useRecent(value:unknown,duration:number){
+ const [recent,setRecent]=useState(false)
+ useLayoutEffect(()=>{
+  setRecent(!!value)
+  if(!value)return
+  const timer=window.setTimeout(()=>setRecent(false),duration)
+  return ()=>clearTimeout(timer)
+ },[value,duration])
+ return recent
+}
 const waves=Array.from({length:86},(_,i)=>{
  const f=i/85
  return <path key={i} d={`M -5 ${195-f*90} C 110 ${200-f*150} 143 ${150+f*62} 247 ${124+f*50} S 399 ${5+f*100} 490 ${36+f*55} S 649 ${170-f*192} 811 ${33+f*85}`} opacity={.13+.44*(Math.cos(i*.063)**2)}/>
@@ -29,19 +39,15 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
  const [lastQuestion,question]=useState('')
  const [polish,setPolish]=useState(false)
  const [alarms,setAlarms]=useState<string[]>([])
- const [response,setResponse]=useState<'idle'|'thinking'|'reply'>('idle')
+ const [tone,setTone]=useState<ReplyTone>('reply')
  const last=messages.at(-1)
- useEffect(()=>{
-  if(!last){setResponse('idle');return}
-  if(busy||last.me){setResponse('thinking');return}
-  // Local replies often arrive in the same render as the question.
-  // React to them without holding back the text or keyboard input.
-  setResponse('thinking')
-  const answer=window.setTimeout(()=>setResponse('reply'),430)
-  const settle=window.setTimeout(()=>setResponse('idle'),1450)
-  return ()=>{clearTimeout(answer);clearTimeout(settle)}
- },[last,busy])
- const mood=cheering?'cheer':busy?'thinking':listening||prompt.trim()?'listening':response
+ const typing=useRecent(prompt,1150)
+ // A local command and its answer can arrive together. Animate both without
+ // delaying the reply or locking the composer. Slow calls stay pending until done.
+ const sending=useRecent(messages.findLast(m=>m.me),520)
+ const replying=useRecent(last?.me?undefined:last,2000)
+ const mood=cheering?'cheer':sending?'send':busy?'thinking':listening||typing?'listening':replying?'reply':'idle'
+ const phase=busy||!replying?'idle':sending?'thinking':tone
  const memorySize=p.memory.length+(p.projects?.length||0)+(p.openTopics?.length||0)+(lastTasks(p).length?1:0)
  const nextPlan=React.useMemo(()=>{
   const project=activeProjects(p)[0]
@@ -102,11 +108,14 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    root?.style.removeProperty('--visible-height')
   }
  },[active])
- const add=(text:string,me=false,omit=false)=>log(prev=>appendTurn(prev,{text,me,omit}))
+ const add=(text:string,me=false,omit=false,reaction:ReplyTone='reply')=>{
+  if(!me)setTone(reaction)
+  log(prev=>appendTurn(prev,{text,me,omit}))
+ }
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
  async function apply(){
   if(!proposal||busy)return
-  if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.');return}
+  if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){
@@ -115,7 +124,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':'Saved in Taskify.')
-   offer(undefined);question('');add(saved,false,true);count({reply:true})
+   offer(undefined);question('');add(saved,false,true,'saved');count({reply:true})
   }
   wait(false)
  }
@@ -148,7 +157,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   }
   setPolish(pl)
   if(proposal&&snapshot.current!==p&&!shortcut){
-   ask('');add('Your plan has changed. Please ask again so I can check the latest details.');return
+   ask('');add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return
   }
   wait(true);let r:Reply|null=planned??(proposal&&!shortcut?revise(q,proposal,new Date(),p):null)
   try{
@@ -176,7 +185,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
     log(prev=>({...prev,messages:prev.messages.map((m,i)=>i===prev.messages.length-1?{...m,omit:true}:m)}))
    }
    add(r.text,false,privateTurn||!!planned||!!r.dialog||!!r.follow||!!r.change?.memory||!!r.change?.topic);count({reply:true})
-  }catch{add('I could not validate the details. Nothing has been saved. Try a shorter title and a time such as 08:15.')}
+  }catch{add('I could not validate the details. Nothing has been saved. Try a shorter title and a time such as 08:15.',false,false,'warning')}
   finally{wait(false)}
  }
  async function mic(){
@@ -200,9 +209,9 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
  return <section ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
-    <div className={messages.length?'docked':'welcome'}>
-     <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen}/></div>
-     {!messages.length&&<><h1>{greeting}</h1>
+    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen}/></div>
+    {!messages.length&&<div className="welcome">
+     <h1>{greeting}</h1>
      {openDraft?<div className="resume">
       <button className="soft" onClick={()=>add(lastQuestion||'Review your draft.',false,true)}>
        {polish?'Wróć do planowania':'Continue planning'}
@@ -211,15 +220,15 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
      </div>:nextPlan?<button className="nextPlan" onClick={()=>openGroup(nextPlan.task.group)}>
        <small>{nextPlan.title} · {formatDay(nextPlan.task.date)}</small>
        <span>{nextPlan.task.title}</span>
-      </button>:<p>How can I help today?</p>}</>}
-    </div>
+      </button>:<p>How can I help today?</p>}
+    </div>}
     {messages.length>0&&<div className="thread" ref={scroll} role="log" aria-label="Tasky conversation" aria-live="polite">
      <div className="transcript">
       {messages.map((m,i)=>m.me
        ?<div className="myMessage" key={i}>{m.text}</div>
-       :<div className="taskyMessage" key={i}><Orb/><div>{m.text}</div></div>)}
+       :<div className="taskyMessage" key={i}><ReplyOrb phase={m===last?phase:'idle'}/><div>{m.text}</div></div>)}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
-      {busy&&<div className="taskyMessage pending"><Orb/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
       {(dialog||suggestions)&&!busy&&<div className="replyOptions">
        {choices?.map(choice=><button key={choice} className="soft" onClick={()=>run(choice)}>{choice}</button>)}
        {dialog&&dialog.stage!=='offer'&&<button className="link" onClick={()=>run(dialog.pl?'Anuluj':'Cancel',true)}>{dialog.pl?'Anuluj':'Cancel'}</button>}
@@ -252,7 +261,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
     }}>
      <NeuralCorner/>
      <div className="composerTop">
-      <Orb/><strong>Tasky</strong><span className="modelStatus" title={mode}>{mode}</span>
+      <strong>Tasky</strong><span className="modelStatus" title={mode}>{mode}</span>
       <div className="composerTools">
        <button className="memoryButton" type="button" aria-label="Tasky memory" title="View and edit Tasky memory" onClick={openMemory}>
         <BrainCircuit/><span>Memory</span>{!!memorySize&&<b>{memorySize}</b>}

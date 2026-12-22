@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
-import {pose,renderTeddy} from '../src/teddy.ts'
+import {gestureSeconds,pickGesture,pose,renderTeddy} from '../src/teddy.ts'
 
 test('Tasky looks up to think, follows typing and ends a celebration at rest',()=>{
  assert.ok(pose('thinking',.44).gazeY<0)
@@ -10,6 +10,31 @@ test('Tasky looks up to think, follows typing and ends a celebration at rest',()
  assert.ok(pose('cheer',.74).jump>0)
  assert.ok(pose('cheer',1.9).jump<.001)
  assert.equal(pose('idle',0).jump,0)
+})
+
+test('Tasky looks down the input line, then springs up and lands when a message leaves',()=>{
+ const left=pose('listening',.8),right=pose('listening',.3)
+ assert.ok(left.gazeX<right.gazeX&&right.gazeX<0)
+ assert.ok(left.pitch>0&&left.gazeY>0)
+ const send=pose('send',.25)
+ assert.ok(send.jump>20&&send.lift>0&&send.pitch<0)
+ assert.ok(pose('send',.52).jump<.001)
+})
+
+test('idle gestures are distinct, finish at rest and never repeat immediately',()=>{
+ const rest=pose('idle',0)
+ const poses=new Set()
+ for(const name of ['look','tilt','stretch','doze']){
+  const mid=pose('idle',gestureSeconds/2,0,name)
+  assert.notDeepEqual(mid,rest)
+  poses.add(JSON.stringify(mid))
+  for(const [key,value] of Object.entries(pose('idle',gestureSeconds,0,name))){
+   assert.ok(Math.abs(value-rest[key])<.001,key)
+  }
+  assert.notEqual(pickGesture(name),name)
+  assert.deepEqual(pose('thinking',.5,0,name),pose('thinking',.5))
+ }
+ assert.equal(poses.size,4)
 })
 
 test('the animated face blinks on the visor without changing the original plush texture',async()=>{

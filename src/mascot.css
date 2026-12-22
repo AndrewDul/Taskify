@@ -1,43 +1,31 @@
-.chatPane {
-  --bear:clamp(122px,min(24dvh,45vw),218px);
-  --corner:clamp(62px,9dvh,84px);
-  --face-offset:44px;
-}
-.orb.taskyIcon,.taskyAvatar img.orb.plush {
-  object-fit:contain;background:none;box-shadow:none;border-radius:0;
-}
-.orb.taskyIcon {filter:drop-shadow(0 2px 3px #0005)}
+/* One seated character, anchored to the glass even as the input grows. */
+.chatPane {--corner:clamp(66px,9dvh,84px)}
 .taskyAvatar {
-  position:absolute;left:50%;top:calc(50% - var(--face-offset));z-index:2;
-  width:var(--bear);aspect-ratio:1;margin:0;pointer-events:none;translate:-50% -50%;
-  transition-property:top,left,width;transition-duration:.59s;transition-timing-function:cubic-bezier(.24,.77,.18,1);
+  position:absolute;right:24px;bottom:calc(-1 * var(--reveal));z-index:2;
+  width:var(--corner);aspect-ratio:1;pointer-events:none;
 }
 .taskyAvatar::before {
-  inset:0 -6%;background:radial-gradient(ellipse,#ffffff18,#e6e6e608 53%,transparent 72%);
+  content:'';position:absolute;inset:0 -6%;background:radial-gradient(ellipse,#ffffff12,transparent 72%);
 }
-.welcome {padding-top:calc(var(--bear) + 28px)}
-.docked .taskyAvatar {
-  top:calc(100% - var(--corner)/2 - 4px);left:calc(100% - var(--corner)/2 - 19px);
-  width:var(--corner);
-}
-.docked .taskyAvatar::before {opacity:.45;animation:none}
 .thread .transcript {padding-bottom:calc(var(--corner) + 16px)}
 .teddy {position:relative;width:100%;height:100%;isolation:isolate;pointer-events:none}
 .teddy::before {
   content:'';position:absolute;inset:87% 7% -4%;
   background:radial-gradient(ellipse,#000a,transparent 66%);z-index:-1;
 }
-.teddy canvas,.taskyAvatar .teddy img.orb.plush,.taskyCheer img.orb.plush {
+.teddy canvas,.teddy img.plush {
   position:absolute;inset:0;width:100%;height:100%;border-radius:0;box-shadow:none;background:none;
 }
 .teddy canvas {opacity:0}
 .taskyCheer {
   pointer-events:none;position:fixed;bottom:calc(70px + env(safe-area-inset-bottom));
-  right:clamp(18px,4vw,58px);width:clamp(88px,11vw,114px);aspect-ratio:1;
-  z-index:8;animation:showCheer 1.9s ease both;filter:drop-shadow(0 5px 14px #0006);
+  right:clamp(18px,4vw,58px);display:flex;align-items:center;gap:8px;
+  font-size:13px;padding:10px 14px;background:#202123;border:1px solid var(--glass-edge);
+  border-radius:24px;z-index:8;animation:showCheer 1.9s ease both;box-shadow:0 5px 14px #0006;
 }
+.taskyCheer svg {color:#a4e3c2}
 .thought {
-  position:absolute;top:-8%;left:68%;display:flex;gap:3px;padding:5px 7px;
+  position:absolute;top:-8%;right:70%;display:flex;gap:3px;padding:5px 7px;
   border-radius:20px;background:#1a1a1ae6;border:1px solid #ffffff38;
 }
 .thought i {width:4px;height:4px;border-radius:50%;background:#fff;animation:ponder 1s infinite}
@@ -54,24 +42,43 @@
 @keyframes ponder {0%,70%,100% {opacity:.5;translate:0} 34% {opacity:1;translate:0 -2px}}
 @keyframes showCheer {0%,100% {opacity:0;translate:0 12px} 13%,84% {opacity:1;translate:0}}
 @keyframes twinkle {0%,100% {scale:0;rotate:0deg} 50% {scale:1;rotate:35deg}}
-@media(max-width:720px){
-  .chatPane {--corner:58px;--face-offset:40px}
-  .docked .taskyAvatar {left:calc(100% - var(--corner)/2 - 10px)}
+/* Only the live reply has a travelling signal. History stays silver and still. */
+.replyOrb {
+  display:inline-grid;flex:none;width:26px;height:26px;border-radius:50%;place-items:center;
+  color:#d7deea;transition:color .36s ease;
+  background:radial-gradient(circle at 34% 21%,#ffffff32,transparent 56%),
+    radial-gradient(circle at 51% 44%,#191b22 29%,#10121ad9 58%,transparent 78%),currentColor;
+  box-shadow:inset 0 0 0 .8px #e5eeff86,inset 0 -2px 4px #05070fc4,0 0 9px #ccdfff17;
 }
-@media(max-height:590px){.chatPane {--bear:76px;--corner:44px;--face-offset:31px}}
-.home.typing .chatPane {--bear:64px;--corner:42px;--face-offset:21px}
-.home.typing .welcome {padding-top:calc(var(--bear) + 15px)}
-.chatPane:has(.resume) {--face-offset:64px}
-@media(max-height:590px) {
-  .chatPane:has(.resume) {--face-offset:45px}
+.replyOrb svg {width:100%;height:100%;overflow:visible}
+.replyOrb[data-phase="thinking"] {color:#bcafff}
+.replyOrb[data-phase="reply"] {color:#88dcfa}
+.replyOrb[data-phase="saved"] {color:#97e9c1}
+.replyOrb[data-phase="warning"] {color:#ffcc8b}
+.replyOrb:not([data-phase="idle"]) {
+  box-shadow:inset 0 0 0 1px currentColor,inset 0 0 8px color-mix(in srgb,currentColor 48%,transparent),
+    0 0 13px color-mix(in srgb,currentColor 32%,transparent);
+}
+.replyOrb[data-phase="thinking"] svg {animation:orbBreath 1.15s ease-in-out infinite alternate}
+.replyPulse {stroke-dasharray:9 91;filter:drop-shadow(0 0 2px currentColor);animation:pulsePath 1.35s linear infinite}
+.replyOrb[data-phase="reply"] .replyPulse {animation-duration:.84s;animation-direction:reverse}
+@keyframes orbBreath {from{opacity:.72;transform:scale(.88) rotate(-5deg)}to{opacity:1;transform:scale(1) rotate(5deg)}}
+@media(max-width:720px){
+  .chatPane {--corner:60px}
+  .taskyAvatar {right:13px}
+  .replyOrb {width:23px;height:23px;margin-top:1px}
+}
+@media(max-height:590px){
+  .chatPane {--corner:46px}
   .welcome .resume {margin-top:4px}
 }
+.home.typing .chatPane {--corner:44px}
 @media(max-height:450px){
-  .chatPane,.home.typing .chatPane {--bear:48px;--corner:36px;--face-offset:0px}
-  .welcome h1,.welcome .nextPlan {display:none}
-  .chatPane:has(.resume) .taskyAvatar {display:none}
-  .welcome:has(.resume) {padding:4px}
+  .chatPane,.home.typing .chatPane {--corner:36px}
+  .welcome:has(.resume) h1 {display:none}
+  .welcome:has(.resume) {padding-right:54px}
 }
 @media(prefers-reduced-motion:reduce) {
-  .taskyAvatar,.taskyAvatar::before,.taskyCheer,.teddy * {transition:none;animation:none}
+  .taskyCheer,.teddy *,.replyOrb,.replyOrb[data-phase] svg,.replyPulse {transition:none;animation:none}
+  .replyPulse {display:none}
 }

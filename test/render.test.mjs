@@ -19,7 +19,10 @@ test('the offline React view renders for a demo and a blank workspace',async()=>
  assert.equal((demo.match(/aria-label="Ask Tasky"/g)||[]).length,1)
  assert.match(demo,/class="taskyAvatar"/)
  assert.match(demo,/class="teddy" data-mood="idle"/)
- assert.match(demo,/src="\/tasky.png"/)
+ assert.equal((demo.match(/<img [^>]*src="\/tasky.png"/g)||[]).length,1)
+ assert.match(demo,/class="composerTop"><strong>Tasky<\/strong>/)
+ assert.doesNotMatch(demo,/taskyIcon|class="replyOrb"/)
+ assert.match(demo,/class="taskyAvatar"><div class="teddy"[^>]*><img [^>]*src="\/tasky.png"/)
  assert.equal((demo.match(/<canvas /g)||[]).length,1)
  assert.doesNotMatch(demo,/class="mobile dock"/)
  assert.match(demo,/aria-controls="plannerMenu"/)
@@ -34,4 +37,17 @@ test('the offline React view renders for a demo and a blank workspace',async()=>
  const blank=render()
  assert.doesNotMatch(blank,/Robotics lab/)
  assert.match(blank,/Your schedule is clear/)
+})
+
+test('the neural orb only carries a travelling signal on an active response',async()=>{
+ const {outputFiles}=await build({entryPoints:['src/neural.tsx'],bundle:true,format:'cjs',packages:'external',platform:'node',write:false})
+ const target={exports:{}}
+ new Function('module','exports','require',outputFiles[0].text)(target,target.exports,createRequire(import.meta.url))
+ for(const phase of ['idle','thinking','reply','saved','warning']){
+  const orb=renderToStaticMarkup(createElement(target.exports.ReplyOrb,{phase}))
+  assert.ok(orb.includes('data-phase="'+phase+'"'))
+  assert.match(orb,/aria-hidden="true"/)
+  assert.equal(orb.includes('class="replyPulse"'),phase!=='idle')
+  assert.doesNotMatch(orb,/tasky.png|<canvas/)
+ }
 })
