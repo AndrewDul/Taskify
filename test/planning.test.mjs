@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {blank,empty,fit,ics,nextAlerts,occurs,planSchema,report,sample,shift} from '../shared/planner.ts'
+import {calendarItems,blank,empty,fit,ics,nextAlerts,occurs,planSchema,report,sample,shift} from '../shared/planner.ts'
 import {context,decode,merge,revise,talk} from '../shared/tasky.ts'
 
 const date='2026-12-21',now=new Date(date+'T17:00:00')
@@ -19,6 +19,7 @@ test('a Polish morning routine needs consent and keeps a single day',()=>{
  assert.equal(list[1].title,'Private reminder')
  assert.ok(!JSON.stringify(context(saved)).includes('leki'))
  assert.ok(!ics(saved.items[1]).includes('leki'))
+ assert.deepEqual(calendarItems(saved).map(i=>i.title),['śniadanie','wyjście do pracy'])
  assert.equal(planSchema.safeParse({...saved,health:false}).success,false)
 })
 test('follow-up time, edit and cancellation',()=>{

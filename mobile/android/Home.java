@@ -16,6 +16,7 @@ import org.json.*;
 
 public final class Home extends Activity {
     private WebView web;
+    private Diary diary;
     private JSONArray pending;
     private boolean returning;
     private void note(String text) {
@@ -44,6 +45,7 @@ public final class Home extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants) {
         super.onRequestPermissionsResult(code,names,grants);
+        if(code==8){diary.pick();return;}
         if(code!=7)return;
         if(grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED && pending!=null) enable(pending);
         else note("Notifications off. Reminders stay in Taskify.");
@@ -53,6 +55,9 @@ public final class Home extends Activity {
         try {
             JSONObject msg=new JSONObject(data);
             switch(msg.getString("action")) {
+                case "link": diary.choose(msg.getJSONArray("value")); break;
+                case "mirror": diary.sync(msg.getJSONArray("value"),false); break;
+                case "unlink": diary.disconnect(); break;
                 case "calendar": calendar(msg.getJSONObject("value")); break;
                 case "clock":
                     LocalTime time=LocalTime.parse(msg.getString("value"));
@@ -75,7 +80,7 @@ public final class Home extends Activity {
     }
     public final class Bridge {
         @JavascriptInterface public void send(final String message) {
-            if(message!=null && message.length()<100000)runOnUiThread(()->handle(message));
+            if(message!=null && message.length()<2000000)runOnUiThread(()->handle(message));
         }
     }
     @Override protected void onResume() {
@@ -88,6 +93,7 @@ public final class Home extends Activity {
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        diary=new Diary(this);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(12,12,14));
         setContentView(web);
@@ -113,6 +119,7 @@ public final class Home extends Activity {
     }
     @Override protected void onDestroy() {
         web.removeJavascriptInterface("TaskifyBridge");
+        diary.close();
         web.destroy();
         super.onDestroy();
     }

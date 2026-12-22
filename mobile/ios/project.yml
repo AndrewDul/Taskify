@@ -26,5 +26,6 @@ targets:
         CFBundleDisplayName: Taskify
         UILaunchScreen: {}
         NSAlarmKitUsageDescription: Ring at the times you choose for alarms in Taskify.
+        NSCalendarsFullAccessUsageDescription: Update only the calendar entries linked to your Taskify plans.
         NSCalendarsWriteOnlyAccessUsageDescription: Add events you choose to your calendar.
         UIUserInterfaceStyle: Dark

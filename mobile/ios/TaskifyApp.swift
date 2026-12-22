@@ -89,10 +89,10 @@ final class Planner: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKN
     }
     func userContentController(_ handler: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let string = message.body as? String,
-              let data = string.data(using: .utf8), data.count < 100000,
+              let data = string.data(using: .utf8), data.count < 2000000,
               let body = try? JSONSerialization.jsonObject(with: data) as? [String:Any],
               let action = body["action"] as? String else { return }
-        if let list = body["value"] as? [[String:Any]], let raw = try? JSONSerialization.data(withJSONObject: list),
+        if (action == "sync" || action == "enable"), let list = body["value"] as? [[String:Any]], let raw = try? JSONSerialization.data(withJSONObject: list),
            let rows = try? JSONDecoder().decode([Entry].self, from: raw) { entries = rows }
         Task { @MainActor in
             switch action {
@@ -109,6 +109,24 @@ final class Planner: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKN
             case "disable":
                 prefs.set(false, forKey: "ring")
                 prefs.set(false, forKey: "notify")
+            case "link", "mirror":
+                guard let rows = body["value"] as? [[String:String]] else { return }
+                if action == "link" {
+                    do {
+                        guard try await store.requestFullAccessToEvents(), let calendar = store.defaultCalendarForNewEvents else {
+                            note("No writable calendar. Use the individual calendar button.")
+                            return
+                        }
+                        prefs.set(calendar.calendarIdentifier, forKey: "diary")
+                        note("Linked to " + calendar.title + ". Edit linked events in Taskify.")
+                    } catch { note("No calendar access. Use the individual calendar button."); return }
+                }
+                syncEvents(rows)
+                return
+            case "unlink":
+                prefs.removeObject(forKey: "diary")
+                note("Updates stopped. Existing copies stay in Calendar.")
+                return
             case "calendar":
                 if let event = body["value"] as? [String:String] { edit(event) }
                 return
@@ -175,12 +193,51 @@ final class Planner: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKN
         prefs.set(ids, forKey: "wakeIDs")
     }
 
-    func edit(_ row: [String:String]) {
+    private func syncEvents(_ rows: [[String:String]]) {
+        guard let id = prefs.string(forKey: "diary") else { return }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+              let calendar = store.calendar(withIdentifier: id), calendar.allowsContentModifications else {
+            note("Calendar sync paused. Check calendar access.")
+            return
+        }
+        let key = "taskifyLinks-" + id
+        let links = prefs.dictionary(forKey: key) as? [String:String] ?? [:]
+        let kept = Set(rows.compactMap { $0["id"] })
+        var updated = links
+        do {
+            for row in rows {
+                guard let item = row["id"], let url = URL(string: "taskify://item/" + item) else { continue }
+                let event: EKEvent
+                if let old = links[item], let previous = store.event(withIdentifier: old),
+                   previous.calendar.calendarIdentifier == id, previous.url == url {
+                    event = previous
+                } else {
+                    event = EKEvent(eventStore: store)
+                    event.calendar = calendar
+                    event.url = url
+                }
+                guard configure(event, row) else { continue }
+                if event.hasChanges { try store.save(event, span: .futureEvents) }
+                updated[item] = event.eventIdentifier
+                prefs.set(updated, forKey: key)
+            }
+            for (item,old) in links where !kept.contains(item) {
+                if let event = store.event(withIdentifier: old), event.calendar.calendarIdentifier == id,
+                   event.url?.absoluteString == "taskify://item/" + item {
+                    try store.remove(event, span: .futureEvents)
+                }
+                updated.removeValue(forKey: item)
+                prefs.set(updated, forKey: key)
+            }
+        } catch { note("Calendar updates incomplete. Check your calendar settings.") }
+    }
+
+    private func configure(_ event: EKEvent, _ row: [String:String]) -> Bool {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        guard let start = format.date(from: row["start"] ?? ""), let end = format.date(from: row["stop"] ?? "") else { return }
-        let event = EKEvent(eventStore: store)
+        guard let start = format.date(from: row["start"] ?? ""), let end = format.date(from: row["stop"] ?? "") else { return false }
+        event.recurrenceRules = nil
         event.title = row["title"]
         event.startDate = start
         event.endDate = end
@@ -196,6 +253,12 @@ final class Planner: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKN
             event.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: frequency, interval: 1, daysOfTheWeek: days,
                 daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: limit))
         }
+        return true
+    }
+
+    func edit(_ row: [String:String]) {
+        let event = EKEvent(eventStore: store)
+        guard configure(event, row) else { return }
         let editor = EKEventEditViewController()
         editor.eventStore = store
         editor.event = event

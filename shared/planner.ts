@@ -108,6 +108,10 @@ export function eventData(i:Item){
  const rule=rules[i.repeat]
  return {title:i.kind==='Medication'?'Private reminder':i.title,start,stop,rrule:rule&&'RRULE:'+rule+(i.end?';UNTIL='+compact(i.end)+'T235959':'')}
 }
+export function calendarItems(p:Plan){
+ return p.items.filter(i=>['Task','Habit','Study','Event'].includes(i.kind)&&i.time)
+  .map(i=>({id:i.id,...eventData(i)}))
+}
 export function ics(i:Item){
  const {title,start,stop,rrule}=eventData(i)
  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Taskify//Planner//EN','BEGIN:VEVENT','UID:'+i.id+'@taskify.local','DTSTAMP:'+compact(new Date().toISOString().slice(0,19))+'Z','DTSTART:'+compact(start),'DTEND:'+compact(stop),rrule,'SUMMARY:'+title.replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/[,;]/g,'\\$&'),...(i.remind?['BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:Taskify reminder','END:VALARM']:[]),'END:VEVENT','END:VCALENDAR',''].filter((v,j,a)=>v||j===a.length-1).join('\r\n')

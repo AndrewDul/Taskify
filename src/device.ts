@@ -1,4 +1,4 @@
-import {eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
+import {calendarItems,eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
 import {decode,instructions,context} from '../shared/tasky'
 declare global {
  interface Window {
@@ -66,7 +66,7 @@ export async function disablePush(signed:boolean){
  if(!standalone&&'serviceWorker' in navigator)await (await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription())?.unsubscribe()
 }
 export async function refresh(p:Plan,signed:boolean){
- if(native){sendDevice('sync',nextAlerts(p));return}
+ if(native){sendDevice('sync',nextAlerts(p));sendDevice('mirror',calendarItems(p));return}
  if(!signed||!localStorage.pushOn||!('serviceWorker' in navigator))return
  const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
  if(sub)await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at})

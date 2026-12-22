@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeft,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sparkles,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
-import {blank,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,report,sample,scheduled,shift} from '../shared/planner'
+import {blank,calendarItems,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,report,sample,scheduled,shift} from '../shared/planner'
 import {merge} from '../shared/tasky'
 import {Assistant,Orb,Ribbon} from './assistant'
 import {Amount,Dialog,Editor} from './editor'
@@ -196,6 +196,10 @@ export function App(){
    {standalone&&!native?<small>Open Launch-Taskify.cmd for device notifications, installation and account access.</small>:<div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> Enable alerts</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return 'Alerts disabled here.'})}>Disable</button>
    {native?<button className="soft" onClick={()=>sendDevice('alarms')}>Alarm permission</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> Install Taskify</button>}</div>}
    <div className="hint">{native?'Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.':localStorage.pushOn?'Push subscription saved on this browser.':localStorage.foreground?'Foreground notifications only.':'In-app reminders only. Sign in for background push. On iPhone install Taskify first.'}</div>
+   {native&&<><b>Phone calendar</b><div className="hint">One-way updates for timed tasks, events, study and habits. Edits and deletions in Taskify update those calendar copies. Your calendar provider may sync these titles to its cloud. Alarms and private reminders are excluded.</div><div className="line wrap">
+    <button className="soft" onClick={()=>{if(demo)return flash('Start an empty planner first to avoid copying demo data.');if(confirm('Allow calendar access to keep timed entries updated? New entries will also sync.'))sendDevice('link',calendarItems(p))}}>Link calendar</button>
+    <button className="soft" onClick={()=>sendDevice('unlink')}>Stop updates</button>
+   </div></>}
    {switchLine('Private medication reminders',p.health,async()=>{
     if(p.health&&items.some(i=>i.kind==='Medication')){if(!confirm('Revoke consent and remove all medication reminders?'))return}
     if(!p.health&&!confirm('I explicitly agree to Taskify storing my private reminder schedule here. Guest data is unencrypted. I can withdraw this in Settings. Do not enter prescriptions in chat. Continue?'))return
