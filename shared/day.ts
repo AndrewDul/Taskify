@@ -1,5 +1,5 @@
 import {hasRule} from './feedback.ts'
-import {blank,busyIntervals,dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
+import {ordered,windowFor,blank,busyIntervals,dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
 import {activeMemory,clean,eligible,preferredStart,preferredTime,sensitiveText} from './memory.ts'
 import type {Reply} from './tasky.ts'
 
@@ -40,7 +40,8 @@ export function suggestTask(p:Plan,now=new Date(),pulse?:Pulse,limit=pace(pulse)
  const available=Math.max(0,Math.min(limit,1440-start))
  const busy=busyIntervals(p,today)
  const remaining=busy.reduce((n,i)=>i.end<=start?n:Math.max(0,Math.min(n,i.start-start)),available)
- const candidates=p.items.filter(i=>eligible(i)&&!done(i,i.date)&&i.date<=today&&
+ const finished=new Set(p.items.filter(i=>done(i,i.date)).map(i=>i.id))
+ const candidates=p.items.filter(i=>eligible(i)&&(!i.after||finished.has(i.after))&&!done(i,i.date)&&i.date<=today&&
   (!i.time||i.date<today||minutes(i.time)+i.duration<=start))
  const priority=order(p,today,pulse)
  const score=(i:Item)=>(i.duration>remaining?100:0)+priority(i)+Math.min(i.duration,120)/30
@@ -59,11 +60,13 @@ export function balancedDay(p:Plan,now:Date,day:string,pl:boolean,pulse?:Pulse):
  const items:Item[]=[]
  const light=pace(pulse)===10
  let long=false
- for(const task of queue.slice(0,40)){
+ for(const task of ordered(queue).slice(0,40)){
   const period=preferredTime(notes,task.kind==='Study'?'study':'work')
   const buffer=light||long||effort(task)===2?15:5
-  const trial={...p,items:p.items.concat(items)}
-  const at=(from:number)=>freeSlots(trial,day,Math.max(from,start),1260,task.duration,1,buffer)[0]
+  const trial={...p,items:[...items,...p.items.filter(i=>!items.some(v=>v.id===i.id))]}
+  const window=windowFor(trial.items,task,day,Math.max(p.rest||0,buffer))
+  if(!window)continue
+  const at=(from:number)=>freeSlots(trial,day,Math.max(from,start,window.start),Math.min(window.end,1260),task.duration,1,buffer)[0]
   const time=at(preferredStart(period))||at(480)
   if(!time)continue
   items.push({...task,time})
@@ -99,7 +102,7 @@ export function focusPlan(raw:string,p:Plan,now:Date,pulse?:Pulse):Reply|undefin
   return balancedDay(p,now,day,pl,current)
  const m=text.match(/^(?:zaplanuj|rozloz|plan|schedule) (\d+) min\w* (?:nauki|pracy nad|study|work on) (.+?)(?: (?:jutro|tomorrow|dzis|today))? (?:z przerwami|with breaks)(?: (?:po|of) (\d+) min\w*)?$/)
  if(!m||sensitiveText(m[2]))return
- const total=+m[1],block=pace(current),gap=Number(m[3]??(block===10?10:5))
+ const total=+m[1],block=pace(current),gap=Math.max(p.rest||0,Number(m[3]??(block===10?10:5)))
  const offset=s.length-text.length+text.match(/^.*? min\w* (?:nauki|pracy nad|study|work on) /)![0].length
  const subject=raw.slice(offset,offset+m[2].length)
  if(!total||total>block*15||!gap||gap>60||subject.length>120||/\d+[:.]\d+|\b(?:od|from|at|o) \d+/.test(m[2]))
@@ -125,9 +128,11 @@ export function replan(p:Plan,now=new Date(),delay=0,pl=false):Reply{
  const tasks=p.items.filter(i=>eligible(i)&&!done(i,today)&&i.date===today&&(!i.time||minutes(i.time)<from))
   .sort((a,b)=>rank(a)-rank(b)||a.time.localeCompare(b.time)).slice(0,15)
  const items:Item[]=[]
- for(const task of tasks){
+ for(const task of ordered(tasks)){
   const trial={...p,items:[...p.items.filter(i=>i!==task&&!items.some(done=>done.id===i.id)),...items]}
-  const slot=freeSlots(trial,today,from,1260,task.duration,1,5)[0]
+  const window=windowFor(trial.items,task,today,Math.max(p.rest||0,5))
+  if(!window)continue
+  const slot=freeSlots(trial,today,Math.max(from,window.start),Math.min(1260,window.end),task.duration,1,5)[0]
   if(slot)items.push({...task,time:slot})
  }
  const kept=tasks.length-items.length

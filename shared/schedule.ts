@@ -1,4 +1,4 @@
-import {dateKey,done,minutes,occurs,scheduled,shift,type Item,type Plan} from './planner.ts'
+import {windowFor,dateKey,done,minutes,occurs,scheduled,shift,type Item,type Plan} from './planner.ts'
 
 export const horizon=90
 const active=(item:Item,date:string)=>occurs(item,date)&&!done(item,date)
@@ -78,8 +78,16 @@ export function itemIssue(i:Item,old?:Item,now=new Date(),pl=false){
 }
 export function planIssue(base:Plan,next:Plan,now=new Date()){
  const previous=new Map(base.items.map(i=>[i.id,i]))
+ const moved=new Set(next.items.filter(i=>{
+  const old=previous.get(i.id)
+  return !old||!sameSchedule(old,i)||old.duration!==i.duration||old.after!==i.after
+ }).map(i=>i.id))
  for(const item of next.items){
   const old=previous.get(item.id)
+  if(item.after&&item.time&&!done(item,item.date)&&(moved.has(item.id)||moved.has(item.after))){
+   const window=windowFor(next.items,item,item.date,next.rest||0)
+   if(!window||minutes(item.time)<window.start)return 'Check the order of dependent tasks.'
+  }
   if(old&&sameSchedule(old,item)&&old.remind===item.remind&&old.value===item.value&&old.bill===item.bill)continue
   const issue=itemIssue(item,old,now)
   if(issue)return issue

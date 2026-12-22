@@ -23,7 +23,7 @@ const group=label(42)
 const flag=z.optional(z.literal(true))
 const days=z.array(day).check(z.maxLength(4000))
 export const itemSchema=z.object({
- id:z.uuid(),kind:z.enum(kinds),title:label(160),date:day,time:z.union([z.literal(''),time]),
+ after:z.optional(z.uuid()),id:z.uuid(),kind:z.enum(kinds),title:label(160),date:day,time:z.union([z.literal(''),time]),
  duration:integer(1,1440),group,priority:z.enum(['High','Medium','Low']),
  repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:days,
  private:flag,ring:flag,remind:z.boolean(),value:money,saved:money,notes:z.string().check(z.maxLength(1200)),
@@ -44,6 +44,23 @@ export const itemSchema=z.object({
 )
 export type Item=z.infer<typeof itemSchema>
 export type Kind=Item['kind']
+// Follow each chain once. Imported plans must also have no cycles or missing links.
+export function validOrder(items:Item[]){
+ const entries=new Map(items.map(i=>[i.id,i])),visited=new Set<string>()
+ for(const item of items){
+  const path=new Set<string>()
+  let at=item
+  while(at.after&&!visited.has(at.id)){
+   if(path.has(at.id))return false
+   path.add(at.id)
+   const first=entries.get(at.after)
+   if(!first||[first,at].some(i=>i.repeat!=='Once'||!['Study','Task'].includes(i.kind)))return false
+   at=first
+  }
+  for(const id of path)visited.add(id)
+ }
+ return true
+}
 const projectSchema=z.object({
  kind:z.enum(['Trip','Goal']),title:label(120),due:day,
  steps:z.array(z.uuid()).check(z.maxLength(15))
@@ -69,6 +86,7 @@ export const planSchema=z.object({
  lastTasks:z.optional(z.array(z.uuid()).check(z.maxLength(5))),projects:z.optional(z.array(projectSchema).check(z.maxLength(150))),
  items:z.array(itemSchema).check(z.maxLength(5000)),groups:z.array(group).check(z.maxLength(150)),income:money,costs:money,estimate:z.optional(money),
  reserve:money,focus:z.record(day,z.number().check(z.gte(0),z.lte(1e7))),health:z.boolean(),
+ travel:z.optional(integer(0,180)),rest:z.optional(integer(0,60)),
  past:z.optional(z.array(z.object({note:label(300),from:z.union([day,z.literal('')]),until:day})).check(z.maxLength(500))),
  memoryDates:z.optional(z.array(z.union([day,z.literal('')]))),
  memory:z.array(z.string().check(z.maxLength(300))),openTopics:z.optional(z.array(label(300))),
@@ -78,6 +96,7 @@ export const planSchema=z.object({
  z.refine(p=>p.learnPatterns||!p.planChoices),
  z.refine(p=>!p.memoryDates||p.memoryDates.length===p.memory.length),
  z.refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')),
+ z.refine(p=>validOrder(p.items)),
  z.refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
 )
 export type Plan=z.infer<typeof planSchema>
@@ -87,6 +106,7 @@ export function removeItem(p:Plan,id:string):Plan{
  const without=(ids:string[])=>ids.filter(key=>key!==id)
  return {...p,
   items:p.items.filter(i=>i.id!==id).map(i=>{
+   if(i.after===id)i={...i,after:undefined}
    if(i.links?.includes(id))return {...i,links:without(i.links)}
    if(i.purchase!==id)return i
    const {purchase,...expense}=i
@@ -202,12 +222,14 @@ export function busyIntervals(p:Plan,day:string,buffer=0){
   const date=shift(day,offset)
   return onDay(p,date).filter(i=>i.time&&!done(i,date)).map(i=>{
    const at=offset*1440+minutes(i.time)
-   return {start:at-buffer,end:at+i.duration+buffer,item:i,date}
+   const margin=buffer+(i.kind==='Event'?p.travel||0:0)
+   return {start:at-margin,end:at+i.duration+margin,item:i,date}
   })
  }).sort((a,b)=>a.start-b.start)
 }
 export function freeSlots(p:Plan,day:string,start:number,end:number,duration:number,count:number,buffer:number){
  if(start<0||end>1440||end<=start||duration<1||count<1||buffer<0)return []
+ buffer=Math.max(buffer,p.rest||0)
  const blocked=busyIntervals(p,day,buffer)
  const slots:string[]=[]
  let cursor=start
@@ -221,14 +243,51 @@ export function freeSlots(p:Plan,day:string,start:number,end:number,duration:num
  }
  return slots
 }
+// Keep priority order among independent tasks, placing each prerequisite first.
+export function ordered(queue:Item[]){
+ const remaining=new Map(queue.map(i=>[i.id,i])),result:Item[]=[]
+ for(const task of queue){
+  const chain:Item[]=[]
+  let at:Item|undefined=task
+  while(at&&remaining.delete(at.id)){
+   chain.push(at)
+   at=at.after?remaining.get(at.after):undefined
+  }
+  result.push(...chain.reverse())
+ }
+ return result
+}
+
+// Bound a candidate by already placed work, including overnight predecessors.
+export function windowFor(items:Item[],task:Item,date:string,gap:number){
+ let start=0,end=1440
+ if(task.after){
+  const prev=items.find(i=>i.id===task.after)
+  if(!prev)return
+  if(!done(prev,prev.date)){
+   if(!prev.time||prev.date>date)return
+   if(prev.date>=shift(date,-1))start=minutes(prev.time)+prev.duration+gap-(prev.date===date?0:1440)
+  }
+ }
+ for(const next of items){
+  if(next.after!==task.id||!next.time||done(next,next.date))continue
+  if(next.date<date)return
+  if(next.date<=shift(date,1))end=Math.min(end,minutes(next.time)-gap+(next.date===date?0:1440))
+ }
+ return {start,end}
+}
+
 export function fit(p:Plan,d:string,start=540,finish=1260){
  const items=onDay(p,d).filter(i=>!done(i,d))
- const fixed=busyIntervals(p,d).map(i=>[i.start,i.end])
+ const gap=Math.max(10,p.rest||0)
+ const fixed=busyIntervals(p,d,p.rest||0).map(i=>[i.start,i.end])
  const result:Item[]=[]
- for(const i of items.filter(i=>!i.time&&i.repeat==='Once').sort((a,b)=>rank(a)-rank(b))){
-  for(let m=start;m+i.duration<=finish;m+=5){
+ for(const i of ordered(items.filter(i=>!i.time&&i.repeat==='Once').sort((a,b)=>rank(a)-rank(b)))){
+  const window=windowFor([...result,...p.items],i,d,gap)
+  if(!window)continue
+  for(let m=Math.max(window.start,start);m+i.duration<=Math.min(finish,window.end);m+=5){
    if(fixed.some(([a,b])=>m<b&&m+i.duration>a))continue
-   fixed.push([m-10,m+i.duration+10]);result.push({...i,time:clock(m)});break
+   fixed.push([m-gap,m+i.duration+gap]);result.push({...i,time:clock(m)});break
   }
  }
  return result

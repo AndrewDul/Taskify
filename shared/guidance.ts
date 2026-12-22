@@ -1,4 +1,4 @@
-import {dateKey,shift,minutes,done,freeSlots,busyIntervals,rank,type Plan,type Item} from './planner.ts'
+import {ordered,windowFor,dateKey,shift,minutes,done,freeSlots,busyIntervals,rank,type Plan,type Item} from './planner.ts'
 import {eligible,clean,savedLength,sensitiveText} from './memory.ts'
 import {hasRule,proposeAdjustment} from './feedback.ts'
 import {choiceReport} from './choices.ts'
@@ -42,11 +42,18 @@ export function signals(p:Plan,now=new Date(),pl=true){
  const late=open.filter(i=>i.date<today)
  const due=open.filter(i=>i.date===today&&(!i.time||minutes(i.time)+i.duration<=minute))
  const demand=due.reduce((n,i)=>n+i.duration,0)
- let free=0,cursor=start
- for(const block of [...busyIntervals(p,today),{start:1260,end:1260}]){
-  free+=Math.max(0,Math.min(1260,block.start)-cursor)
-  cursor=Math.max(cursor,block.end)
+ const available=new Map<string,number>()
+ function capacityOn(day:string){
+  if(available.has(day))return available.get(day)!
+  let at=day===today?start:480,total=0
+  for(const b of [...busyIntervals(p,day,p.rest||0),{start:1260,end:1260}]){
+   total+=Math.max(0,Math.min(1260,b.start)-at)
+   at=Math.max(at,b.end)
+  }
+  available.set(day,total)
+  return total
  }
+ const free=capacityOn(today)
  const risks=(p.projects||[]).flatMap(project=>{
   if(sensitiveText(project.title)||project.due>shift(today,7))return []
   const tasks=open.filter(i=>project.steps.includes(i.id))
@@ -54,13 +61,7 @@ export function signals(p:Plan,now=new Date(),pl=true){
   const after=tasks.some(i=>i.date>project.due||i.date<today)
   const waiting=tasks.filter(i=>!i.time||i.date<today)
   let capacity=0
-  for(let d=today;d<=project.due;d=shift(d,1)){
-   let at=d===today?start:480
-   for(const b of [...busyIntervals(p,d),{start:1260,end:1260}]){
-    capacity+=Math.max(0,Math.min(1260,b.start)-at)
-    at=Math.max(at,b.end)
-   }
-  }
+  for(let d=today;d<=project.due;d=shift(d,1))capacity+=capacityOn(d)
   return after||project.due<=shift(today,1)||waiting.reduce((n,i)=>n+i.duration,0)>capacity?[{project,tasks}]:[]
  }).sort((a,b)=>a.project.due.localeCompare(b.project.due))
  const warnings:string[]=[]
@@ -72,6 +73,19 @@ export function signals(p:Plan,now=new Date(),pl=true){
  const candidates=[...new Set([...risks.flatMap(r=>r.tasks.filter(i=>!i.time||i.date<today||i.date>r.project.due)),...[...late,...due].sort((a,b)=>rank(a)-rank(b)||a.date.localeCompare(b.date))])]
  return {warnings,candidates,free,start,risks}
 }
+export function initiative(p:Plan,now:Date,pl:boolean){
+ const today=dateKey(now),hour=now.getHours(),minute=hour*60+now.getMinutes()
+ if(p.suggestions!=='on'||p.snoozeUntil&&today<p.snoozeUntil||hour<8||hour>=21)return
+ if(busyIntervals(p,today,p.rest||0).some(b=>b.start<=minute&&minute<b.end))return
+ const {warnings,candidates,risks,free}=signals(p,now,pl)
+ if(!warnings.length||!candidates.length)return
+ const late=candidates.filter(i=>i.date<today)
+ const why=risks.length?(pl?'Zbliża się termin projektu lub już minął.':'A project deadline is close or has passed.'):
+  late.length?(pl?'Zaległe zadania':'Overdue tasks')+' · '+late.length:
+  free<candidates.reduce((n,i)=>n+i.duration,0)?(pl?'Dzisiaj brakuje czasu na wszystkie zadania.':'There’s more work than time left today.'):
+  (pl?'Jedno z zadań było już kilka razy przekładane.':'One task has been postponed several times.')
+ return why+(pl?' Chcesz, żebym poszukał wolnego terminu?':' Would you like me to look for a free slot?')
+}
 export function promptLine(p:Plan,now:Date,pl:boolean){
  if(p.suggestions==='off'||p.snoozeUntil&&dateKey(now)<p.snoozeUntil)return
  return signals(p,now,pl).warnings[0]
@@ -82,11 +96,15 @@ export function guidance(p:Plan,now:Date,pl:boolean):Reply{
  if(!warnings.length)return {text:t('Nie widzę zaległości ani zagrożonych terminów w najbliższych dniach.','I see no overdue tasks or immediate deadline risks.')}
  const changes:Item[]=[],today=dateKey(now)
  const trial={...p,items:p.items.slice()}
- for(const item of candidates.slice(0,12)){
+ const pulse=p.checkins?.findLast(c=>c.day===today)?.scores
+ for(const item of ordered(candidates.slice(0,12))){
   const due=(p.projects||[]).filter(x=>x.steps.includes(item.id)).map(x=>x.due).sort()[0]
   const limit=due&&due<shift(today,6)?due:shift(today,6)
   for(let d=today;d<=limit;d=shift(d,1)){
-   const time=freeSlots({...trial,items:trial.items.filter(i=>i.id!==item.id)},d,d===today?start:480,1260,item.duration,1,5)[0]
+   const gap=Math.max(p.rest||0,d===today&&pace(pulse)===10?15:5)
+   const window=windowFor(trial.items,item,d,gap)
+   if(!window)continue
+   const time=freeSlots({...trial,items:trial.items.filter(i=>i.id!==item.id)},d,Math.max(d===today?start:480,window.start),Math.min(1260,window.end),item.duration,1,gap)[0]
    if(!time)continue
    const next={...item,time,date:d}
    trial.items[trial.items.indexOf(item)]=next

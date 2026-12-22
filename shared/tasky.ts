@@ -15,7 +15,7 @@ import {dayCommand} from './day.ts'
 import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
-export type Change={history?:boolean,remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
+export type Change={travel?:number,rest?:number,order?:{id:string,after?:string},history?:boolean,remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,explanation?:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(recordChoice(p,c,true),c)
@@ -25,6 +25,9 @@ export function approve(p:Plan,c:Change){
  return next
 }
 export function merge(p:Plan,c:Change){
+ if(c.travel!==undefined)p={...p,travel:c.travel}
+ if(c.rest!==undefined)p={...p,rest:c.rest}
+ if(c.order)p={...p,items:p.items.map(i=>i.id===c.order!.id?{...i,after:c.order!.after}:i)}
  if(c.history!==undefined)p={...p,past:c.history?p.past||[]:undefined}
  if(c.remove)p=removeItem(p,c.remove)
  if(c.memory||c.forget)p=writeNote(p,c.memory,c.forget)

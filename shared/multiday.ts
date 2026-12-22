@@ -1,5 +1,6 @@
-import {busyIntervals,clock,dateKey,done,minutes,rank,shift,type Item,type Plan} from './planner.ts'
+import {ordered,windowFor,busyIntervals,clock,dateKey,done,minutes,rank,shift,type Item,type Plan} from './planner.ts'
 import {activeMemory,clean,eligible,preferredStart,preferredTime} from './memory.ts'
+import {pace,type Pulse} from './day.ts'
 import {overlaps} from './schedule.ts'
 import type {Reply} from './tasky.ts'
 
@@ -8,27 +9,35 @@ const count=(value:string)=>Object.hasOwn(numbers,value)?numbers[value]:Number(v
 type Slot={date:string,start:number,end:number}
 type Pending={item:Item,by:string,from:string,preferred:number}
 
-function allocate(open:Slot[],tasks:Pending[],compact:boolean){
+function allocate(open:Slot[],tasks:Pending[],compact:boolean,fixed:Plan,today:string,light:boolean){
  const slots=open.map(gap=>({...gap})),items:Item[]=[]
  const load=new Map<string,number>()
  for(const {item,from,by,preferred} of tasks){
-  const candidates=slots.filter(slot=>slot.date>=from&&slot.date<=by&&slot.end-slot.start>=item.duration)
+  const placed=fixed.items.concat(items)
+  const candidates=slots.flatMap(slot=>{
+   if(slot.date<from||slot.date>by)return []
+   const gap=Math.max(fixed.rest||0,light&&slot.date===today?15:5)
+   const window=windowFor(placed,item,slot.date,gap)
+   if(!window)return []
+   const start=Math.max(window.start,slot.start),end=Math.min(window.end,slot.end)
+   return end-start<item.duration?[]:[{...slot,start,end,original:slot,gap}]
+  })
   const score=(slot:Slot)=>(load.get(slot.date)||0)+(slot.end<preferred+item.duration?30:0)
   if(!compact)candidates.sort((a,b)=>score(a)-score(b))
   const gap=candidates[0]
   if(!gap)return
   const at=compact||preferred+item.duration>gap.end?gap.start:Math.max(gap.start,preferred)
-  if(at-gap.start>5)slots.splice(slots.indexOf(gap),0,{...gap,end:at-5})
+  if(at-gap.original.start>gap.gap)slots.splice(slots.indexOf(gap.original),0,{...gap.original,end:at-gap.gap})
   items.push({...item,date:gap.date,time:clock(at)})
   load.set(gap.date,(load.get(gap.date)||0)+item.duration)
-  gap.start=at+item.duration+5
+  gap.original.start=at+item.duration+gap.gap
  }
  return items
 }
 
 // A missed day shifts only that day's work. A general review fills untimed
 // work and catches up on missed tasks without disturbing future bookings.
-export function multiDay(raw:string,p:Plan,now=new Date()):(Reply&{pl:boolean})|undefined{
+export function multiDay(raw:string,p:Plan,now=new Date(),pulse?:Pulse):(Reply&{pl:boolean})|undefined{
  const s=clean(raw.trim()).replace(/[.!?]+$/,'').replace(/[’]/g,"'").replace(/\s+/g,' ')
  const blocked=s.match(/^(?:nie mam czasu|jestem zajet[ay]|wypadlo mi cos|i am busy|i'm unavailable) (dzis(?:iaj)?|jutro|pojutrze|today|tomorrow)( i pojutrze| i jutro| and tomorrow)?(?:[, ]+(?:przeloz|przenies|rozloz|przeplanuj|move|spread|reschedule) (?:moje |wszystkie )?(?:zadania|plan|tasks) (?:na |over |to )(?:kolejne |nastepne |najblizsze |the next )?(\w+) (?:dni|days))?$/)
  const away=s.match(/^(?:nie mam czasu przez|wyjezdzam na|i'm away for) (?:najblizsze |the next )?(\w+) (?:dni|days)$/)
@@ -65,19 +74,22 @@ export function multiDay(raw:string,p:Plan,now=new Date()):(Reply&{pl:boolean})|
  if(tasks.length>15)return stop('To ponad 15 zadań. Wybierz krótszy okres.','More than 15 tasks. Try a shorter period.')
  tasks.sort((a,b)=>a.by.localeCompare(b.by)||rank(a.item)-rank(b.item)||b.item.duration-a.item.duration)
  const ids=new Set(tasks.map(t=>t.item.id)),fixed={...p,items:p.items.filter(i=>!ids.has(i.id))}
+ const light=pace(pulse)===10
+ const queue=ordered(tasks.map(t=>t.item)).map(i=>tasks.find(t=>t.item===i)!)
  const open:Slot[]=[]
  for(let date=begin;date<=last;date=shift(date,1)){
   let start=date===today?Math.max(480,minute+1):480
-  for(const b of busyIntervals(fixed,date,5)){
+  for(const b of busyIntervals(fixed,date,Math.max(p.rest||0,light&&date===today?15:5))){
    if(start<Math.min(1260,b.start))open.push({date,start,end:Math.min(1260,b.start)})
    start=Math.max(start,b.end)
    if(start>=1260)break
   }
   if(start<1260)open.push({date,start,end:1260})
  }
- const items=allocate(open,tasks,false)||allocate(open,tasks,true)
+ const items=allocate(open,queue,false,fixed,today,light)||allocate(open,queue,true,fixed,today,light)
  if(!items||overlaps(p,items,today))return stop('Nie znalazłem miejsca na wszystkie zadania przed terminami. Spróbuj zmienić zakres dni lub sprawdź terminy projektów.','I could not fit every task before its deadline. Check the dates or project deadlines.')
  const text=t('Proponuję terminy od ','Suggested times from ')+begin+t(' do ',' to ')+last+'. '+t('Stałe wpisy zostają na miejscu. Zapisać cały plan?','Fixed entries stay put. Save the whole plan?')
- const explanation=t('Uwzględniam terminy projektów, priorytety i przerwy.','I use project deadlines, priorities and breaks.')
+ const explanation=(p.travel||p.rest||tasks.some(t=>t.item.after)||light?
+  t('Dojazd w każdą stronę','Travel each way')+' · '+(p.travel||0)+' min. '+t('Przerwa dzisiaj','Break today')+' · '+Math.max(p.rest||0,light?15:5)+' min. '+t('Zachowuję kolejność zależnych zadań. ','I keep dependent tasks in order. '):'')+t('Uwzględniam terminy projektów, priorytety i przerwy.','I use project deadlines, priorities and breaks.')
  return {pl,text,explanation,change:{items}}
 }
