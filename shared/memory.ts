@@ -11,7 +11,7 @@ export function profileName(memory:string[]){
 }
 function preferenceDomain(text:string){
  const s=clean(text)
- return /nauk|uczy|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
+ return /nauk|ucz[eiy]|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
 }
 function timeOfDay(entry:string){
  const s=clean(entry)
@@ -137,4 +137,20 @@ export function studyMinutes(p:Plan){
  if(hasRule(p.memory,'regularStudy'))return 45
  const typical=patterns(p).typical
  return typical?Math.min(180,Math.max(10,typical)):45
+}
+
+// A check-off is only evidence of a possible preference. Ask before using it.
+export function studySuggestion(p:Plan,pl=false){
+ if(!p.learnPatterns||preferredTime(p.memory,'study'))return
+ const sample=p.items.filter(i=>i.kind==='Study'&&eligible(i)&&done(i,i.date)&&i.pattern?.checked)
+  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12)
+ for(const period of ['morning','evening'] as const){
+  const count=sample.filter(i=>i.pattern?.checked===period).length
+  if(count<3||count/sample.length<0.7)continue
+  const when=period==='morning'?(pl?'rano':'in the morning'):(pl?'wieczorem':'in the evening')
+  const memory=(pl?'Wolę się uczyć ':'I prefer to study ')+when+'.'
+  const text=pl?'Odhaczasz '+count+' z '+sample.length+' ostatnich sesji nauki '+when+'. Czy planować naukę o tej porze?':
+   'You ticked off '+count+' of your last '+sample.length+' study sessions '+when+'. Prefer that time for study plans?'
+  return {text,change:{memory}}
+ }
 }

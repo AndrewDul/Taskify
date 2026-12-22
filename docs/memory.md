@@ -25,6 +25,12 @@ The local server keeps account notes and topics in SQLite pages of up to 32 entr
 
 Existing accounts are read in their original format until the next successful save. Before upgrading, stop all older launchers sharing the folder and back up the complete private data folder while the server is stopped. Keep the backup private. Older builds cannot read the new split format. Restore the matching backup to roll back. Never run old and new servers against the same database.
 
+## What the planner learns
+
+With Planning patterns enabled, Tasky looks at up to twelve eligible completed study sessions ordered by scheduled date. At least three check-offs and a 70% majority in the morning or evening trigger a question in Memory or in response to “What have you noticed?”. A check-off can happen hours after the work. The preference takes effect only if accepted. A one-off request overrides it. The median of at least three actual durations informs study length unless the user specifies a duration.
+
+“What do I put off?” identifies a task moved at least twice. “Help me start” looks for a ten-minute gap today or tomorrow, including private appointments in the conflict check. The proposed task waits for confirmation. Switching learning off erases observations. Approved preferences remain editable in Memory.
+
 ## Limits
 
 Account data lives on the local server. Guests use browser storage. No third-party memory service is required. The existing request-size limit still applies. A word-based search can miss paraphrases, especially across languages. Filters cannot recognise every private detail. Deployment, simultaneous editing on several devices and a production security review are separate work.

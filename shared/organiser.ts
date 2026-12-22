@@ -1,5 +1,5 @@
 import {blank,dateKey,done,fit,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
-import {activeProjects,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,wellbeingText} from './memory.ts'
+import {activeProjects,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,studySuggestion,wellbeingText} from './memory.ts'
 import {feedback,hasRule} from './feedback.ts'
 import type {Reply} from './tasky.ts'
 
@@ -192,8 +192,25 @@ export function organise(raw:string,p:Plan,now:Date,dialog?:Question):Reply|null
    const lines=[t('Ukończone zadania','Completed tasks')+' '+completed+'/'+total+'.']
    if(leading)lines.push(t('Najczęściej odhaczasz zadania '+({morning:'rano',afternoon:'po południu',evening:'wieczorem',night:'nocą'})[leading as 'morning'|'afternoon'|'evening'|'night']+'.','Most completions are marked in the '+leading+'.'))
    if(typical)lines.push(t('Mediana czasu nauki','Median study time')+' '+typical+' min.')
-   if(delayed)lines.push(t('Kilka razy przesunięte zadanie','Repeatedly postponed task')+' — '+delayed.title+'. '+t('Spróbuj zacząć od jednego małego kroku.','Try starting with one small step.'))
+   if(delayed)lines.push(t('Kilka razy przesunięte zadanie','Repeatedly postponed task')+' — '+delayed.title+'. '+t('Napisz „Pomóż mi zacząć”, a znajdę 10 minut na pierwszy krok.','Say “Help me start” to find ten minutes for the first step.'))
+   const suggestion=studySuggestion(p,pl)
+   if(suggestion&&/^(co zauwazyles|what have you noticed)/.test(s))return {...suggestion,text:lines.concat(suggestion.text).join('\n')}
    return {text:lines.join('\n')}
+  }
+  if(/^(pomoz mi zaczac|help me start)[.!?]?$/.test(s)){
+   const pl=s.startsWith('pomoz')
+   const {delayed}=patterns(p,today)
+   if(!delayed)return {text:pl?'Które zadanie chcesz zacząć?':'Which task would you like to start?'}
+   const titles=['Pierwszy krok · ','First step · '].map(prefix=>(prefix+delayed.title).slice(0,160))
+   const title=titles[pl?0:1]
+   if(p.items.some(i=>i.group===delayed.group&&titles.includes(i.title)&&!done(i,i.date)))return {text:pl?'Masz już pierwszy krok w planie.':'There is already a first step in your plan.'}
+   for(const date of [today,shift(today,1)]){
+    const start=date===today?Math.max(540,Math.ceil((now.getHours()*60+now.getMinutes()+1)/5)*5):540
+    const [time]=freeSlots(p,date,start,1260,10,1,0)
+    if(time)return {text:pl?'Zarezerwować 10 minut na pierwszy krok?':'Reserve ten minutes for a first step?',
+     change:{items:[{...blank('Task',date,delayed.group),time,title,duration:10,priority:'High'}]}}
+   }
+   return {text:pl?'Dziś i jutro brakuje 10 minut do 21:00. Który dzień sprawdzić?':'No ten-minute gap before 9 pm today or tomorrow. Which day should I check?'}
   }
  }
  if(/(?:zle|slabo|malo|gorzej) (?:spie|sypiam)|nie (?:moge|umiem) (?:spac|zasnac)|nie (?:wysypiam|wyspalem|wyspalam)|problem\w* (?:ze? )?(?:snem|zasypianiem)|stresuje sie|duzo stresu|zestresowan|przytlacz|bezsenn/.test(s))return offer('routine',true)

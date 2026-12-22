@@ -168,7 +168,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const duration=Math.min(180,Math.max(10,Number(s.match(/(\d+)\s*min/)?.[1])||studyMinutes(p)))
   const subject=raw.match(/(?:nauk[ęeai]|powt[oó]rki?|study|revision)\s+(.+?)(?= (?:do |codzien|przez |po \d|until |by |for \d|daily|\d{4}-))/i)?.[1]?.trim().slice(0,40)||'Assessment'
   const group=p.groups.find(g=>clean(g)===clean(subject))||subject
-  const afternoon=preferredTime([...p.memory,raw],'study')==='evening'
+  const afternoon=(preferredTime([raw])||preferredTime(p.memory,'study'))==='evening'
   const items:Item[]=[]
   for(let n=0;n<31&&items.length<14;n++){
    const k=shift(today,n)

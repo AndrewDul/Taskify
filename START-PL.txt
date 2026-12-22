@@ -26,6 +26,12 @@ TASKIFY   /   Wersja lokalna na Windows
    Wróćmy później do planowania wyjazdu
    Do czego wrócić?
    Co odkładam?
+   Pomóż mi zacząć
+   Co zauważyłeś?
+
+   Przy włączonym Planning patterns Tasky może zaproponować porę nauki,
+   jeśli regularnie odhaczasz sesje rano lub wieczorem. Potwierdź lub odrzuć.
+   „Pomóż mi zacząć” szuka 10 minut na pierwszy krok po kilku przesunięciach.
 
    Na telefonie otwórz menu w prawym górnym rogu. Today pokazuje plan
    dnia. Dotknij pola tekstowego, żeby wrócić do rozmowy.
