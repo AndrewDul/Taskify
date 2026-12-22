@@ -415,7 +415,7 @@ function Planner({user,guest,initial}:Workspace){
      localStorage.ollama=result.name
      return 'Local AI ready · '+result.name
    })}>{localStorage.ollama?'Disconnect '+localStorage.ollama:'Connect local AI · Ollama'}</button>
-   <small>Windows setup · Install Ollama, then run Prepare-Local-AI.cmd. A local model keeps your prompts on this computer.</small></>}
+   <small>Windows · Connect to the portable or installed Ollama. Prompts stay on this computer.</small></>}
    {!native&&<button className="soft" onClick={()=>act(async()=>{
     if(localStorage.builtinAI){localStorage.removeItem('builtinAI');return 'Browser AI off.'}
     return prepareBrowserAI()
@@ -494,7 +494,7 @@ function Planner({user,guest,initial}:Workspace){
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?'Collapse sidebar':'Expand sidebar'} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
   <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||area?.name||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
  </div>
- <Assistant emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}

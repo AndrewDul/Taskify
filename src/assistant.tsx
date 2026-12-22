@@ -48,6 +48,7 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
+ revision:number;
  emailStatus:'off'|'available'|'enabled';editItem:(i:Item)=>void;advice:number;onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
@@ -55,7 +56,7 @@ type Props={
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
@@ -131,6 +132,8 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  const [builtin,setBuiltin]=useState(false)
  useEffect(()=>{const check=()=>window.LanguageModel?.availability().then((v:string)=>setBuiltin(v==='available')).catch(()=>{});check();window.addEventListener('modelchange',check);return ()=>window.removeEventListener('modelchange',check)},[])
  const local=!standalone&&localStorage.ollama
+ const localTurns=useRef<string[]>([])
+ useEffect(()=>{localTurns.current=[]},[p,local])
  const mode=local|| (signed&&cloud&&cloudEnabled()?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?'Device AI':'Local commands')
  const stage=useRef<HTMLElement>(null),bar=useRef<HTMLDivElement>(null)
  // One moving track keeps the composer between two equal, independently scrollable panes.
@@ -364,7 +367,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
   const pl=dialog?.pl??planned?.dialog?.pl??(locale.code==='pl-PL'||!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
-  add(input,true,privateTurn||!!planned);count({message:true})
+  add(input,true,privateTurn||!!planned||!!local);count({message:true})
   if(!messages.length&&confirm){
    add(polish?'Najpierw sprawdź propozycję.':'Review the draft before confirming.',false,true);return
   }
@@ -389,14 +392,25 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    const history=chatHistory(chat,q)
    const offline=()=>talk(q,p,new Date(),shortcut?'':follow)
    if(!r&&!follow&&!sensitive)r=studyWindow(q,p)
-   if(!r&&(shortcut||follow||sensitive||timedRequest(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
+   if(!r&&(shortcut||follow||sensitive||timedRequest(q)||!!local&&/^(?:dodaj|ustaw|add|create)\s/i.test(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
    if(!r&&!shortcut&&!sensitive&&local){
-    try{r=await api('local',{prompt:q,history,consent:true,plan:signed?undefined:{...p,checkins:undefined}})}catch{notify('Local model unavailable. Checking local commands.')}
+    try{
+     const result:Reply=await api('local',{prompt:q,history:localTurns.current,consent:true,model:local,rev:revision,
+      plan:signed?undefined:{...p,checkins:undefined}})
+     if(live.current!==p||localStorage.ollama!==local){
+      add(pl?'Plan lub model się zmienił. Zapytaj ponownie.':'The plan or model changed. Please ask again.',false,true,'warning')
+      return
+     }
+     r=result
+     if(!r.change)localTurns.current=[...localTurns.current,'User: '+q,'Tasky: '+r.text].slice(-10)
+    }catch{
+     notify(pl?'Nie udało się uzyskać poprawnej odpowiedzi modelu. Sprawdzam polecenia lokalne.':'No valid model response. Checking local commands.')
+    }
    }
    if(!r&&!shortcut&&!sensitive&&!local&&cloud&&signed&&cloudEnabled()){
     try{r=await api('ask',{prompt:q,history,consent:true})}catch{notify(pl?'Nie udało się sprawdzić odpowiedzi AI. Używam lokalnego planera.':'Cloud AI unavailable. Using local commands.')}
    }
-   if(!r&&!shortcut&&!sensitive&&builtin&&localStorage.builtinAI==='yes'){
+   if(!r&&!shortcut&&!sensitive&&!local&&builtin&&localStorage.builtinAI==='yes'){
     try{r=await localAI(p,q,history)}catch{notify('Device model could not finish. Checking local commands.')}
    }
    r??=offline()
@@ -410,7 +424,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
     setPolish(/^Czy |^Zostawi/.test(r.text)||pl)
     log(prev=>({...prev,messages:prev.messages.map((m,i)=>i===prev.messages.length-1?{...m,omit:true}:m)}))
    }
-   add(r.text,false,privateTurn||!!planned||!!r.dialog||!!r.follow||!!r.change?.memory||!!r.change?.topic);count({reply:true})
+   add(r.text,false,!!local||privateTurn||!!planned||!!r.dialog||!!r.follow||!!r.change?.memory||!!r.change?.topic);count({reply:true})
   }catch{add('I could not validate the details. Nothing has been saved. Try a shorter title and a time such as 08:15.',false,false,'warning')}
   finally{wait(false)}
  }
@@ -434,6 +448,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  localTurns.current=[]
   entity.current=undefined
   calendar.current=undefined
   previousNote.current=undefined

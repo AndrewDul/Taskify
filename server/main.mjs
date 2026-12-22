@@ -126,13 +126,23 @@ export const server=createServer(async(req,res)=>{
   res.setHeader('Set-Cookie','taskify='+raw+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000')
   return ok(view(row,digest(raw)))
  }
- if(path==='/api/model'&&write)return ok({name:await detect()})
+ function stillCurrent(){
+  if(!u)return true
+  const row=db.prepare('SELECT rev FROM users JOIN sessions ON users.id=sessions.uid WHERE sessions.sid=? AND sessions.uid=? AND expires>? AND locked=0').get(sid,u.id,Date.now())
+  if(!row){send(409,{code:'SESSION_CHANGED',error:'The account changed. Reload Taskify.'});return false}
+  if(row.rev!==u.rev){send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'});return false}
+  return true
+ }
+ if(path==='/api/model'&&write)return ok({name:await detect(true)})
  if(path==='/api/local'&&write){
-  if(!b.consent||typeof b.prompt!=='string'||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
+  if(b.consent!==true||typeof b.model!=='string'||!b.model||typeof b.prompt!=='string'||!b.prompt.trim()||sensitiveText(b.prompt)||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
+  if(u&&b.rev!==u.rev)return send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'})
   const plan=u?plans.read(u):planSchema.parse(b.plan)
   const history=Array.isArray(b.history)?b.history:[]
   const related=u&&!sensitiveText(b.prompt)?localNotes(plan,await vectors.find(u,plan,b.prompt)):[]
-  const {reply,tokens}=await infer(plan,b.prompt,history,related)
+  if(!stillCurrent())return
+  const {reply,tokens}=await infer(plan,b.prompt,history,related,b.model)
+  if(!stillCurrent())return
   if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),tokens)
   return ok(reply)
  }
@@ -223,6 +233,7 @@ export const server=createServer(async(req,res)=>{
   const prompt=b.prompt
   if(sensitiveText(prompt))return fail(400,'Use private reminders.')
   const result=await cloudReply(cloud,plans.read(u),prompt,b.history)
+  if(!stillCurrent())return
   track(0,0,result.tokens)
   return ok(result.reply)
  }

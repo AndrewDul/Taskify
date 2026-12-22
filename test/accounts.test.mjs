@@ -80,6 +80,12 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
   assert.ok(!Buffer.from(row.box).includes('frustrated'))
  }finally{db.close()}
  await request('state',{rev:0,plan:empty()},a.cookie,409)
+ await t.test('local inference refuses unapproved, private and outdated prompts before calling a model',async()=>{
+  const input={rev:1,model:'qwen3:4b',consent:true,prompt:'Help me choose'}
+  await request('local',{...input,consent:false},a.cookie,400)
+  await request('local',{...input,prompt:'my password'},a.cookie,400)
+  await request('local',{...input,rev:0},a.cookie,409)
+ })
  await request('activity',{message:true},a.cookie)
  await request('ask',{consent:true,prompt:'Hi'},a.cookie,503)
  assert.deepEqual((await request('me',undefined,a.cookie)).value.plan,plan)

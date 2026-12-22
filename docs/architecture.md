@@ -88,6 +88,12 @@ The local account server can send generic reminders through Nodemailer with TLS 
 
 The worker checks every fifteen seconds. Simultaneous alerts share a single message without titles, amounts, dates or health details. A failed delivery has three short retries. The five-minute catch-up window limits stale alerts. Disabling, deleting or locking an account stops future deliveries. Sign-out leaves a verified subscription active. A provider may still deliver an in-flight message. The test transport only accepts loopback and fictional recipients.
 
+## Local generation
+
+The local adapter restricts requests to a selected Qwen model on the loopback interface. On Windows, if no service is running, it can launch the verified portable Ollama executable from the private data folder on connection. An existing Ollama service takes precedence. A local failure returns control to the built-in planner. It never retries the request with a cloud provider.
+
+The response schema for conversation permits only text. Explicit scheduling requests can return up to five new entries for local checks and review. Taskify rejects incomplete replies, unavailable models, conflicting drafts, sensitive fields and obsolete account revisions. The local thread uses up to ten recent lines in the tab and resets after a plan change. Only the local model can receive the additional context of up to four approved connections. This does not make generated advice authoritative. The user reviews all proposed writes.
+
 ## Local conversations
 
 The chat routes supported Polish and English requests locally. A pending question holds the incomplete list in the current tab. A list can have up to five one-off entries and one recognised preference. No partial list is saved. “Tylko zadania” removes the proposed note. Calendar follow-ups store a date, mode, duration and cursor, then query the latest plan. Clearing the chat drops this context. The listening mode keeps a broad subject and turn count in the tab. These turns are excluded from model history. The optional model handles conversations outside local rules when enabled.
