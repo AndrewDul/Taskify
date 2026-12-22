@@ -1,0 +1,27 @@
+# Local readiness review
+
+## Scope and verdict
+
+The local planner is ready for supervised everyday trials on this computer. Test accounts and fictional data cover the planner, local AI and account storage. A person still reviews every proposed change to the calendar or remembered preferences. A hosted release and unattended reminders require further checks.
+
+## What to try
+
+- Open the local server in a browser. Select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. Check for the model name next to Tasky. The Windows installation can start its verified portable runtime when the loopback service is absent. Other installations need a supported local Qwen model. The repository contains neither the runtime nor the model weights.
+- Confirm “Ola pracuje nad projektem Atlas”, “Ola lubi astronomię” and “Projekt Atlas dotyczy robotyki”. Reload. Ask “Co wiesz o Oli?” and “A co lubi?”. Ask for an idea linking her hobby and project. A direct lookup follows approved links. Creative conversation uses the selected model.
+- Say “Włącz analizę zadań” and approve. Accept two timed morning study drafts and decline an evening one. Ask “Czego się nauczyłeś?”. Check the proposed preference before approving. Disabling the analysis clears its observations.
+- Schedule study tomorrow from 14:00 to 15:00. Say “Wypadło mi spotkanie jutro od 14:00 do 15:00”. Check the replacement time, cancel, repeat and approve. A second fixed booking over the same interval should require clarification. During a single editable meeting, try “Spotkanie się przedłużyło o 30 minut”.
+
+## Evidence and limits
+
+| Area | Local check | Remaining limit |
+| --- | --- | --- |
+| Responsiveness | A synthetic lookup for one person linked to 40 projects among 1,000 entries took 455 ms before reusing the name matcher and 17 ms afterwards. A follow-up with 5,000 entries and 120 projects took 39 ms. | Single measurements on this computer. These timings exclude rendering, database reads and inference. |
+| Model | A warm Qwen 3 4B Instruct instance answered a creative question in about two seconds and produced a separate timed draft in about four seconds in a direct adapter check. The earlier thinking-only build sometimes echoed the question. The adapter skips that build. A structured conversation response cannot add entries. | Cold starts can take considerably longer. One inference runs at a time. The model can make factual or language mistakes. Local failures return to command handling. |
+| Context | The 164-message fixture with 60 calendar entries reduced input from 9,195 to 2,570 bytes excluding instructions. Local input is capped at 6,000 JSON characters with a partial schedule flag when trimmed. | Large calendars, indirect references and ambiguous names can require clarification. Model context is a selection. All draft conflicts are checked against the plan. |
+| Privacy | The browser tests use temporary accounts. Account data is encrypted on the local server. Guest requests omit financial totals, check-ins and private descriptions. Private time blocks still prevent conflicts. A concurrent save or sign-out invalidates a pending account response. | Guests use unencrypted browser storage. Text filters cannot detect every secret. Local AI uses a loopback process on the same computer. Review sensitive input and backups separately. |
+| Coverage | Offline tests exercise the plan rules, data storage and model adapter. Chromium covers proposals, reloading, forgetting, opt-out, conflicts, mobile layouts and the existing planner modules. | New commitments cover today and the next two days. Changes stay within one day. There is no automatic search for an optimal multi-day schedule. |
+| Delivery | Browser checks exercise local SMTP and simulated notification flows. | External mail delivery, production cloud inference and physical phone behaviour need separate checks. The build still warns about a JavaScript bundle over 500 kB. |
+
+## Repeat the checks
+
+Run `npm test`, `npm run test:memory` and `npm run build`. With Chromium installed for Playwright, run `npm run test:browser`. The browser suite creates its own data directory. To add real local inference, first make sure Ollama is serving qwen3:4b-instruct as the highest-priority supported model. Set `TASKIFY_TEST_OLLAMA=yes` for that run. Set `TASKIFY_SEMANTIC_DIR` to the installed encoder directory for neural recall. Offline CI requires neither model.

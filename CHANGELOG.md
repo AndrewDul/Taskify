@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Local conversations and changes of plan
+
+- Tasky can use a selected local Qwen model for conversation and check proposed entries before showing a draft. A plan change or sign-out invalidates a pending account reply.
+- Confirmed notes connect people, interests, projects and calendar entries. Removing a note breaks its connection.
+- Planning patterns can include accepted and declined draft times with permission. Ask what Tasky has learnt to review a possible preference.
+- Unexpected commitments can move flexible tasks in one draft. Fixed appointments stay put.
+
 ### Conversation and long-term memory
 
 - Tasky can ask about missing times, carry a date across a spoken list and correct several entries in a single draft. Follow-up questions can change the day or find another gap.

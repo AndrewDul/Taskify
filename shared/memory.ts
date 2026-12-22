@@ -170,16 +170,21 @@ export function relevance(text:string,query:Set<string>){
 // Match whole names, keeping short names and numbers that general keyword
 // ranking drops. Prefer the longest matching name at each position.
 export function namedTopics(text:string,names:string[]){
+ return topicMatcher(names)(text)
+}
+export function topicMatcher(names:string[]){
  const words=(s:string)=>clean(s).match(/[\p{L}\p{N}]+/gu)||[]
- const tokens=words(text),matches=new Set<string>()
  const candidates=names.map(name=>({name,parts:words(name)})).filter(x=>x.parts.length)
   .sort((a,b)=>b.parts.length-a.parts.length)
- for(let pos=0;pos<tokens.length;pos++){
-  const match=candidates.find(({parts})=>parts[0]===tokens[pos]&&parts.every((part,n)=>part===tokens[pos+n])&&
-   !/^\d+$/.test(tokens[pos+parts.length]||''))
-  if(match){matches.add(match.name);pos+=match.parts.length-1}
+ return (text:string)=>{
+  const tokens=words(text),matches=new Set<string>()
+  for(let pos=0;pos<tokens.length;pos++){
+   const match=candidates.find(({parts})=>parts[0]===tokens[pos]&&parts.every((part,n)=>part===tokens[pos+n])&&
+    !/^\d+$/.test(tokens[pos+parts.length]||''))
+   if(match){matches.add(match.name);pos+=match.parts.length-1}
+  }
+  return matches
  }
- return matches
 }
 // Compact offline vocabulary for common planner topics on devices without the encoder.
 function offlineWord(word:string){

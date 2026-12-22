@@ -1,4 +1,4 @@
-import {activeMemory,briefKey,clean,linkKey,namedTopics,readLink,sensitiveText} from './memory.ts'
+import {activeMemory,briefKey,clean,linkKey,namedTopics,topicMatcher,readLink,sensitiveText} from './memory.ts'
 import {dateKey,done,scheduled,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
@@ -17,17 +17,20 @@ function neighbourhood(rows:Link[],ref:Reference){
   ref.kind==='project'?r.kind==='member'&&same(r.to,ref.name)||r.kind==='subject'&&same(r.from,ref.name):
   r.kind!=='member'&&same(r.to,ref.name))
  const names=ref.kind==='project'?[direct.find(r=>r.kind==='member')?.to||direct[0]?.from||ref.name]:projects(direct)
- const via=rows.filter(r=>r.kind==='subject'&&names.some(n=>same(n,r.from))||
-  ref.kind==='project'&&r.kind==='interest'&&direct.some(d=>d.kind==='member'&&same(d.from,r.from)))
+ const linked=new Set(names.map(clean))
+ const contributors=new Set(direct.filter(d=>d.kind==='member').map(d=>clean(d.from)))
+ const via=rows.filter(r=>r.kind==='subject'&&linked.has(clean(r.from))||
+  ref.kind==='project'&&r.kind==='interest'&&contributors.has(clean(r.from)))
  return {direct,names,notes:[...new Set([...direct,...via].map(r=>r.note))]}
 }
 function relatedPlan(p:Plan,names:string[],today:string,notes:string[]){
- const ids=new Set(p.projects?.filter(x=>names.some(n=>same(n,x.title))).flatMap(x=>x.steps))
- const all=[...new Set([...names,...p.projects?.map(x=>x.title)||[]])]
+ const keys=new Set(names.map(clean))
+ const ids=new Set(p.projects?.filter(x=>keys.has(clean(x.title))).flatMap(x=>x.steps))
+ const match=topicMatcher([...new Set([...keys,...p.projects?.map(x=>clean(x.title))||[],...projects(links(notes)).map(clean)])])
  const tasks=p.items.filter(i=>!i.private&&i.kind!=='Medication'&&scheduled(i)&&i.repeat==='Once'&&i.date>=today&&!done(i,i.date)&&
-  !sensitiveText([i.title,i.notes,i.group].join(' '))&&(ids.has(i.id)||names.some(n=>same(n,i.group)||namedTopics(i.title,all).has(n))))
+  !sensitiveText([i.title,i.notes,i.group].join(' '))&&(ids.has(i.id)||keys.has(clean(i.group))||[...match(i.title)].some(n=>keys.has(n))))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,5)
- const briefs=notes.filter(n=>!sensitiveText(n)&&names.some(name=>clean(name)===briefKey(n)))
+ const briefs=notes.filter(n=>!sensitiveText(n)&&keys.has(briefKey(n)||''))
  return [...briefs,...tasks.map(i=>[i.date,i.time,i.title].filter(Boolean).join(' · '))]
 }
 

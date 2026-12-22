@@ -1,3 +1,5 @@
+import {guestContext} from '../shared/guest-context.ts'
+import {planSchema} from '../shared/planner.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {detect,infer,localInput,localReply} from '../server/local-model.mjs'
@@ -7,6 +9,15 @@ const model='qwen3:4b',tomorrow=shift(dateKey(),1)
 const p={...empty(),memory:['Ola pracuje nad projektem Atlas','Ola lubi astronomię','Projekt Atlas dotyczy robotyki','Tim likes coffee','My password is secret'],
  items:[{...blank('Task',tomorrow),title:'Hidden',time:'11:00',private:true}],income:900123}
 const prompt='Ola potrzebuje pomysłu na wystąpienie'
+test('guest validation keeps private time blocks without private details or unrelated notes',()=>{
+ const hidden={...blank('Medication',tomorrow),time:'16:00',title:'Tablets',notes:'Personal note'}
+ const plan=planSchema.parse(guestContext({...p,items:[...p.items,hidden],openTopics:['Secret project']},prompt))
+ assert.doesNotMatch(JSON.stringify(plan),/Tablets|Personal note|Hidden|Secret project|900123|Tim likes|password/)
+ assert.deepEqual(plan.memory,p.memory.slice(0,3))
+ assert.ok(plan.items.every(i=>i.private))
+ assert.deepEqual(plan.items.map(i=>i.time),['11:00','16:00'])
+ assert.deepEqual(localInput(plan,prompt,[]).data.schedule,[])
+})
 test('local context includes confirmed relationships only and restricts schedule and history',()=>{
  const input=localInput(p,prompt,['User: My password is secret','User: Explain the topic'],[p.memory[3]])
  assert.deepEqual(input.data.connections,p.memory.slice(0,3))
@@ -24,8 +35,16 @@ test('local proposals cannot write arbitrary memory, invent saved actions or ove
  const ask=(body,q='Schedule slides')=>localReply(JSON.stringify(body),q,p)
  assert.equal(ask(proposal).change.items.length,1)
  assert.throws(()=>ask(proposal,'Bez zmian w planie'))
+ assert.throws(()=>ask({text:prompt,items:[]},prompt),/echoed/)
  for(const bad of [{...proposal,memory:'new fact'},{text:'Task saved',items:[]},{...proposal,items:[{...item,time:'11:00'}]},
   {...proposal,items:[{...item,title:'My password'}]},{...proposal,items:[{...item,date:'2000-01-01'}]}])assert.throws(()=>ask(bad))
+})
+test('local model selection skips the thinking-only build that echoes structured requests',async t=>{
+ const models=[{name:model,digest:'359d7dd4bcda'}]
+ t.mock.method(globalThis,'fetch',async()=>Response.json({models}))
+ assert.equal(await detect(),'')
+ models.push({name:'qwen3:4b-instruct'})
+ assert.equal(await detect(),'qwen3:4b-instruct')
 })
 test('Ollama uses only a selected local model and rejects an incomplete answer',async t=>{
  let remote=true,done=false
@@ -50,4 +69,7 @@ test('Ollama uses only a selected local model and rejects an incomplete answer',
  assert.equal(calls[0].format.additionalProperties,false)
  assert.equal(calls[0].think,false)
  assert.equal(calls[0].stream,false)
+ await infer(p,'Uzasadnij wybór.',['User: Wybierz nazwę','Tasky: Saturn'],[],model)
+ assert.deepEqual(calls.at(-1).messages.slice(-3),[{role:'user',content:'Wybierz nazwę'},{role:'assistant',content:'Saturn'},{role:'user',content:'Uzasadnij wybór.'}])
+ assert.doesNotMatch(JSON.stringify(calls.at(-1)),/schedule":\[|Hidden|900123/)
 })

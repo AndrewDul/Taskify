@@ -120,4 +120,21 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  await request('delete',{confirm:account.email},signed.cookie)
  assert.deepEqual((await request('portfolio')).value,{registered:1,active30:1})
  await request('activity',{},signed.cookie,409)
+ await t.test('a concurrent save or logout discards a pending local model answer',async sub=>{
+  const original=globalThis.fetch,model='qwen3:4b'
+  let rev=1
+  sub.mock.method(globalThis,'fetch',async (url,opts)=>{
+   if(!url.startsWith('http://127.0.0.1:11434/'))return original(url,opts)
+   if(url.endsWith('/tags'))return Response.json({models:[{name:model}]})
+   if(rev===1)await request('state',{rev,plan:empty()},b.cookie)
+   else await request('logout',{},b.cookie)
+   return Response.json({model,done:true,message:{content:JSON.stringify({text:'Discard me'})}})
+  })
+  for(const code of ['STALE_PLAN','SESSION_CHANGED']){
+   const {value}=await request('local',{rev,model,consent:true,prompt:'Suggest a hobby'},b.cookie,409)
+   assert.equal(value.code,code)
+   assert.equal(value.text,undefined)
+   rev++
+  }
+ })
 })

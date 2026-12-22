@@ -77,9 +77,14 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
 
    Local commands oznacza reguły bez modelu. Po polsku i angielsku działają
    m.in. plan, grupy, wydatki i przypomnienia. Do swobodniejszych rozmów
-   zainstaluj Ollama z https://ollama.com/download/windows, uruchom Ollama,
-   a następnie Prepare-Local-AI.cmd i potwierdź pobranie ok. 9,3 GB.
-   Wybierz Settings > Connect local AI po zakończeniu pobierania.
+   wybierz Settings > Tasky · Intelligence > Connect local AI · Ollama.
+   Jeśli masz już lokalny model Qwen, nie musisz go pobierać ponownie.
+   Na tym komputerze serwer może uruchomić przygotowaną wersję przenośną
+   z modelem qwen3:4b-instruct. Poczekaj na nazwę modelu przy polu rozmowy.
+   Możesz testować jako gość. Zaloguj się, aby zapisywać pamięć w SQLite.
+   Na nowym komputerze zainstaluj Ollama z https://ollama.com/download/windows,
+   uruchom Ollama i pobierz model poleceniem ollama pull qwen3:4b-instruct.
+   Prepare-Local-AI.cmd pozwala pobrać większy model.
    Większy model będzie korzystał też z CPU i pamięci RAM. Na tym laptopie
    pierwsza odpowiedź może potrwać. Model przeglądarkowy jest opcjonalny.
    Cloudflare Workers AI korzysta z GPT-OSS 120B. Wersja HTML otwarta

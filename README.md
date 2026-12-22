@@ -50,6 +50,12 @@ Ask “When am I free for 45 minutes?” and follow up with “What about tomorr
 
 The planner also has a calendar, recurring reminders, shopping lists and a spending tracker. A wake-up reminder in a browser does not set the phone's system alarm.
 
+## Try a change of plan
+
+Tell Tasky “Ola pracuje nad projektem Atlas” and “Projekt Atlas dotyczy robotyki”. Confirm each fact. After a reload ask “Co wiesz o Oli?”. You can review, correct or remove the original notes in Memory.
+
+Try “Wypadło mi spotkanie jutro od 14:00 do 15:00”. Tasky offers to move overlapping one-off work or study sessions and shows the revised times before saving.
+
 ## Run locally
 
 These instructions are for the owner and authorised users. Use Node.js 24 and npm. From the project folder, run
@@ -68,6 +74,8 @@ Windows users can also follow the [Polish setup guide](START-PL.txt).
 ## How it works
 
 React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. Optional connections to Ollama or Cloudflare Workers AI can help with less structured requests.
+
+To use a local model, start Ollama with a supported Qwen model and select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. The local server accepts guests. A signed-in account adds encrypted storage and optional semantic recall. See the [local readiness review](docs/local-readiness.md) for the scope of the checks and remaining limits.
 
 Cloud AI is opt-in. When enabled, it sends your prompt and selected context to the provider. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
 

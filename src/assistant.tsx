@@ -28,6 +28,8 @@ import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Rep
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
+import {guestContext} from '../shared/guest-context'
+import {PlanConflict} from './guest'
 import {disruption} from '../shared/disruption'
 import {recordChoice} from '../shared/choices'
 import {timedRequest} from '../shared/timing'
@@ -413,14 +415,19 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
    if(!r&&!shortcut&&!sensitive&&local){
     try{
      const result:Reply=await api('local',{prompt:q,history:localTurns.current,consent:true,model:local,rev:revision,
-      plan:signed?undefined:{...p,checkins:undefined}})
+      plan:signed?undefined:guestContext(p,q)})
      if(live.current!==p||localStorage.ollama!==local){
       add(pl?'Plan lub model się zmienił. Zapytaj ponownie.':'The plan or model changed. Please ask again.',false,true,'warning')
       return
      }
      r=result
      if(!r.change)localTurns.current=[...localTurns.current,'User: '+q,'Tasky: '+r.text].slice(-10)
-    }catch{
+    }catch(error){
+     if(error instanceof PlanConflict||live.current!==p||localStorage.ollama!==local){
+      localTurns.current=[]
+      add(pl?'Dane się zmieniły. Odśwież stronę i zapytaj ponownie.':'Your data changed. Reload and ask again.',false,true,'warning')
+      return
+     }
      notify(pl?'Nie udało się uzyskać poprawnej odpowiedzi modelu. Sprawdzam polecenia lokalne.':'No valid model response. Checking local commands.')
     }
    }

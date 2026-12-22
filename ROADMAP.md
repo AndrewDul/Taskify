@@ -4,6 +4,8 @@ The browser planner is available as a local preview. These are planned checks an
 
 ## Next
 
+- **Local assistant.** Expand checks for Polish name forms, indirect references, overnight changes and interruptions spanning several days. Measure cold starts on lower-memory computers. See the [local readiness review](docs/local-readiness.md).
+
 - **Planning suggestions.** Let users say why they postponed a task, dismiss a suggestion and change how often Tasky offers help. Check that a refusal is respected in later conversations.
 - **Memory quality.** Extend the synthetic conversation audit with independent examples of indirect corrections, multiple preferences in one sentence and additional languages. Check the review interval against user feedback.
 - **Reliability.** Investigate intermittent provider errors using fictional conversations. Keep a failed proposal out of the calendar and give the user a clear way to continue.

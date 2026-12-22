@@ -39,6 +39,11 @@ test('corrections, opt-outs, ambiguity, expiry and forgetting break old paths im
   assert.equal(relationTurn(note,empty())?.change,undefined,note)
  assert.equal(readLink('I like football'),undefined)
 })
+test('an overlapping project name in memory takes precedence over a shorter title',()=>{
+ const p=writeNote({...saved,items:[{...entry,title:'Demo Atlas Blue'}]},'Sam works on project Atlas Blue')
+ assert.doesNotMatch(relationTurn('Tell me about Ola',p).text,/Demo Atlas Blue/)
+ assert.match(relationTurn('Tell me about Sam',p).text,/Demo Atlas Blue/)
+})
 test('only relevant links reach local inference, none are added to cloud preferences',()=>{
  assert.deepEqual(relationContext(saved,'Help Ola with her presentation'),[member,hobby,about])
  assert.deepEqual(relationContext(saved,'Atlas 3'),[])

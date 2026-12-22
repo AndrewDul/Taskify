@@ -54,9 +54,9 @@ export async function checkIntelligence(browser,url,errors){
  if(process.env.TASKIFY_TEST_OLLAMA==='yes'){
   await click('Settings')
   await click('Connect local AI · Ollama')
-  await button('Disconnect qwen3:4b').waitFor()
+  await button('Disconnect qwen3:4b-instruct').waitFor()
   await page.keyboard.press('Escape')
-  await page.locator('.modelStatus').filter({hasText:'qwen3:4b'}).waitFor()
+  await page.locator('.modelStatus').filter({hasText:'qwen3:4b-instruct'}).waitFor()
   const model=async text=>{
    const start=Date.now()
    const response=page.waitForResponse(r=>r.url().endsWith('/api/local'),{timeout:165000})
@@ -99,6 +99,37 @@ export async function checkIntelligence(browser,url,errors){
  await page.reload()
  await answer('Kto pracuje nad projektem Atlas?',/Brak potwierdzonych powiązań/i)
  assert.equal(requests.filter(r=>r.endsWith('/api/ask')).length,0)
+ if(process.env.TASKIFY_TEST_OLLAMA==='yes'){
+  const guest=await browser.newContext({serviceWorkers:'block',locale:'pl-PL'})
+  const tab=await guest.newPage()
+  tab.on('pageerror',e=>errors.push(e.message))
+  tab.on('request',r=>{if(r.url().endsWith('/api/ask'))errors.push('Guest cloud request')})
+  await tab.goto(url)
+  const press=name=>tab.getByRole('button',{name,exact:true}).click()
+  await press('Settings')
+  await press('Connect local AI · Ollama')
+  await tab.getByRole('button',{name:'Disconnect qwen3:4b-instruct',exact:true}).waitFor()
+  await tab.keyboard.press('Escape')
+  const lines=[]
+  for(const prompt of ['Wymyśl krótką nazwę klubu astronomii, inspiracją jest Saturn.','Uzasadnij swój wybór w jednym zdaniu.']){
+   const pending=tab.waitForResponse(r=>r.url().endsWith('/api/local'),{timeout:165000})
+   await tab.getByLabel('Ask Tasky',{exact:true}).fill(prompt)
+   await press('Send message')
+   const response=await pending
+   assert.equal(response.status(),200)
+   const request=response.request().postDataJSON()
+   assert.deepEqual(request.history,lines)
+   assert.equal(request.plan.income,0)
+   const body=await response.json()
+   assert.equal(body.change,undefined)
+   assert.ok(!body.text.includes(prompt))
+   assert.match(body.text,/saturn|pierścieni|planet|kosm|orbit|astronom|gwiazd/i)
+   await tab.locator('.taskyMessage').last().filter({hasText:body.text.slice(0,12)}).waitFor()
+   lines.push('User: '+prompt,'Tasky: '+body.text)
+  }
+  await guest.close()
+  console.log('Guest conversation and follow-up with Qwen passed')
+ }
  await ctx.close()
  console.log('Account relationships, follow-ups and forgetting passed')
 }
