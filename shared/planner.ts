@@ -36,7 +36,15 @@ const projectSchema=z.object({
  steps:z.array(z.string().uuid()).min(1).max(15)
 })
 export type Project=z.infer<typeof projectSchema>
+export const sections=['Today','Calendar','Tasks','Study','Finance','Shopping','Goals','Routines','Insights'] as const
+export const spaceTypes=['Task','Event','Study','Habit','Shopping','Goal','Expense'] as const
+const layoutSchema=z.object({
+ sections:z.array(z.enum(sections)).max(sections.length).refine(v=>new Set(v).size===v.length),
+ spaces:z.array(z.object({name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:z.number().int().min(0).max(5)})).max(150)
+})
+export type Layout=z.infer<typeof layoutSchema>
 export const planSchema=z.object({
+ layout:layoutSchema.optional(),
  lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),
  items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),
  reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),health:z.boolean(),

@@ -6,7 +6,7 @@ import {clean,planningContext,preferredTime,relevance,relevantNotes,remember,sen
 import {compactHistory} from './conversation.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
-export type Change={topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
+export type Change={layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(p,c)
@@ -17,6 +17,11 @@ export function approve(p:Plan,c:Change){
 }
 export function merge(p:Plan,c:Change){
  const items=c.items||[]
+ if(c.layout)p={...p,layout:c.layout}
+ if(c.rename){
+  const {from,to}=c.rename
+  p={...p,groups:p.groups.map(g=>g===from?to:g),items:p.items.map(i=>i.group===from?{...i,group:to}:i)}
+ }
  return {...p,...c.budget,...(c.topic?{openTopics:[...p.openTopics||[],c.topic]}:{}),...(c.project?{projects:[...p.projects||[],c.project]}:{}),groups:[...new Set([...p.groups,...c.groups||[],...items.map(i=>i.group)])],items:[...p.items.filter(i=>!items.some(n=>n.id===i.id)),...items],memory:c.memory?remember(p.memory,c.memory):p.memory}
 }
 const days=['monday|poniedzial','tuesday|wtorek','wednesday|srod','thursday|czwarte','friday|piat','saturday|sobot','sunday|niedziel']

@@ -10,3 +10,71 @@
 .finance .rowBody strong,.billOther {overflow-wrap:anywhere}
 .finance .head,.finance .line {row-gap:10px}
 @media(max-width:740px){.finance .numbers {grid-template-columns:repeat(2,minmax(0,1fr))}.finance .full {padding:16px}}
+nav button b {font-weight:inherit;overflow:hidden;text-overflow:ellipsis}
+.brand .foldNav {margin-left:auto}
+.customiseButton {align-self:flex-start;margin-left:10px;gap:12px}
+aside .caption span {margin-right:auto}
+.customise h3 {font-weight:560;margin-bottom:5px}
+.customise button.icon {width:32px;height:32px}
+.customise .optionLine {min-height:41px;border-bottom:var(--border);gap:5px}
+.customise .optionLine label {display:flex;flex-direction:row;align-items:center;font-size:14px;cursor:pointer}
+.customise .optionLine input {width:17px;height:17px;accent-color:#a9b7d5}
+.customise .optionLine button:disabled {cursor:default;opacity:.25}
+.newSpace,.groupOption {display:grid;align-items:center;gap:6px;grid-template-columns:minmax(0,1fr) 114px 34px}
+.groupOption {grid-template-columns:30px minmax(0,1fr) 34px minmax(90px,112px) 32px 32px;padding:6px 0}
+.groupOption b {font-weight:500;overflow-wrap:anywhere}
+.groupOption select,.newSpace select {padding:6px;height:36px}
+.groupOption i,.layoutSummary i {display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.stickySave {background:#1b1c20;padding:12px 6px;display:flex;justify-content:flex-end;align-items:center;gap:12px;position:sticky;bottom:-18px;border-radius:16px}
+.layoutSummary {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.layoutSummary span,.layoutSummary b {display:inline-flex;align-items:center;gap:6px;border-radius:9px;background:#9fabc41b;font-size:12px;padding:6px 9px;overflow-wrap:anywhere}
+.activityBar {display:grid;align-items:center;grid-template-columns:64px 1fr 55px;margin:16px 0;font-variant-numeric:tabular-nums}
+.activityBar div {background:#8b9eba3b;height:9px;border-radius:8px;overflow:hidden}
+.activityBar i {display:block;height:100%;background:#a2b9dd;border-radius:8px}
+.activityBar small {text-align:right}
+@media(min-width:941px){
+ .miniNav {--nav:76px}
+ .miniNav aside {padding:18px 10px}
+ .miniNav aside :is(nav b,nav span,.foot div,.foot svg,.brand span,.search span,.caption span,kbd,.customiseButton span){display:none}
+ .miniNav aside :is(nav button,.search,.caption,.foot button,.customiseButton) {justify-content:center;padding-inline:0;margin-inline:0;align-self:stretch}
+ .miniNav .brand {flex-direction:column;padding:0}
+ .miniNav .brand .foldNav {margin:0}
+ .miniNav .groups button {height:32px}
+ .miniNav .groups i {width:12px;height:12px}
+}
+@media(max-width:470px){
+ .groupOption {grid-template-columns:32px 1fr 34px 34px 34px}
+ .groupOption select {grid-column:2/6;grid-row:2}
+ .home .toolbar:has(.undo) .crumb {display:none}
+ .home .toolbar:has(.undo) .demo {margin-right:auto;font-size:10px;padding-inline:6px}
+}
+@media(max-width:360px){.home .toolbar:has(.undo) .demo {display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .canvas>.stack,.canvas>section,.welcome,.popup {animation:panelEnter .24s ease-out}
+ main,aside {transition:width .24s ease,margin-left .24s ease}
+ @keyframes panelEnter {from {opacity:0;translate:0 5px}}
+}
+:root.pearl {
+ color-scheme:light;--base:#e9ecf2;--muted:#546073;--line:#24334a1a;--border:1px solid #24334a20;
+ --silver:#354055;--glass-edge:#52637838;--glass-pane:linear-gradient(138deg,#ffffffbd,#f4f6fa99);
+ --glass-inset:inset 0 1px 1px #fffc;--glass-button:linear-gradient(150deg,#ffffffbd,#f3f6fc7d);
+ --glass-raised:#fff;--well-shadow:inset 0 0 0 1px #53637a32;--frost:blur(20px);
+ color:#1b2535;
+}
+.pearl body {background:radial-gradient(ellipse at 85% 4%,#dbe2f2,transparent 60%),var(--base)!important}
+.pearl :is(aside,aside.visible,.popup,.toast,.floatAI,.question,.stickySave) {background:#f2f5fa;color:#182236}
+.pearl :is(button,button:hover,.composer,.taskyMessage,.crumb,.crumb span,.modelStatus,.meta,.meta span,nav button,.demo,.newChat,.link,.priority,.title p,.welcome p,.nextPlan span,.rowBody strong,.price,.popup label,.hint,.memoryRow .nextStep,.search,.caption,.foot button,.ask textarea,.composer button,.composerTools b,.myMessage,.soft,.count,nav button span,.empty,.gridDates button,.time,.dayHeading span,.numbers b,.smallTag,.clockface h1,.panel h2,.preview,.patternSummary,.popup small,.switch b) {color:#24324a}
+.pearl :is(.ask textarea,.ask textarea:focus,input,select,textarea,.question input,.segment,.mini,.hint,.preview,.patternSummary,.check,.row.current,.date,.tile) {background:#e4eaf4;color:#202f43;border-color:#33415d26}
+.pearl :is(.ask textarea,input,textarea)::placeholder {color:#5d6e86}
+.pearl :is(.white,.white:hover,.voiceSend .send,.showDay .toggleDay,.segment .chosen,.gridDates .selected,.ring b) {background:#263853;color:white}
+.pearl nav button.active,.pearl .composer button:not(.send):hover,.pearl .soft:hover,.pearl .icon:hover,.pearl .row:hover {background:#d9e2ef;color:#172640}
+.pearl .neuralCorner {color:#516782;opacity:.68}
+.pearl .neuralSignal {stroke:#365896}
+.pearl .replyOrb {outline:1px solid #12273b5c}
+.pearl .late {color:#9b3706}
+.pearl .paid {color:#196644}
+.pearl .activityBar i {background:#46699a}
+.pearl :focus-visible {outline-color:#315d93}
+.pearl .taskyCheer,.pearl .thought {background:#263853;color:#fff}
+.pearl .scrim,.pearl .shade {background:#303b5540}
+.pearl .danger,.pearl .warn {color:#aa3232}
