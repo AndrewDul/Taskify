@@ -48,3 +48,10 @@ Sign in and enable cloud AI in Settings to use the provider. Requests can includ
 - `npm run test:live` and `npm run test:memory:live` send fictional requests to the configured provider. They consume provider allowance and are excluded from automatic checks.
 
 The browser is the primary interface. The separate Android and iPhone experiments in [mobile](../mobile/) need physical device verification. Calendar export, a browser reminder and a system alarm are different actions.
+## Workspace layouts
+
+Customise lets you reorder sections, hide them, change the default type and colour for a group, or start from School, University, Business or Personal. A hidden group keeps its entries and reminders. Its entries can still appear in the calendar and search. Layouts belong to the plan. Sidebar width and the pearl theme belong to this browser.
+
+“Prowadzę firmę”, “Hide Finance” and “Dodaj sekcję Warsztat na spotkania” prepare a reviewable layout. The last ordinary plan edit can be undone in this tab. A later edit or change of account invalidates that snapshot. Changes to permissions and memories are excluded. An undo does not recall notifications or separately exported calendar copies.
+
+Insights counts checked activities, logged focus time and completed study sessions over the selected period. Untimed study uses the planned duration unless the user recorded an actual duration. Private reminders are excluded.

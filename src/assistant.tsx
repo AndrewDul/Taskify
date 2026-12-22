@@ -1,5 +1,7 @@
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
+import {LayoutPreview} from './workspace'
+import {workspaceCommand,layoutOf} from '../shared/workspace'
 import {billCommand} from '../shared/bills'
 import {Teddy} from './mascot'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
@@ -136,7 +138,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    area.current?.focus({preventScroll:true})
   }
   setDayOpen(false)
-  const bill=!dialog&&!follow?billCommand(q,p):null
+  const bill=!dialog&&!follow?billCommand(q,p)??workspaceCommand(q,p):null
   const privateTurn=!!bill||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
@@ -198,6 +200,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   recognition.onend=()=>listen(false);recognition.onerror=()=>notify('Dictation unavailable. Check microphone permissions.')
   recognition.start();listen(true)
  }
+ const layout=layoutOf(p)
  const presets=[['Plan my day',CalendarDays],['What’s next?',Clock3],['Review spending',Wallet]] as const
  function clearChat(){
   log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
@@ -237,10 +240,12 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
       </div>}
       {proposal&&<div className="preview">
        <b>{proposal.memory||proposal.topic?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':'Review changes')}</b>
+       {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
+       {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}
        {proposal.items?.some(i=>i.private)&&<small>{polish?'Prywatna rutyna. Bez udostępniania w kalendarzu i kontekście AI.':'Private routine. Excluded from calendar sharing and AI context.'}</small>}
-       {!proposal.project&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
+       {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
        {proposal.items?.map(i=><p key={i.id}>{i.title}<small>
         {[i.kind,i.group,i.priority,formatDay(i.date),i.time,i.time&&i.duration>1?i.duration+' min':'',
          i.repeat!=='Once'?i.repeat:'',i.end?'until '+formatDay(i.end):'',i.remind?'Reminder':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}
@@ -288,7 +293,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
        aria-label={dayOpen?'Back to chat':'Show today’s plan'} onClick={()=>setDayOpen(!dayOpen)}>
        <LayoutDashboard/><span>{dayOpen?'Chat':'Today'}</span><ChevronUp className="direction"/>
       </button>
-      <div className="presets">{presets.map(([label,Icon])=>
+      <div className="presets">{presets.filter(([label])=>label!=='Review spending'||layout.sections.includes('Finance')).map(([label,Icon])=>
        <button type="button" key={label} title={label} disabled={busy} onClick={()=>run(label,true)}><Icon/><span>{label}</span></button>
       )}</div>
       <div className="voiceSend">
