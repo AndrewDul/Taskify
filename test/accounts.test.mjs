@@ -5,6 +5,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {searchMemory} from '../shared/memory.ts'
+import {logCheck} from '../shared/wellbeing.ts'
 import {merge,talk} from '../shared/tasky.ts'
 import {blank,dateKey,empty,shift} from '../shared/planner.ts'
 
@@ -40,7 +42,7 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  assert.equal(a.value.ai,false)
  assert.ok(a.cookie)
  assert.deepEqual(a.value.plan,empty())
- const start={...empty(),memory:['my private plan']}
+ const start=logCheck({...empty(),memory:['my private plan','Sesje · Robotics · 35 min']},{frustrated:8,sleep:4})
  await t.test('invalid new alerts and costs never advance the saved revision',async()=>{
   for(const item of [
    {...blank('Alarm'),title:'No alert',time:'09:30'},
@@ -73,6 +75,9 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
   const pages=db.prepare('SELECT box FROM tasky_memory').all()
   assert.equal(pages.length,1)
   assert.ok(!Buffer.from(pages[0].box).includes('my private plan'))
+  assert.ok(!Buffer.from(pages[0].box).includes('Robotics'))
+  const row=db.prepare('SELECT box FROM users WHERE email=?').get(account.email)
+  assert.ok(!Buffer.from(row.box).includes('frustrated'))
  }finally{db.close()}
  await request('state',{rev:0,plan:empty()},a.cookie,409)
  await request('activity',{message:true},a.cookie)
@@ -104,6 +109,8 @@ test('HTTP server keeps accounts, usage and public counters separate',async t=>{
  const signed=await request('login',account)
  await request('state',{plan:empty(),rev:signed.value.rev},signed.cookie,409,base,a.value.session)
  assert.deepEqual(signed.value.plan,plan)
+ assert.deepEqual(searchMemory(signed.value.plan,'robotics'),['Sesje · Robotics · 35 min'])
+ assert.deepEqual(signed.value.plan.checkins[0].scores,{frustrated:8,sleep:4})
  await request('delete',{confirm:account.email},signed.cookie)
  assert.deepEqual((await request('portfolio')).value,{registered:1,active30:1})
  await request('activity',{},signed.cookie,409)

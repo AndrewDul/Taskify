@@ -14,6 +14,8 @@ export function Insights({p,today,change,check}:React.ComponentProps<typeof Bala
  })
  const total=(field:'study'|'focus'|'checked'|'total')=>days.reduce((n,d)=>n+d[field],0)
  const stats=report(p,today)
+ const goals=p.items.filter(i=>i.kind==='Goal'&&!i.objective&&!i.private)
+ const saved=goals.reduce((n,i)=>n+i.saved,0),target=goals.reduce((n,i)=>n+i.value,0)
  const max=Math.max(1,...days.map(d=>d.total))
  return <div className="stack"><section className="panel full">
   <div className="line wrap"><h2>Activity</h2><div className="grow"/><div className="segment">{[7,14,30].map(n=><button className={length===n?'chosen':''} key={n} onClick={()=>setLength(n)}>{n} days</button>)}</div></div>
@@ -26,6 +28,7 @@ export function Insights({p,today,change,check}:React.ComponentProps<typeof Bala
  <Balance p={p} today={today} change={change} check={check}/>
  {finance&&<section className="panel full"><h2>{formatDay(today,{month:'long'})} spending</h2>
   <div className="numbers">{[['Purchases',stats.spent],['Named bills',stats.billed],['Unpaid',stats.unpaid],['Remaining',stats.free]].map(([label,v])=><div key={label}><small>{label}</small><b>{gbp(+v)}</b></div>)}</div>
+  {!!target&&<p>Savings goals · {gbp(saved)} / {gbp(target)} · {Math.round(100*saved/target)}%</p>}
   <small>Net transfers to savings goals · {gbp(stats.transferred)}</small>
  </section>}</div>
 }

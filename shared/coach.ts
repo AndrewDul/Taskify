@@ -1,4 +1,4 @@
-import {dateKey,done,freeSlots,gbp,minutes,monday,onDay,report,shift,type Plan,type Item} from './planner.ts'
+import {blank,dateKey,done,freeSlots,gbp,minutes,monday,onDay,report,shift,type Plan,type Item} from './planner.ts'
 import {clean,namedTopics,sensitiveText} from './memory.ts'
 import {pounds,transfer} from './finance.ts'
 import {overlaps} from './schedule.ts'
@@ -87,6 +87,28 @@ export function progressCommand(q:string,p:Plan):Response|undefined{
  if(/^(jak mi idzie|jak (?:stoje z|ida mi) oszczed|pokaz (?:moje )?postepy|how am i doing|show (?:my )?progress)/.test(s)){
   const pl=!/^(show|how)/.test(s)
   return {pl,text:progress(p,dateKey(),pl)}
+ }
+ const create=q.trim().match(/^(?:dodaj cel|utw[oó]rz cel|add (?:a )?goal|create (?:a )?goal) (.+?) (?:w grupie|in group) (.+?)(?: (?:do|by) (\d{4}-\d{2}-\d{2}))?$/iu)
+ if(create){
+  const pl=/^(dodaj|utworz)/.test(s)
+  const group=p.groups.find(g=>clean(g)===clean(create[2]))
+  const date=create[3]||dateKey(),title=create[1].trim()
+  if(!group||title.length>160||!title||date<dateKey()||/£|gbp|pln|zł|oszcz|saving|\d+:\d+|przypom|remind/i.test(title))
+   return {pl,text:pl?'Podaj zwykły cel, istniejącą grupę i opcjonalną datę RRRR-MM-DD. Kwotę dodasz w Goals.':'Give an objective, an existing group and an optional YYYY-MM-DD date. Use Goals for savings amounts.'}
+  return {pl,text:pl?'Sprawdź cel, grupę i termin. W szkicu możesz dodać przypomnienie.':'Check the goal, group and date. You can add a reminder in the draft.',
+   change:{items:[{...blank('Goal',date,group),title,objective:true}]}}
+ }
+ const link=s.match(/^(?:powiaz zadanie|polacz zadanie|link task) (.+?) (?:z celem|to goal) (.+)$/)
+ if(link){
+  const pl=!s.startsWith('link ')
+  const candidates=(title:string)=>p.items.filter(i=>!i.private&&clean(i.title)===title)
+  const tasks=candidates(link[1]).filter(i=>['Task','Study','Event','Habit'].includes(i.kind))
+  const goals=candidates(link[2]).filter(i=>i.kind==='Goal')
+  if(tasks.length!==1||goals.length!==1)return {pl,text:pl?'Podaj dokładne, unikalne nazwy zadania i celu.':'Give the exact, unique task and goal titles.'}
+  const goal=goals[0],task=tasks[0]
+  if(goal.links?.includes(task.id))return {pl,text:pl?'Zadanie jest już powiązane.':'Already linked.'}
+  return {pl,text:(pl?'Powiązać zadanie ':'Link task ')+task.title+' · '+task.group+' → '+goal.title+'?',
+   change:{items:[{...goal,links:[...goal.links||[],task.id]}]}}
  }
  const match=s.match(/^(wplac|wyplac|deposit|withdraw) (.+?) (?:na|z|to|from|into) (?:celu? |goal )?(.+)$/)
  if(!match)return

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {sample,planSchema} from '../shared/planner.ts'
 import {approve} from '../shared/tasky.ts'
 import {layoutOf,workspaceCommand,preset} from '../shared/workspace.ts'
+import {detectLanguage} from '../shared/languages.ts'
 import {guide} from '../shared/control.ts'
 test('areas keep stable group links through rename and release groups on removal',()=>{
  let p=sample()
@@ -13,6 +14,10 @@ test('areas keep stable group links through rename and release groups on removal
  run('Zmień nazwę sfery Hobby na Muzyka')
  assert.equal(p.layout.spaces.find(s=>s.name==='Gitara').area,area.key)
  assert.equal(guide('Otwórz Muzyka',p).action.target,area.key)
+ assert.equal(detectLanguage('Przenieś sferę Muzyka na pozycję 1','en-GB').code,'pl-PL')
+ run('Przenieś sferę Muzyka na pozycję 1')
+ assert.equal(p.layout.areas[0].key,area.key)
+ assert.equal(workspaceCommand('Move area Muzyka to position 0',p).change,undefined)
  run('Usuń sferę Muzyka')
  assert.ok(p.groups.includes('Gitara'))
  assert.equal(p.layout.spaces.find(s=>s.name==='Gitara').area,'')

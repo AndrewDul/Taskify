@@ -67,6 +67,14 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
   if(existing||!name||areas.length>=100||sections.some(k=>clean(k)===clean(name)))return invalid
   return {text,change:{layout:{...layout,areas:[...areas,{key:id(),name}]}}}
  }
+ const order=s.match(/^(?:przenies sfere|ustaw sfere|move area) (.+?) (?:na (?:pozycje|miejsce)|to (?:position )?)\s*(\d+)$/)
+ if(order){
+  const current=findArea(layout,order[1]),index=Number(order[2])-1
+  if(!current||index<0||index>=areas.length)return {text:pl?'Sprawdź nazwę i numer pozycji w menu.':'Check the area name and position.'}
+  const next=areas.filter(a=>a!==current)
+  next.splice(index,0,current)
+  return {text,change:{layout:{...layout,areas:next}}}
+ }
  const re=title.match(/^(?:rename area|zmie[nń] nazw[ęe] sfery) (.+?) (?:na|to) (.{1,42})$/iu)
  if(re){
   const found=findArea(layout,re[1]),name=re[2].trim()
@@ -100,7 +108,7 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
  if(rename){
   const from=layout.spaces.find(t=>clean(t.name)===clean(rename[1]))?.name,to=rename[2].trim()
   if(from&&from!=='Personal'&&to&&!p.groups.some(g=>clean(g)===clean(to))){
-   layout.spaces=layout.spaces.map(t=>t.name===from?{...t,name:to}:t)
+   layout.spaces=layout.spaces.map(t=>t.name===from?{...t,name:to,area:areaOf(t)}:t)
    return {text,change:{layout,rename:{from,to}}}
   }
   return {text:pl?'Sprawdź nazwę grupy i wybierz wolną nazwę.':'Check the existing group and choose an unused name.'}

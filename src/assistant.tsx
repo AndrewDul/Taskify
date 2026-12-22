@@ -41,14 +41,14 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
- feedback?:Item;checkRequest:number
+ onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
@@ -78,6 +78,7 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
    wait(false)
    if(!ok)return
   }
+  onSessionResponse(save?'':today)
   setSession(save?undefined:{day:today,scores})
   showSurvey(false);showStep(!!scores)
  }
@@ -202,7 +203,7 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
    offer(undefined);question('');add(saved,false,true,'saved');count({reply:true})
-   const advice=reminderHelp(proposal.items||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled())
+   const advice=reminderHelp(proposal.items?.filter(i=>!p.items.some(old=>old.id===i.id&&old.remind&&old.time===i.time&&old.date===i.date&&old.repeat===i.repeat))||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled())
    if(advice)add(advice,false,true)
   }
   wait(false)
@@ -408,7 +409,7 @@ export function Assistant({feedback,checkRequest,control,focus,customise,p,chang
        {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
        {native&&proposal.items?.some(i=>i.remind&&i.kind!=='Alarm')&&<label className="switch">{polish?'Poproś o dzwoniący budzik na telefonie':'Request a ringing phone alarm'}
         <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
-       {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items})} lang={lang} busy={busy} onEditing={setEditing}/>}
+       {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items,memory:proposal.memory&&items.some((i,k)=>i.duration!==proposal.items![k].duration||i.title!==proposal.items![k].title)?undefined:proposal.memory})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
         <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>
         <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{primary(lang.cancel)}</button>

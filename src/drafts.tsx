@@ -48,7 +48,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
      {(i.bill||i.kind==='Alarm'||i.kind==='Medication')?<label>{t('Godzina','Time')}<input type="time" value={draft.time} onChange={e=>patch({time:e.target.value})}/></label>
       :timed&&<DurationPicker pl={pl} initial={draft.duration} date={draft.date} time={draft.time} required={draft.remind}
         onTime={time=>patch({time})} onChange={duration=>patch({duration})}/>}
-     {!timed&&<label>GBP<input type="number" step=".01" min="0" defaultValue={draft.value/100} onChange={e=>patch({value:Math.round(+e.target.value*100)})}/></label>}
+     {!timed&&!i.objective&&<label>GBP<input type="number" step=".01" min="0" defaultValue={draft.value/100} onChange={e=>patch({value:Math.round(+e.target.value*100)})}/></label>}
      <label>{t('Grupa','Group')}<select value={draft.group} onChange={e=>patch({group:e.target.value})}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}</select></label>
      {i.bill&&<>
       <label>{t('Częstotliwość','Frequency')}<select value={draft.repeat} onChange={e=>patch({repeat:e.target.value as Item['repeat'],end:''})}>
@@ -58,6 +58,8 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
       </select></label>
       {draft.repeat!=='Once'&&<label>{t('Ostatni termin','Last due date')}<input type="date" value={draft.end} min={draft.date} onChange={e=>patch({end:e.target.value})}/></label>}
      </>}
+     {i.kind==='Goal'&&draft.remind&&<label>{t('Godzina','Time')}<input type="time" required value={draft.time} onChange={e=>patch({time:e.target.value})}/></label>}
+     {i.kind==='Goal'&&<label className="line"><input type="checkbox" checked={draft.remind} onChange={e=>patch({remind:e.target.checked,time:e.target.checked?'09:00':''})}/>{t('Przypomnienie','Reminder')}</label>}
      {(timed||i.bill)&&<label className="line"><input type="checkbox" checked={draft.remind} onChange={e=>patch({remind:e.target.checked})}/>{t('Przypomnienie','Reminder')}</label>}
      <div className="line wide wrap"><button className="soft" onClick={commit}><Check/>{t('Zmień szkic','Update draft')}</button>
       <button className="link" onClick={()=>edit()}><X/>{primary(lang.cancel)}</button></div>

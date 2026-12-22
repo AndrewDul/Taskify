@@ -15,6 +15,11 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 - Added optional daily check-ins with a choice of temporary responses or saved history and calendar summaries in Insights.
 - Added progress summaries and reviewed savings transfers in chat.
 
+### Goals and areas
+
+- Added completion and reopening for non-financial goals, group goals and task links through chat, and chat commands to reorder areas.
+- Kept the original area when renaming a default group and applied subject preferences to single study sessions.
+
 ### Planning
 
 - Kept completed sessions and actual study minutes together when correcting dates, including calendar moves and undo.

@@ -41,13 +41,14 @@ function sessionRule(note:string){
  const parts=note.match(/^(?:Sesje|Sessions) · (.+?) · (\d{1,3}) min$/)
  if(parts&&+parts[2]>=5&&+parts[2]<=180)return {subject:clean(parts[1]),minutes:+parts[2]}
 }
-export function sessionLength(p:Plan,subject:string){
+export function savedLength(p:Plan,subject:string){
  for(let n=p.memory.length-1;n>=0;n--){
   const rule=sessionRule(p.memory[n])
   if(rule&&rule.subject===clean(subject))return rule.minutes
  }
- return studyMinutes(p)
+ return undefined
 }
+export const sessionLength=(p:Plan,subject:string)=>savedLength(p,subject)??studyMinutes(p)
 function topic(note:string){
  const rule=sessionRule(note)
  if(rule)return 'sessions-'+rule.subject
@@ -163,7 +164,8 @@ export function relevantNotes(notes:string[],query:string,followUp=''){
  const focus=(query+' '+followUp).trim()
  const words=terms(focus)
  return notes.filter(note=>!sensitiveText(note)&&!profileName([note])).map((note,i)=>{
-  const key=briefKey(note)
+  const key=briefKey(note),rule=sessionRule(note)
+  if(rule&&!namedTopics(focus,[rule.subject]).size)return {note,i,score:0}
   const score=key?(matches.has(key)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)
   return {note,i,score}
  }).filter(x=>!focus||x.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,5).reverse().map(x=>x.note)

@@ -148,6 +148,18 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
    Wejdź w Insights > Wellbeing, aby zobaczyć bilans, usunąć odpowiedzi
    lub wyłączyć codzienne pytanie. Gość zapisuje historię bez szyfrowania.
 
+   Przykładowe polecenia do porządkowania planu
+   „Dodaj sferę Hobby”
+   „Przenieś sferę Hobby na pozycję 1”
+   „Dodaj podgrupę Gitara w sferze Hobby”
+   „Dodaj cel Koncert w grupie Gitara”
+   „Powiąż zadanie Próba z celem Koncert”
+
+   W Goals możesz oznaczyć cel jako osiągnięty lub ponownie go otworzyć.
+   Dla celów pieniężnych wybierz Deposit lub Withdraw. Polecenie
+   „Wpłać 20 na cel Rower” aktualizuje zapis w planie po akceptacji.
+   Aplikacja prowadzi ewidencję w GBP i nie wykonuje operacji bankowych.
+
 9. Prywatne przypomnienia
 
    Wpisz „Pomóż mi pamiętać o tabletkach rano i wieczorem”.
