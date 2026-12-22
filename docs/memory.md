@@ -31,6 +31,8 @@ From the repository root run `py -3.11 scripts/setup-memory.py` on Windows or `p
 
 For a signed-in search the local server retrieves records for the session owner. The encoder sees at most the last 512 distinct eligible entries, excluding named decisions, session rules and flagged private text. Normalised mean-pooled vectors are kept in RAM for a single account revision. A save, logout or deletion clears them. The worker times out when idle. Taskify checks the session and revision again before returning candidates. Explicit decisions use exact names. Chat marks approximate answers and shows the saved text. Similarity is a hint, never authority to change the plan. No semantic search requests go to cloud AI.
 
+If a search returns a single eligible note, the next turn can say “Zmień to na …” or “Zapomnij to”. A correction previews both versions. A new turn, a changed answer, a missing record or clearing the chat prevents an implicit replacement. A separate opt-in local language model may use up to two additional matching approved notes within its existing five-note budget. It receives no extra check-ins, profile names, project titles or open topics from semantic search. The cloud prompt uses its previous selection policy.
+
 Guest, standalone, mobile and model-free installations retain local word search and a compact bilingual vocabulary. The optional integration test runs when the model is installed. Set TASKIFY_SEMANTIC_DIR to the absolute model folder when running the browser suite against its temporary server.
 
 ## Finding and correcting a plan

@@ -9,13 +9,13 @@ export async function detect(){
  }catch{return ''}
 }
 let running=false
-export async function infer(p,prompt,history){
+export async function infer(p,prompt,history,related=[]){
  if(running)throw Error('Model busy')
  running=true
  try{
   const model=await detect()
   if(!model)throw Error('No local model')
-  const messages=[{role:'system',content:instructions},{role:'user',content:modelInput(p,prompt,history)}]
+  const messages=[{role:'system',content:instructions},{role:'user',content:modelInput(p,prompt,history,related)}]
   const r=await fetch(base+'chat',{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
    body:JSON.stringify({model,stream:false,format:'json',think:false,messages,options:{temperature:0.15,num_ctx:8192,num_predict:1700}}),
    signal:AbortSignal.timeout(150000)})

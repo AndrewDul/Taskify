@@ -2,7 +2,7 @@ import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
 import {personal,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
-import {lookup,recallAnswer} from '../shared/recall'
+import {lookup,recallAnswer,recalledNote,followMemory} from '../shared/recall'
 import {recallSimilar} from './device'
 import {guide,type Action,type Guide} from '../shared/control'
 import {confirmAction} from './questions'
@@ -57,6 +57,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  const [routine,setRoutine]=useState<Routine>()
  const live=useRef(p)
  live.current=p
+ const previousNote=useRef<string|undefined>(undefined)
  const [pick,setPick]=useState<PickItem>()
  const [support,setSupport]=useState<Support>()
  const [reviewState,setReview]=useState<Review>()
@@ -212,7 +213,8 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   const ok=await change(approve(p,proposal))
   if(ok){
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
-   const saved=proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
+   previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
+   const saved=proposal.forget&&proposal.memory?(polish?'Notatka poprawiona.':'Note updated.'):proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
@@ -235,6 +237,12 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const previous=previousNote.current
+  previousNote.current=undefined
+  if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing){
+   const memory=followMemory(q,p,previous)
+   if(memory){add(input,true,true);present(memory,memory.pl);return}
+  }
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&(!support||/^(?:focus|skupienie) /.test(clean(q)))){
    if(pick&&snapshot.current!==p){
@@ -267,7 +275,10 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    if(search){
     add(input,true,true);wait(true)
     const hits=signed&&!sensitiveText(search.query)?await recallSimilar(search.query):[]
-    if(live.current===p)add(recallAnswer(p,search,hits),false,true)
+    if(live.current===p){
+     previousNote.current=recalledNote(p,search.query,hits)
+     add(recallAnswer(p,search,hits),false,true)
+    }
     else add(search.pl?'Pamięć się zmieniła. Zapytaj ponownie.':'Memory changed. Please ask again.',false,true)
     wait(false);return
    }
@@ -377,6 +388,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  previousNote.current=undefined
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
@@ -442,7 +454,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
        <b>{(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
        {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{polish?'Usuń':'Remove'} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
-       {proposal.forget&&<p>{polish?'Zapomnij':'Forget'} · {proposal.forget}</p>}
+       {proposal.forget&&<p>{proposal.memory?(polish?'Zastąp':'Replace'):polish?'Zapomnij':'Forget'} · {proposal.forget}</p>}
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}

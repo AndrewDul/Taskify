@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {lookup,memoryEntries,semanticMatches,recallAnswer} from '../shared/recall.ts'
+import {modelInput,approve} from '../shared/tasky.ts'
+import {followMemory,recalledNote,localNotes,lookup,memoryEntries,semanticMatches,recallAnswer} from '../shared/recall.ts'
 import {empty} from '../shared/planner.ts'
 import {semanticIndex} from '../server/semantic.mjs'
 
@@ -18,6 +19,24 @@ test('recall highlights possible paraphrases but rejects deleted results, privat
  assert.doesNotMatch(recallAnswer(empty(),q,[dessert]),/sernik/)
  assert.equal(recallAnswer(p,lookup('Search memory for cycling')),note)
  assert.equal(lookup('Co pamiętasz o projekcie ROS?'),undefined)
+})
+test('a follow-up can only replace the one current, visible note, after approval',()=>{
+ const old=recalledNote(p,'sweet treat',[dessert])
+ assert.equal(old,dessert)
+ assert.equal(recalledNote(p,'hobbies',[note,dessert]),undefined)
+ assert.equal(followMemory('Zapomnij to',empty(),old).change,undefined)
+ assert.equal(followMemory('Już nie, teraz wolę leki',p,old).change,undefined)
+ const update=followMemory('Już nie, teraz wolę szarlotkę',p,old)
+ assert.equal(update.change.forget,dessert)
+ assert.equal(update.change.memory,'deser · teraz wolę szarlotkę')
+ assert.ok(p.memory.includes(dessert))
+ const next=approve(p,update.change)
+ assert.ok(!next.memory.includes(dessert))
+ assert.equal(followMemory('Zmień to na coś innego',next,old).change,undefined)
+ assert.deepEqual(localNotes(p,[note,'made up',p.memory[2],p.memory[3]]),[note])
+ const model=JSON.parse(modelInput(p,'weekend exercise',[],localNotes(p,[note])))
+ assert.ok(model.data.preferences.includes(note))
+ assert.ok(!JSON.parse(modelInput(p,'weekend exercise',[])).data.preferences.includes(note))
 })
 const index=semanticIndex('.taskify')
 test('local sentence encoder distinguishes accounts, corrections, unrelated questions and deletion',{skip:!index.available()},async t=>{

@@ -12,6 +12,7 @@ import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
 import {emailService} from './email.mjs'
+import {localNotes} from '../shared/recall.ts'
 import {semanticIndex} from './semantic.mjs'
 import {planStore} from './plan-store.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
@@ -130,7 +131,8 @@ export const server=createServer(async(req,res)=>{
   if(!b.consent||typeof b.prompt!=='string'||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
   const plan=u?plans.read(u):planSchema.parse(b.plan)
   const history=Array.isArray(b.history)?b.history:[]
-  const {reply,tokens}=await infer(plan,b.prompt,history)
+  const related=u&&!sensitiveText(b.prompt)?localNotes(plan,await vectors.find(u,plan,b.prompt)):[]
+  const {reply,tokens}=await infer(plan,b.prompt,history,related)
   if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),tokens)
   return ok(reply)
  }

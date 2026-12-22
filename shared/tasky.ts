@@ -367,10 +367,15 @@ export function context(p:Plan,query='',followUp=''){
  return {today,localTime:clock(now.getHours()*60+now.getMinutes()),groups,preferences:relevantNotes(p.memory,query,followUp),
   projects:planningContext(p,focus),schedule,...eligible.length>limit?{partialSchedule:true}:{}}
 }
-export function modelInput(p:Plan,prompt:string,history:unknown){
+export function modelInput(p:Plan,prompt:string,history:unknown,related:string[]=[]){
  const recent=compactHistory(history,prompt)
  const followUp=recent.slice(-4).filter(line=>line.startsWith('User: ')).map(s=>s.slice(6)).join(' ')
- return JSON.stringify({data:context(p,prompt,followUp),recent,request:prompt})
+ const data=context(p,prompt,followUp)
+ for(const note of related){
+  if(data.preferences.length>=5)break
+  if(p.memory.includes(note)&&!sensitiveText(note)&&!data.preferences.includes(note))data.preferences.push(note)
+ }
+ return JSON.stringify({data,recent,request:prompt})
 }
 export function decode(text:string,prompt='',p?:Plan):Reply{
  // A direct request for exactly these words can elicit plain text. Only
