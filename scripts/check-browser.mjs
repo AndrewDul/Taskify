@@ -81,6 +81,30 @@ try{
  assert.equal(await button(winner,'Complete Account task').count(),0)
  await button(loser,'New task').waitFor()
  console.log('Account isolation across sign-in, save and sign-out passed')
+ const chat=await open()
+ async function say(text){
+  await chat.getByLabel('Ask Tasky',{exact:true}).fill(text)
+  await button(chat,'Send message').click()
+  await chat.locator('.draftCard').waitFor()
+  return chat.locator('.draftCard').innerText()
+ }
+ for(const suffix of ['od 14:00 do 18:00','o 14:00 na 4 godziny']){
+  const card=await say('Dodaj naukę ROS jutro '+suffix)
+  assert.match(card,/Nauka ROS\s/)
+  assert.match(card,/14:00–18:00/)
+  await button(chat,'Anuluj').click()
+ }
+ const untimed=await say('Dodaj naukę ROS jutro na 4 godziny i 30 minut')
+ assert.match(untimed,/4 godz\. 30 min/)
+ assert.doesNotMatch(untimed,/\d\d:\d\d/)
+ assert.match(await say('Zmień czas trwania na 90 minut'),/1 godz\. 30 min/)
+ assert.match(await say('Jednak od 19:00 do 20:30'),/19:00–20:30/)
+ await button(chat,'Zapisz').click()
+ await chat.getByText('Plan zapisany w Taskify.',{exact:true}).waitFor()
+ await chat.reload()
+ await button(chat,'Study').click()
+ await button(chat,'Complete Nauka ROS').waitFor()
+ console.log('Study commands, duration corrections, approval and reload passed')
  assert.deepEqual(errors,[])
 }finally{
  await browser?.close()

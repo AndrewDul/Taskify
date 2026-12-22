@@ -7,6 +7,7 @@ import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
 import {workspaceCommand} from './workspace.ts'
 import {dayCommand} from './day.ts'
+import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
 export type Change={layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
@@ -44,7 +45,7 @@ function withoutDate(s:string){
  return s.slice(0,at).replace(/\b(?:na|on)\s+$/i,'')+' '+s.slice(at+phrase.length)
 }
 function parseTimes(s:string){
- const input=withoutDate(s)
+ const input=withoutDuration(withoutDate(s))
  const re=/\b(?:(?:o|na|at|godz\.?)\s+)?(\d{1,3})(?:([:.])(\d+))?\s*(am|pm)?\b/g
  const times:string[]=[]
  for(const m of input.matchAll(re)){
@@ -62,22 +63,28 @@ function invalidWhen(s:string,today:string,pl:boolean){
  if(datePhrase(s)&&!dueDate(s,today))return pl?'Taka data nie istnieje. Podaj poprawną datę.':'That date does not exist. Please check the date.'
  if(!parseTimes(s))return pl?'Sprawdź godzinę. Użyj formatu 00:00–23:59.':'Check the time. Use 00:00–23:59.'
 }
-function newItem(line:string,p:Plan,today:string,group:string):Item|null{
+function newItem(line:string,p:Plan,today:string,group:string,pl:boolean):Item|string|null{
  const s=clean(line)
  const chosen=p.layout?.spaces.find(t=>clean(t.name)===clean(group))
  const fallback=chosen&&!/\b(?:task|zadanie|zadania)\b/.test(s)?chosen.kind:'Task'
  const kind=/budzik|obudz|alarm|wake (me|up)|pobudk|wstan/.test(s)?'Alarm':/\blek(?:i|ow|u)?\b|tablet|medicin|medication|pills/.test(s)?'Medication':/wydal|wydat|spent|expense|paid /.test(s)?'Expense':/zakup|shopping|grocer|^kup /.test(s)?'Shopping':/nauk|uczyc|study|revision|powtork/.test(s)?'Study':/spotkan|meeting|wydarzen|event|praca|work shift|wizyta/.test(s)?'Event':/habit|nawyk/.test(s)?'Habit':fallback
  const i=blank(kind,when(s,today),chosen?.name||group||p.groups.find(g=>(' '+s.replace(/[.,!?:;]/g,' ')+' ').includes(' '+clean(g)+' '))||(kind==='Study'?'University':kind==='Medication'?'Health':'Personal'))
- i.time=timeOf(s)
- const duration=s.match(/(\d+)\s*(min|godz|h(?:our)?)/)
- i.duration=duration?Math.min(1440,Math.max(1,+duration[1]*(duration[2]==='min'?1:60))):kind==='Medication'||kind==='Alarm'?1:kind==='Study'?60:30
+ const timed=scheduled(i)
+ const timing=timed?readTiming(withoutDate(line),i.date,pl):{text:line,time:'',duration:undefined}
+ if('error' in timing)return timing.error
+ const times=timed?parseTimes(clean(timing.text)):[]
+ if(!times)return pl?'Sprawdź godzinę.':'Check the time.'
+ if(times.length+(timing.time?1:0)>1)return pl?'Podaj każde zadanie z godziną osobno.':'Give each task its own time.'
+ i.time=timing.time||times[0]||''
+ i.duration=kind==='Medication'||kind==='Alarm'?1:timing.duration??(kind==='Study'?60:30)
  i.remind=!!i.time&&/alarm|budzik|remind|przypom|obudz|medic|lek|tablet|wake|powiadom|wstan|pobudk/.test(s)
  i.priority=/\b(?:low|nisk[ia]|niewazne|niepilne)\b/.test(s)?'Low':/\b(?:piln[eya]|urgent|wazne|high|wysoki)\b/.test(s)?'High':'Medium'
  i.repeat=/weekdays|dni robocze|od poniedzial/.test(s)?'Weekdays':/codzien|kazdego dnia|daily|every day/.test(s)?'Daily':/weekly|every week|co tydzien|w kazd/.test(s)?'Weekly':/monthly|co miesiac/.test(s)?'Monthly':i.repeat
  if(kind==='Expense'||kind==='Shopping'&&/£|gbp/i.test(line))i.value=amount(line.replace(/\d{4}-\d\d-\d\d|\d+:\d\d/g,''))
- if(scheduled(i))line=withoutDate(line)
- i.title=line.replace(/^(?:tasky[ ,!]+|please |proszę |prosz[eę] |przypomnij (?:mi )?(?:o )?|ustaw |dodaj (?:mi )?|zaplanuj |utw[oó]rz |stw[oó]rz |add (?:a )?|create (?:a )?|set (?:an? )?|remind me (?:to )?|schedule |zadanie[ :]*|task[ :]*|event[ :]*|jutro |dzisiaj |tomorrow |today |codziennie |daily |wyd[aą]łem |wydalem |spent )+/i,'').replace(/(?:^|\s)(?:(?:o|na|at) +\d{1,2}(?:[:.]\d\d)?\s*(?:am|pm)?|\d\d?:\d\d|codziennie|daily|jutro|tomorrow|today|every day|pilne|urgent|(?:for |przez )?\d+\s*(?:min(?:utes|ut)?|h|hours?|godziny?))(?=\s|$|,)/gi,' ').replace(/(?:do listy zakup[oó]w|do zakup[oó]w|to (?:the |my )?shopping list)/ig,'').replace(/^[, :.-]+|[, .]+$/g,'').trim().replace(/\s+/g,' ').slice(0,160)
+ if(timed)line=timing.text.trim()
+ i.title=line.replace(/^(?:tasky[ ,!]+|please |proszę |prosz[eę] |przypomnij (?:mi )?(?:o )?|ustaw |dodaj (?:mi )?|zaplanuj |utw[oó]rz |stw[oó]rz |add (?:a )?|create (?:a )?|set (?:an? )?|remind me (?:to )?|schedule |zadanie[ :]*|task[ :]*|event[ :]*|jutro |dzisiaj |tomorrow |today |codziennie |daily |wyd[aą]łem |wydalem |spent )+/i,'').replace(/(?:^|\s)(?:(?:o|na|at) +\d{1,2}(?:[:.]\d\d)?\s*(?:am|pm)?|\d\d?:\d\d(?:\s*[ap]m)?|\d{1,2}\s*[ap]m|codziennie|daily|(?:na )?(?:jutro|pojutrze|dzi[sś](?:iaj)?)|day after tomorrow|tomorrow|today|every day|pilne|urgent)(?=\s|$|[,.!?])/gi,' ').replace(/(?:do listy zakup[oó]w|do zakup[oó]w|to (?:the |my )?shopping list)/ig,'').replace(/^[, :.-]+|[, .]+$/g,'').trim().replace(/\s+/g,' ').slice(0,160)
  i.title=i.title.replace(/\b(?:(?:niski|wysoki|średni|sredni) priorytet|priorytet (?:niski|wysoki|średni|sredni)|(?:low|medium|high) priority)\b/gi,'').trim().replace(/\s+/g,' ')
+ if(kind==='Study')i.title=i.title.replace(/^nauk[ęea](?=\s|$)/i,'Nauka')
  if(kind==='Alarm')i.title='Wake up'
  if(kind==='Expense')i.title=i.title.replace(/£?\d+([.,]\d+)?\s*(?:on |na )?/,'').trim()||'Expense'
  if(!i.title&&kind==='Medication')i.title='Medication'
@@ -182,7 +189,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   if(brief&&!price)return answer([t('Wydano ','Spent ')+gbp(r.spent),p.income?t('Pozostało ','Remaining ')+gbp(r.free):''].filter(Boolean).join(' · '))
   return answer(t(`Wydatki w tym miesiącu: ${gbp(r.spent)}. ${p.income?'Po uwzględnieniu budżetu i rezerwy pozostaje '+gbp(r.free)+(price?', po zakupie '+gbp(r.free-price):'')+'.':'Ustaw dochód w Finansach.'} Obliczenia dotyczą tylko zapisanych danych.`,`You logged ${gbp(r.spent)} this month. ${p.income?'After budgeted costs and your reserve: '+gbp(r.free)+(price?'. After this purchase: '+gbp(r.free-price):'')+'.':'Set your income in Finance.'} Based on recorded figures only.`))
  }
- if(/^(rozplanuj|zaplanuj|plan|prepare|pomoz)/.test(s)&&/nauk|uczy|powtork|study|revision|przygotow/.test(s)&&/do |until |by |deadline|assessment|exam|egzamin/.test(s)){
+ if(!hasRange(withoutDate(s))&&/^(rozplanuj|zaplanuj|plan|prepare|pomoz)/.test(s)&&/nauk|uczy|powtork|study|revision|przygotow/.test(s)&&/do |until |by |deadline|assessment|exam|egzamin/.test(s)){
   const end=dueDate(s.split(/\b(?:do|until|by|przed|before)\s+/).pop()!,today)
   if(!end)return answer(t('Kiedy jest termin? Podaj np. 29 stycznia lub datę RRRR-MM-DD.','When is the deadline? Try 29 January or YYYY-MM-DD.'),undefined,withoutDate(raw).trim())
   if(end<=today)return answer(t('Potrzebuję daty po dzisiejszym dniu.','Choose a date after today.'))
@@ -239,13 +246,18 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
  const lines=source.replace(/^(?:dodaj (?:do (?:listy )?zakup[oó]w|na list[ęe] zakup[oó]w)|add to (?:the |my )?shopping list|kup)\s*[: ]\s*/i,'').split(/\s*(?:[;\n]|,(?!\d)|\bi dodaj\b|\band add\b)\s*/i).filter(Boolean)
  if(lines.length>15)return answer(t('Podziel plan na mniejsze części.','Please split this into smaller plans.'))
  const parts=lines.flatMap(l=>{
-  const clauses=l.split(/\s+(?:i|and)\s+/i)
-  return clauses.length>1&&clauses.every(c=>timeOf(clean(c)))?clauses:[l]
+  // Keep the conjunction inside a compound length or an English time window.
+  const clauses=l.split(/\s+(?:i|and)\s+(?!\d+\s*(?:min\w*|m)\b)/i)
+  const timed=(c:string)=>!!timeOf(clean(c))||hasRange(c)||withoutDuration(c)!==c
+  return !/\bbetween\s+\d/i.test(l)&&clauses.length>1&&clauses.every(timed)?clauses:[l]
  })
- if(parts.length>15||parts.some(l=>(parseTimes(clean(l))?.length||0)>1))
+ if(parts.length>15)
   return answer(t('Podaj każde zadanie z godziną osobno, np. raport o 14:00, spotkanie o 16:00.','Give each task its own time, e.g. report at 14:00, meeting at 16:00.'))
  const base=parts.length>1?when(clean(parts[0]),today):today
- const items=parts.map((l,n)=>newItem(l,p,n?base:today,group)).filter((i):i is Item=>!!i)
+ const parsed=parts.map((l,n)=>newItem(l,p,n?base:today,group,pl))
+ const issue=parsed.find(i=>typeof i==='string')
+ if(issue)return answer(issue)
+ const items=parsed.filter((i):i is Item=>!!i&&typeof i!=='string')
  if(items.length!==parts.length&&parts.length>1)return answer(t('Czego dotyczy każda z tych godzin?','What is each time for?'))
  const morning=items.some(i=>i.kind==='Alarm')||/przypom|remind/.test(s)
  for(const i of items){
@@ -294,21 +306,26 @@ export function overlaps(p:Plan,items:Item[]){
 }
 export function revise(line:string,change:Change,now=new Date(),p?:Plan):Reply|null{
  const s=clean(line.trim())
- if(!/^(?:a |jednak |zmien |przenies |przesun |move |change |actually |make it |zamiast |nie, |ustaw na |na |at |o |pierwsz\w* |drug\w* |trzec\w* |(?:the )?(?:first|second|third) )/.test(s)||!change.items?.length)return null
- const pl=!/^(move |change |actually |make it |at |(?:the )?(?:first|second|third) )/.test(s)
+ if(!/^(?:od |from |czas trwania |duration |a |jednak |zmien |przenies |przesun |move |change |actually |make it |zamiast |nie, |ustaw na |na |at |o |pierwsz\w* |drug\w* |trzec\w* |(?:the )?(?:first|second|third) )/.test(s)||!change.items?.length)return null
+ const pl=!/^(from |duration |move |change |actually |make it |at |(?:the )?(?:first|second|third) )/.test(s)
  const t=(a:string,b:string)=>pl?a:b
  const error=invalidWhen(s,dateKey(now),pl)
  if(error)return {text:error,change}
- const time=timeOf(s.replace(/\bto (?=\d)/,'at ')),date=when(s,dateKey(now))
+ const date=when(s,dateKey(now))
  const hasDate=!!dueDate(s,dateKey(now))||days.some(day=>new RegExp(day).test(s))
+ const timing=readTiming(withoutDate(s),hasDate?date:change.items[0].date,pl)
+ if('error' in timing)return {text:timing.error,change}
+ const other=parseTimes(timing.text.replace(/\bto (?=\d)/,'at '))
+ if(!other||other.length+(timing.time?1:0)>1)return {text:t('Którą godzinę wybrać?','Which time should I use?'),change}
+ const time=timing.time||other[0],duration=timing.duration
  const priority=/wysoki|high|pilne/.test(s)?'High':/niski|low/.test(s)?'Low':null
- if(!time&&!hasDate&&!priority)return null
+ if(!time&&!duration&&!hasDate&&!priority)return {text:t('Jak zmienić szkic? Podaj godzinę, długość, datę lub priorytet.','How should I change the draft? Give a time, duration, date or priority.'),change}
  const selected=[/\b(?:pierwsz\w*|first)\b/,/\b(?:drug[aei]|drugi\w*|second)\b/,/\b(?:trzec\w*|third)\b/].findIndex(re=>re.test(s))
  if(selected>=change.items.length||selected===-1&&change.items.length>1&&(time||!/\b(wszystk\w*|all|both|oba|obie)\b/.test(s)))
   return {text:t('Który punkt zmienić? Napisz np. „drugi na 16:00”.','Which item should change? Try “second at 16:00”.'),change}
  const items=change.items.map((i,index)=>{
   if(!scheduled(i)||selected!==-1&&index!==selected)return i
-  const next={...i,time:time||i.time,date:hasDate?date:i.date,priority:priority||i.priority} as Item
+  const next={...i,time:time||i.time,date:hasDate?date:i.date,priority:priority||i.priority,duration:duration&&!['Alarm','Medication'].includes(i.kind)?duration:i.duration} as Item
   if(next.time&&new Date(next.date+'T'+next.time)<=now&&!hasDate)next.date=shift(dateKey(now),1)
   return next
  })

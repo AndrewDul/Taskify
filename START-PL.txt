@@ -18,6 +18,14 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
 
 3. Polecenia do wypróbowania
 
+   Dodaj naukę ROS jutro od 14:00 do 18:00
+   Dodaj naukę ROS jutro o 14:00 na 4 godziny
+   Dodaj naukę ROS jutro na 4 godziny i 30 minut
+
+   Ostatni przykład zostawia godzinę rozpoczęcia pustą. Przed zatwierdzeniem
+   możesz napisać „Zmień czas trwania na 90 minut” lub „Jednak od 16:00 do 18:00”.
+   Sprawdź podgląd, a następnie zapisz albo anuluj propozycję.
+
    Utwórz grupę DMU i dodaj nauka ROS jutro o 13:00, przeczytaj assessment
    Zapamiętaj że wolę naukę wieczorem
    Zaplanuj naukę ROS po 45 min do assessmentu

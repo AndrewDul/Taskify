@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
-import {dateKey,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
+import {dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
 import {overlaps} from '../shared/tasky'
 import {primary,type Language} from '../shared/languages'
 import {DurationPicker,formatDuration} from './duration'
@@ -28,6 +28,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  return <div className="drafts">
   {items.map(i=>{
    const timed=scheduled(i)
+   const end=timed&&i.time&&i.duration>1?finishAt(i.date,i.time,i.duration):null
    const when=new Date(i.date+'T12:00').toLocaleDateString(lang.code,{weekday:'short',day:'numeric',month:'short',year:'numeric'})
    const patch=(a:Partial<Item>)=>set(old=>old&&({...old,...a}))
    return <div className="draftCard" key={i.id}>
@@ -35,7 +36,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
      <button className="icon" disabled={busy||!!draft} aria-label={'Edit '+i.title} title={t('Edytuj','Edit')} onClick={()=>edit(i)}><Pencil/></button>
      {timed&&i.repeat==='Once'&&!i.private&&['Task','Study','Event'].includes(i.kind)&&<button className="icon" disabled={!!draft||busy} title={t('Inny termin','Find another time')} aria-label={'Reschedule '+i.title} onClick={()=>move(i)}><RefreshCw/></button>}
     </div>
-    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}</>}{timed&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
+    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}{end&&'–'+end.time+(end.date!==i.date?t(' (+1 dzień)',' (+1 day)'):'')}</>}{timed&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
     <small>{[i.bill?t('Rachunek','Bill'):i.kind,i.group,timed?i.priority:'',i.repeat!=='Once'?i.repeat:'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
     {draft?.id===i.id&&<div className="fields draftFields">
      <label className="wide">{t('Tytuł','Title')}<input value={draft.title} maxLength={160} onChange={e=>patch({title:e.target.value})}/></label>

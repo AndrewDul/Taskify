@@ -18,6 +18,8 @@ Guest saves compare the exact snapshot under a Web Lock, with an IndexedDB trans
 
 ## Chat feedback
 
+For a single timed activity, the local parser removes the date, reads a compound duration and resolves the start and end on the requested day. It keeps the rest of the title, including subject numbers. Explicit ranges and lengths must agree. An afternoon or evening start followed by a morning finish crosses midnight. Equal or ambiguous reverse times require clarification. A duration without a start stays untimed. Tasky checks these commands before asking an optional model. Requests for multiple blocks with breaks still use the scheduling window.
+
 Tasky sits above the right edge of the composer, including on the welcome screen. The [character renderer](../src/mascot.tsx) uses one canvas for glances, head tilts, stretches and sleepy blinks. Typing interrupts idle gestures. Sending a message triggers a small hop, even when a local command returns immediately.
 
 The [network orb](../src/neural.tsx) pulses lilac while waiting and turns blue when Tasky replies. A confirmed save flashes mint and a validation warning flashes amber. Older replies remain silver. The visual cues never delay a reply or block typing. With reduced motion enabled, the character stays still and the orb changes colour without pulsing.
