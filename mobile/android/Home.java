@@ -70,7 +70,7 @@ public final class Home extends Activity {
                 case "disable": pending=null; Alerts.save(this,new JSONArray(),false); break;
                 case "sync":
                     if(pending!=null)pending=msg.getJSONArray("value");
-                    else if(Alerts.enabled(this))Alerts.save(this,msg.getJSONArray("value"),true);
+                    else Alerts.sync(this,msg.getJSONArray("value"));
                     break;
                 case "alarms":
                     if(!Alerts.exact(this) && Build.VERSION.SDK_INT>=31) {

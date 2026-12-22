@@ -6,6 +6,8 @@ import android.os.Build;
 import org.json.*;
 import java.util.HashSet;
 import java.util.Set;
+import java.time.Instant;
+import java.time.ZoneId;
 
 public final class Alerts extends BroadcastReceiver {
     static final int FLAGS=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
@@ -20,7 +22,30 @@ public final class Alerts extends BroadcastReceiver {
     }
     static void restore(Context c){
         if(!enabled(c))return;
-        try{save(c,new JSONArray(prefs(c).getString("list","[]")),true);}catch(JSONException ignored){}
+        SharedPreferences store=prefs(c);
+        try{
+            JSONArray list=new JSONArray(store.getString("list","[]"));
+            // Calendar entries follow local wall time when the device changes zone.
+            ZoneId here=ZoneId.systemDefault();
+            ZoneId previous=ZoneId.of(store.getString("zone",here.getId()));
+            if(!previous.equals(here)){
+                for(int n=0;n<list.length();n++){
+                    JSONObject item=list.getJSONObject(n);
+                    long at=item.getLong("at");
+                    long moved=Instant.ofEpochMilli(at).atZone(previous).withZoneSameLocal(here).toInstant().toEpochMilli();
+                    item.put("at",moved);
+                }
+            }
+            save(c,list,true);
+        }catch(JSONException | java.time.DateTimeException ignored){}
+    }
+    static void sync(Context c,JSONArray list){
+        SharedPreferences store=prefs(c);
+        if(!enabled(c))return;
+        if(store.contains("exact")&&exact(c)==store.getBoolean("exact",false)
+            &&ZoneId.systemDefault().getId().equals(store.getString("zone",""))
+            &&list.toString().equals(store.getString("list","")))return;
+        save(c,list,true);
     }
     static void save(Context c,JSONArray list,boolean on) {
         AlarmManager alarms=c.getSystemService(AlarmManager.class);
@@ -35,6 +60,7 @@ public final class Alerts extends BroadcastReceiver {
         }
         SharedPreferences.Editor editor=store.edit().putLong("generation",generation);
         if(!on)editor.remove("delivered");
+        editor.putString("zone",ZoneId.systemDefault().getId()).putBoolean("exact",exact(c));
         editor.putBoolean("enabled",on).putInt("count",list.length()).putString("list",list.toString()).apply();
         if(!on) {
             c.stopService(new Intent(c,Ring.class));
@@ -71,9 +97,12 @@ public final class Alerts extends BroadcastReceiver {
             if(item.getLong("at")!=i.getLongExtra("at",-1))return;
             String title=item.getString("title");
             long at=item.getLong("at");
-            String key=at+"/"+item.getString("id");
+            String occurrence="/"+item.getString("id")+"/"+Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalTime();
+            String key=at+occurrence;
             Set<String> delivered=new HashSet<>(store.getStringSet("delivered",new HashSet<String>()));
-            if(!delivered.add(key))return;
+            // An occurrence keeps its identity across a time zone change.
+            for(String old:delivered)if(old.endsWith(occurrence)||old.equals(at+"/"+item.getString("id")))return;
+            delivered.add(key);
             long cutoff=System.currentTimeMillis()-86400000L;
             delivered.removeIf(entry->Long.parseLong(entry.substring(0,entry.indexOf('/')))<cutoff);
             store.edit().putStringSet("delivered",delivered).apply();
