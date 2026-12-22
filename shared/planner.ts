@@ -80,6 +80,11 @@ export type Pulse=z.infer<typeof scores>
 export const planSchema=z.object({
  checkins:z.optional(z.array(z.object({id:z.uuid(),day,time,scores})).check(z.maxLength(10000))),
  skipCheck:z.optional(day),muteCheck:z.optional(z.boolean()),
+ outreach:z.optional(z.object({
+  id:z.uuid(),adaptive:z.boolean(),period:z.optional(z.enum(['morning','afternoon','evening'])),
+  every:z.optional(integer(1,30)),last:z.optional(day),
+  responses:z.array(z.object({day,hour:integer(8,20),accepted:z.boolean()})).check(z.maxLength(12))
+ })),
  suggestions:z.optional(z.enum(['on','off'])),snoozeUntil:z.optional(day),
  budgets:z.optional(z.record(day.check(z.refine(d=>d.endsWith('-01'))),z.object({income:money,costs:money,reserve:money,estimate:money}))),
  layout:z.optional(layoutSchema),

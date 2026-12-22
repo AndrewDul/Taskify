@@ -1,4 +1,5 @@
 import {constraints} from '../shared/constraints'
+import {outreachTurn,feedbackFor,offerAllowed} from '../shared/outreach'
 import {lifeTurn,type RecallThread} from '../shared/life'
 import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
@@ -200,19 +201,19 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   if(!me)setTone(reaction)
   log(prev=>appendTurn(prev,{text,me,omit}))
  }
- const invitation=useRef<{pl:boolean,plan:Plan}|undefined>(undefined)
+ const invitation=useRef<{pl:boolean,plan:Plan,when:Date}|undefined>(undefined)
  useEffect(()=>{
   if(!active||interrupted||messages.length||dayOpen||survey||step||menu||prompt||busy||listening||proposal||missing||support||dialog||follow||pick||routine||reviewState||helpOffer||p.suggestions!=='on')return
   const check=()=>{
    if(document.hidden||document.activeElement===area.current||document.querySelector('.shade')||invitation.current)return
    const now=new Date(),pl=lang.code==='pl-PL'
    try{
-    const key='tasky.offer.'+(signed?'account':'guest')
+    const key='tasky.offer.'+(p.outreach?.id||(signed?'account':'guest'))
     if(sessionStorage.getItem(key)===dateKey(now))return
     const text=initiative(p,now,pl)
     if(!text)return
     sessionStorage.setItem(key,dateKey(now))
-    invitation.current={plan:p,pl}
+    invitation.current={plan:p,pl,when:now}
     add(text,false,true)
     suggest(pl?['Tak, pomóż','Nie teraz']:['Yes, help','Not now'])
    }catch{return}
@@ -294,10 +295,25 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    const reply=clean(q).replace(/[.!?]$/,'')
    const accept=/^(tak|tak,? pomoz|yes|yes,? help|ok)$/.test(reply)
    if(accept||/^(nie|nie teraz|no|not now)$/.test(reply)){
-    const {pl,plan}=invitationNow
+    const {pl,plan,when}=invitationNow
     add(input,true,true)
-    if(accept&&p===plan)present(guidance(p,new Date(),pl),pl)
-    else add(accept?(pl?'Plan się zmienił. Sprawdź go ponownie.':'Your plan changed. Check it again.'):(pl?'Jasne. Dzisiaj już nie zapytam.':'Sure. I won’t ask again today.'),false,true)
+    const now=new Date()
+    if(p!==plan||dateKey(now)!==dateKey(when)||!offerAllowed(p,now)){
+     add(pl?'Sytuacja się zmieniła. Sprawdź plan ponownie.':'Things changed. Please check the plan again.',false,true)
+     return
+    }
+    const outreach=feedbackFor(p,when,accept)
+    if(accept){
+     const result=guidance(p,now,pl)
+     if(result.change&&outreach)result.change={...result.change,outreach}
+     present(result,pl)
+    }else{
+     if(outreach){
+      wait(true)
+      try{if(!await change({...p,outreach}))return}finally{wait(false)}
+     }
+     add(pl?'Jasne. Dzisiaj już nie zapytam.':'Sure. I won’t ask again today.',false,true)
+    }
     return
    }
   }
@@ -305,7 +321,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
-  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&lifeTurn(input,p,recallThread.current)
+  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(outreachTurn(input,p)??lifeTurn(input,p,recallThread.current))
   recallThread.current=undefined
   const freeChat=local&&support?.mode==='listen'&&!support.private&&!sensitiveText(q)&&!/^(?:stop|nie teraz|not now|anuluj|cancel|nie|no)[.!]?$/i.test(q)
   const leaveSupport=support&&(freeChat||personalRecall||/^(?:zmienmy temat|nowy temat|new topic)/.test(clean(q))||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
@@ -331,7 +347,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     add(explanation.current,false,true);return
    }
    if(personalRecall){
-    recallThread.current=personalRecall.thread
+    recallThread.current='thread' in personalRecall?personalRecall.thread as RecallThread:undefined
     add(input,true,true);present(personalRecall,personalRecall.pl);return
    }
    if(!proposal&&!missing&&/^(?:zmienmy temat|porozmawiajmy o czyms innym|nowy temat|new topic|let.s (?:change the subject|talk about something else))[.?!]?$/.test(clean(q))){

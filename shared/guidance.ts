@@ -2,6 +2,7 @@ import {ordered,windowFor,dateKey,shift,minutes,done,freeSlots,busyIntervals,ran
 import {eligible,clean,savedLength,sensitiveText} from './memory.ts'
 import {hasRule,proposeAdjustment} from './feedback.ts'
 import {choiceReport} from './choices.ts'
+import {offerAllowed} from './outreach.ts'
 import {pace} from './day.ts'
 import type {Reply} from './tasky.ts'
 
@@ -75,7 +76,7 @@ export function signals(p:Plan,now=new Date(),pl=true){
 }
 export function initiative(p:Plan,now:Date,pl:boolean){
  const today=dateKey(now),hour=now.getHours(),minute=hour*60+now.getMinutes()
- if(p.suggestions!=='on'||p.snoozeUntil&&today<p.snoozeUntil||hour<8||hour>=21)return
+ if(!offerAllowed(p,now))return
  if(busyIntervals(p,today,p.rest||0).some(b=>b.start<=minute&&minute<b.end))return
  const {warnings,candidates,risks,free}=signals(p,now,pl)
  if(!warnings.length||!candidates.length)return
@@ -173,7 +174,7 @@ export function personal(q:string,p:Plan,state?:Support,now=new Date()):Personal
  if(/^(wylacz|wlacz|wycisz|ukryj|turn off|turn on|mute|enable|disable) (?:proaktywne |plan )?(?:sugestie|podpowiedzi|suggestions)( na tydzien| na dzis| for a week| today)?$/.test(s)){
   const enabled=/^(wlacz|turn on|enable)/.test(s)
   const until=/tydzien|week/.test(s)?shift(dateKey(now),7):/dzis|today/.test(s)?shift(dateKey(now),1):undefined
-  return {pl,text:enabled?t('Włączyć wskazówki o planie?','Enable planner suggestions?'):until?t('Wyciszyć wskazówki do ','Mute suggestions until ')+until+'?':t('Wyłączyć podpowiedzi o planie?','Turn off planner suggestions?'),
+  return {pl,text:enabled?t('Włączyć wskazówki o planie?','Enable planner suggestions?'):until?t('Wyciszyć wskazówki do ','Mute suggestions until ')+until+'?':p.outreach?t('Wyłączyć sugestie i usunąć reguły oraz historię reakcji?','Turn off suggestions and erase the rules and response history?'):t('Wyłączyć podpowiedzi o planie?','Turn off planner suggestions?'),
    change:{nudges:{mode:enabled||until?'on':'off',until:enabled?undefined:until}}}
  }
  if(state&&/^(nie|nie teraz|dziekuje|dzieki|stop|anuluj|no|not now|cancel|thanks)$/.test(s))
