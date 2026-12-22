@@ -48,7 +48,7 @@ export function sameSchedule(a:Item,b:Item){
 // entries must not prevent opening a plan or saving unrelated changes.
 export function entryIssue(i:Item,pl=false){
  const t=(a:string,b:string)=>pl?a:b
- if((i.kind==='Expense'||i.kind==='Goal')&&!i.value)
+ if((i.kind==='Expense'||i.kind==='Goal'&&!i.objective)&&!i.value)
   return t('Podaj dodatnią kwotę w GBP.','Enter a positive amount in GBP.')
  if(i.kind==='Alarm'&&!i.remind)return t('Włącz alert budzika.','Enable the alert for this alarm.')
  return ''
@@ -60,7 +60,7 @@ export function itemIssue(i:Item,old?:Item,now=new Date(),pl=false){
  if(old?.bill&&old.repeat!=='Once'&&old.checks.some(d=>occurs(old,d)&&(!occurs(i,d)||old.value!==i.value)))
   return t('Zachowaj opłacone terminy i kwoty. Zakończ serię i dodaj nowy rachunek.','Keep paid dates and amounts. End this series and add a new bill for future changes.')
  if(!i.remind)return ''
- if(!i.time||!scheduled(i)&&!i.bill)return t('Sprawdź godzinę i typ przypomnienia.','Check the reminder time and type.')
+ if(!i.time||!scheduled(i)&&!i.bill&&i.kind!=='Goal')return t('Sprawdź godzinę i typ przypomnienia.','Check the reminder time and type.')
  if(old?.remind){
   const shortened=i.end&&(!old.end||i.end<old.end)&&sameSchedule({...old,end:i.end},i)
   if(sameSchedule(old,i)||shortened)return ''

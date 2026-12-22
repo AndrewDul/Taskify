@@ -3,7 +3,7 @@ import {PhoneAlarm} from './phone-alarm'
 import React,{useState} from 'react'
 import {AlarmClock,Bell,CalendarPlus,Check,Download,Trash2,X} from 'lucide-react'
 import {itemIssue} from '../shared/schedule'
-import {correctDate,done,Item,itemSchema,kinds,Plan,scheduled} from '../shared/planner'
+import {gbp,correctDate,done,Item,itemSchema,kinds,Plan,scheduled} from '../shared/planner'
 import {DurationPicker} from './duration'
 import {calendar,native,sendDevice} from './device'
 import {eligible} from '../shared/memory'
@@ -13,7 +13,7 @@ export function Dialog({title,close,children}:{title:string,close:()=>void,child
 export function Amount({label,v,set}:{label:string,v:number,set:(n:number)=>void}){
  return <label>{label} (£)<input type="number" step=".01" min="0" max="100000000" defaultValue={v?v/100:''} placeholder="0.00" onChange={e=>set(Math.round(+e.target.value*100))}/></label>
 }
-export function Editor({initial,p,close,save,remove,notify,settings}:{initial:Item;p:Plan;close:()=>void;save:(i:Item)=>Promise<boolean>;remove:()=>void;notify:(msg:string)=>void;settings:()=>void}){
+export function Editor({occurrence,initial,p,close,save,remove,notify,settings}:{occurrence?:boolean;initial:Item;p:Plan;close:()=>void;save:(i:Item)=>Promise<boolean>;remove:()=>void;notify:(msg:string)=>void;settings:()=>void}){
  const [i,edit]=useState(initial),[err,error]=useState(''),[busy,wait]=useState(false)
  const canRecord=(item:Item)=>p.learnPatterns&&eligible(item)&&done(item,item.date)
  const set=(v:Partial<Item>)=>edit(o=>{
@@ -21,10 +21,11 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
   if(next.pattern?.actual===0&&!canRecord(next))next.pattern=initial.pattern
   return next
  })
- const old=p.items.some(x=>x.id===i.id)
+ const old=occurrence||p.items.some(x=>x.id===i.id)
  async function dismiss(){
   if(JSON.stringify(initial)===JSON.stringify(i)||await confirmAction('Discard your unsaved changes?','Discard'))close()
  }
+ const linked=i.kind==='Shopping'?p.items.find(x=>x.purchase===i.id):p.items.find(x=>x.id===i.purchase)
  const timed=scheduled(i),forceTime=['Alarm','Medication'].includes(i.kind),med=i.kind==='Medication'
  const validate=()=>{
   if(med&&!p.health)return 'Enable private reminders first.'
@@ -39,7 +40,7 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  }
  return <Dialog title={(old?'Edit ':'New ')+(i.bill?'bill':i.kind.toLowerCase())} close={dismiss}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
  <label className="wide">Title<input autoFocus placeholder={i.kind==='Alarm'?'Wake up':'What would you like to do?'} value={i.title} required maxLength={160} onChange={e=>set({title:e.target.value})}/></label>
- {!i.bill&&<label>Type<select value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>}
+ {!i.bill&&<label>Type<select disabled={!!i.deposits?.length||!!i.links?.length||!!linked||!!i.objective} value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>}
  <label>Group<select value={i.group} onChange={async e=>{if(e.target.value===''){const g=(await askText('New group name','','Create group'))?.trim();if(g&&g.length<=42)set({group:p.groups.find(n=>n.toLowerCase()===g.toLowerCase())||g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}<option value="">+ New group</option></select></label>
  <label>{i.bill?'First due date':i.kind==='Goal'?'Target date':'Date'}<input type="date" value={i.date} required onChange={e=>set({date:e.target.value})}/></label>
  {timed?<>{forceTime&&<label>Time<input type="time" required value={i.time} onChange={e=>set({time:e.target.value})}/></label>}
@@ -52,13 +53,22 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
  {i.repeat!=='Once'&&<label>Repeat until<input type="date" min={i.date} value={i.end} onChange={e=>set({end:e.target.value})}/></label>}
  <label className="wide switch"><Bell/> {forceTime?'Schedule alert':'Remind me at start'}<input type="checkbox" checked={i.remind} onChange={e=>set({remind:e.target.checked})}/></label>
  {(med||i.remind)&&<div className="wide hint">{med?'Use your own schedule. Notifications hide the name. Never rely on web push alone for a time-critical medicine. ':''}{native?'Allow phone alerts in Settings.':'Browser reminders need permission. A web reminder cannot guarantee a wake-up alarm.'} <button type="button" className="link" onClick={settings}>Settings</button></div>}
- </>:<><Amount label={i.kind==='Goal'?'Target amount':'Amount'} v={i.value} set={value=>set({value})}/>{i.kind==='Goal'&&<Amount label="Already saved" v={i.saved} set={saved=>set({saved})}/>}</>}
+ </>:<>
+ {i.kind==='Goal'&&!i.deposits?.length&&<label className="wide switch">Goal without a savings target<input type="checkbox" checked={!!i.objective} onChange={e=>set({objective:e.target.checked?true:undefined,value:0,saved:0})}/></label>}
+ {!i.objective&&<Amount label={i.kind==='Goal'?'Target amount':'Amount'} v={i.value} set={value=>set({value})}/>}
+ {i.kind==='Goal'&&<>
+  {!i.objective&&(i.deposits?.length?<small>Saved {gbp(i.saved)} · Use Deposit or Withdraw in Goals.</small>:<Amount label="Already saved" v={i.saved} set={saved=>set({saved})}/>)}
+  <label className="switch">Target reminder<input type="checkbox" checked={i.remind} onChange={e=>set({remind:e.target.checked,time:e.target.checked?'09:00':''})}/></label>
+  {i.remind&&<label>Reminder time<input required type="time" value={i.time} onChange={e=>set({time:e.target.value})}/></label>}
+ </>}
+ {linked&&<small className="wide">Linked {linked.kind} · {linked.title} · {gbp(linked.value)}. Edit the recorded cost in Finance. Reopening a purchase keeps this expense.</small>}
+ </>}
  {i.bill&&<>
-  <label>Frequency<select value={i.repeat} onChange={e=>set({repeat:e.target.value as Item['repeat'],end:''})}>{['Once','Weekly','Monthly'].map(k=><option key={k}>{k}</option>)}</select></label>
+  <label>Frequency<select disabled={occurrence&&initial.repeat==='Once'} value={i.repeat} onChange={e=>set({repeat:e.target.value as Item['repeat'],end:''})}>{['Once','Weekly','Monthly'].map(k=><option key={k}>{k}</option>)}</select></label>
   {i.repeat!=='Once'&&<label>Last due date (optional)<input type="date" min={i.date} value={i.end} onChange={e=>set({end:e.target.value})}/></label>}
   <label className="switch"><Bell/> Due date reminder<input type="checkbox" checked={i.remind} onChange={e=>set({remind:e.target.checked,time:e.target.checked?'09:00':''})}/></label>
   {i.remind&&<label>Reminder time<input required type="time" value={i.time} onChange={e=>set({time:e.target.value})}/></label>}
-  <div className="wide hint">{old?'Editing changes the whole series. For a new rate, end this series and add a new bill. ':''}Monthly bills use the last day of shorter months. Exclude this amount from other fixed costs. {i.remind&&'Enable device alerts in Settings for a notification.'}</div>
+  <div className="wide hint">{old&&!occurrence?'Editing changes the whole series. For a new rate, end this series and add a new bill. ':''}Monthly bills use the last day of shorter months. Exclude this amount from other fixed costs. {i.remind&&'Enable device alerts in Settings for a notification.'}</div>
  </>}
  <label className="wide">Notes<textarea rows={2} placeholder="Optional details" maxLength={1200} value={i.notes} onChange={e=>set({notes:e.target.value})}/></label>
  {i.private&&<small className="wide">Private routine · excluded from AI context and calendar sharing.</small>}

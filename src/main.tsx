@@ -2,7 +2,9 @@ import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeftClose,PanelLeftOpen,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
 import {blank,calendarItems,correctDate,listDate,dateKey,done,empty,finishAt,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,sample,scheduled,shift} from '../shared/planner'
-import {carried,removeItem} from '../shared/planner'
+import {GoalProgress} from './goals'
+import {billDraft,editBill,type BillScope} from '../shared/finance'
+import {budgetAt,setBudget,carried,removeItem} from '../shared/planner'
 import {formatDuration} from './duration'
 import {conflictCount,horizon,planIssue,sameSchedule} from '../shared/schedule'
 import {merge} from '../shared/tasky'
@@ -87,7 +89,12 @@ function Planner({user,guest,initial}:Workspace){
   if(await change(undo.prev,undo.after,true)){setUndo(undefined);go('Tasky');flash('Last change undone.')}
  }
  function flash(msg:string){clearTimeout(to.current);notify(msg);to.current=window.setTimeout(()=>notify(''),5500)}
- function close(){open('');setEdit(undefined);fail('');query('')}
+ const [billing,billScope]=useState<{original:Item,when:string,scope?:BillScope}>()
+ function selectBill(i:Item,date?:string){
+  if(i.bill&&i.repeat!=='Once'&&date){billScope({original:i,when:date});open('Edit bill schedule')}
+  else setEdit(i)
+ }
+ function close(){billScope(undefined);open('');setEdit(undefined);fail('');query('')}
  function go(section:string,g=''){
   close();filter(g);scope('Open')
   setDayOpen(section==='Today')
@@ -171,6 +178,11 @@ function Planner({user,guest,initial}:Workspace){
   setEdit(i)
  }
  async function save(i:Item){
+  if(billing?.scope){
+   const {original,when,scope}=billing
+   if(done(original,when)&&!await confirmAction('Keep the payment on '+i.date+' for '+gbp(i.value)+'?','Update paid bill'))return false
+   try{return await change(editBill(p,original,when,scope,i))}catch(e){flash((e as Error).message);return false}
+  }
   const old=p.items.find(x=>x.id===i.id)
   i=correctDate(old,i)
   const next=merge(p,{items:[i]})
@@ -187,6 +199,12 @@ function Planner({user,guest,initial}:Workspace){
   return ok
  }
  async function remove(i:Item){
+  if(billing?.scope){
+   const {original,when,scope}=billing
+   if(!await confirmAction(scope==='once'?'Remove this bill and its payment on '+when+'?':'End the schedule before '+when+'?','Remove'))return
+   try{if(await change(editBill(p,original,when,scope)))close()}catch(e){flash((e as Error).message)}
+   return
+  }
   if(await confirmAction('Delete “'+i.title+'”'+(i.repeat!=='Once'?' and its entire series':'')+'?','Delete')&&await change(removeItem(p,i.id))){flash('Deleted');close()}
  }
  async function toggle(i:Item,d:string){
@@ -225,7 +243,7 @@ function Planner({user,guest,initial}:Workspace){
    {canCheck&&!timed&&<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>}
    {!canCheck&&<span className="tile"><Icon/></span>}
    <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{i.group}{continuation&&' · From '+formatDay(d)+' '+i.time}{!timed&&!money&&tab!=='Today'&&<> · {d?formatDay(d):'Ended'} {i.time}</>}{(timed||i.kind==='Study')&&<> · {formatDuration(i.duration)}</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.kind==='Goal'&&<> · {formatDay(i.date,{day:'numeric',month:'short',year:'numeric'})}</>}{i.repeat!=='Once'&&<> · {i.repeat}</>}{i.remind&&<Bell/>}</span>
-   {i.kind==='Goal'&&<span className="track"><i style={{width:Math.min(100,i.saved/Math.max(i.value,1)*100)+'%'}}/></span>}</button>
+   {i.kind==='Goal'&&!i.objective&&<span className="track"><i style={{width:Math.min(100,i.saved/Math.max(i.value,1)*100)+'%'}}/></span>}</button>
    {active&&<small className="smallTag">Now</small>}{money?(i.value>0&&<b className="price">{i.kind==='Goal'?gbp(i.saved)+' / ':''}{gbp(i.value)}</b>):timed?<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>:<button aria-label={i.priority+' priority'} className={'priority '+i.priority} onClick={()=>setEdit(i)}><Flag/>{i.priority}</button>}
   </div>
  }
@@ -238,7 +256,7 @@ function Planner({user,guest,initial}:Workspace){
  const addType:Kind=group?layout.spaces.find(s=>s.name===group)?.kind||'Task':tab==='Study'?'Study':tab==='Finance'?'Expense':tab==='Shopping'?'Shopping':tab==='Goals'?'Goal':tab==='Routines'?'Habit':tab==='Calendar'?'Event':'Task'
  const due=nextAlerts(p)
  const [amounts,setAmounts]=useState({income:0,costs:0,reserve:0,estimate:0})
- function budget(){setAmounts({income:p.income,costs:p.costs,reserve:p.reserve,estimate:p.estimate||0});open('Monthly budget')}
+ function budget(){setAmounts(budgetAt(p,financeMonth||today));open('Monthly budget')}
  const total=allToday.length,percent=total?Math.round((total-incomplete)/total*100):0
  function ring(){return <span className="ring" style={{background:'conic-gradient(#f4f4f6 '+percent+'%,#393b41 0)'}}><b>{percent}%</b></span>}
  const [calFilter,calScope]=useState('')
@@ -266,7 +284,7 @@ function Planner({user,guest,initial}:Workspace){
   <div className="stack"><section className="panel">{header('Priority tasks',todayTasks.filter(i=>!done(i,today)).length,()=>go('Tasks'))}{todayTasks.length?todayTasks.slice(0,5).map(i=>row(i)):noItems()}</section><button className="panel progress" onClick={()=>go('Tasks')}>{ring()}<div><h2>Daily progress</h2><small>{total-incomplete} of {total} activities complete</small></div><ChevronRight/></button></div></div>
   if(tab==='Insights')return <Insights p={p} today={today}/>
   if(tab==='Calendar')return calendarBoard()
-  if(tab==='Finance')return <Finance p={p} today={today} month={financeMonth||today} select={selectMonth} budget={budget} edit={setEdit} toggle={toggle} row={i=>row(i)}
+  if(tab==='Finance')return <Finance p={p} today={today} month={financeMonth||today} select={selectMonth} budget={budget} edit={selectBill} toggle={toggle} row={i=>row(i)}
    create={bill=>{
     const d=financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7)?financeMonth.slice(0,8)+'01':today
     setEdit({...blank('Expense',d),...(bill?{bill:true as const,repeat:'Monthly' as const,remind:true,time:'09:00'}:{})})
@@ -288,7 +306,7 @@ function Planner({user,guest,initial}:Workspace){
 
   {tab==='Shopping'&&<section className="panel full"><small>Estimated amount left to buy</small><h1>{gbp(sum)}</h1></section>}
   {tab==='Routines'&&<div className="line wrap">{(['Alarm','Medication','Habit'] as Kind[]).map(k=><button key={k} className="soft" onClick={()=>create(k)}><Plus/>{k}</button>)}<button className="link" onClick={()=>open('Settings')}>Permissions <ArrowRight/></button></div>}
-  <section className="panel full">{header(({Finance:'All expenses',Study:'Study sessions',Shopping:'Shopping list',Goals:'Savings goals',Routines:'Habits & alerts'} as Record<string,string>)[tab],rows.length)}{rows.length?rows.map(i=>row(i)):noItems(addType)}</section></div>
+  <section className="panel full">{header(({Finance:'All expenses',Study:'Study sessions',Shopping:'Shopping list',Goals:'Savings goals',Routines:'Habits & alerts'} as Record<string,string>)[tab],rows.length)}{rows.length?rows.map(i=><React.Fragment key={i.id}>{row(i)}{i.kind==='Goal'&&<GoalProgress p={p} goal={i} save={save} open={setEdit} notify={flash}/>}</React.Fragment>):noItems(addType)}</section></div>
  }
  async function auth(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget))
@@ -356,6 +374,14 @@ function Planner({user,guest,initial}:Workspace){
  function dialogs(){
   if(!popup)return null
   return <Dialog title={popup} close={()=>{if(edit)open('');else close()}}>
+   {popup==='Edit bill schedule'&&billing&&<div className="stack">
+    <p>{billing.original.title} · {billing.when}. Earlier dates keep their prices.</p>
+    {(['once','future'] as const).map(scope=><button key={scope} className="soft" disabled={scope==='future'&&billing.original.checks.some(day=>day>=billing.when)} onClick={()=>{
+     setEdit(billDraft(billing.original,billing.when,scope));billScope({...billing,scope});open('')
+    }}>{scope==='once'?'Only this date':'This and future dates'}</button>)}
+    <button className="link" onClick={()=>{setEdit(billing.original);billScope(undefined);open('')}}>Edit entire series</button>
+    <small>Future changes are available after the last paid date. A separate single bill keeps its own payment.</small>
+   </div>}
    {popup==='Focus'&&<div className="focusPanel stack">
     <small>{focus?'Focus in progress':remain===focusLength*60?'Ready':'Paused'}</small>
     <h3>{focusTask?.title||'One thing at a time'}</h3>
@@ -377,7 +403,7 @@ function Planner({user,guest,initial}:Workspace){
    {popup==='Install Taskify'&&<div className="stack"><b>iPhone · Safari</b><p>Share → Add to Home Screen → Open as Web App → Add.</p><b>Android · Chrome</b><p>Menu → Add to Home screen → Install.</p><b>Desktop</b><p>Choose Install in your browser’s address bar or app menu.</p><small>Use a secure address or localhost. This computer’s local address cannot be reached from a phone.</small></div>}
    {popup==='Account'&&<form className="stack" onSubmit={auth}><h3>{accountMode?'Create a local account':'Welcome back'}</h3><label>Email<input type="email" autoComplete="email" name="email" required/></label><label>Password<input type="password" autoComplete={accountMode?'new-password':'current-password'} minLength={12} maxLength={150} placeholder="At least 12 characters" name="password" required/></label><small>Local server only. Guest data stays separate. Usage counts are recorded without message text.</small>{accessError&&<span className="warn">{accessError}</span>}<button className="white">{accountMode?'Create account':'Sign in'}</button><button type="button" className="link" onClick={()=>{signup(!accountMode);fail('')}}>{accountMode?'Use an existing account':'Create account'}</button></form>}
    {popup==='Usage'&&<div className="stack">{users.length===0&&'No other accounts.'}{users.map(x=><div className="panel" key={x.id}><b>Account {x.id}</b><p>{x.days} active days · {x.logins} logins · {x.messages} messages · {x.replies} replies · {x.tokens} tokens</p><small>Last active {new Date(x.last).toLocaleString()}</small><button className="soft" onClick={()=>act(async()=>admin(await api('admin',{id:x.id,locked:!x.locked})))}>{x.locked?'Unlock':'Suspend'}</button></div>)}</div>}
-   {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Exclude named bills from other fixed costs. The budget applies to every month. Expected spending is a minimum for total costs.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Other fixed costs',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
+   {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change(setBudget(p,financeMonth||today,amounts)))close()}}><p className="hint">Exclude named bills from other fixed costs. Applies from {(financeMonth||today).slice(0,7)} until the next budget change. Expected spending is a minimum for total costs.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Other fixed costs',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
   </Dialog>
  }
  const focusTask=items.find(i=>i.id===focusItem)
@@ -411,7 +437,7 @@ function Planner({user,guest,initial}:Workspace){
   <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
  </>}
  </div></main>
- {edit&&<div hidden={!!popup}><Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>open('Settings')}/></div>}
+ {edit&&<div hidden={!!popup}><Editor occurrence={!!billing?.scope} initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>open('Settings')}/></div>}
  {dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})

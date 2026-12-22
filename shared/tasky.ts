@@ -1,6 +1,7 @@
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
 import {z} from 'zod'
+import {budgetAt,setBudget} from './planner.ts'
 import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
@@ -12,7 +13,7 @@ import {dayCommand} from './day.ts'
 import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
-export type Change={layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
+export type Change={budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(p,c)
@@ -22,13 +23,14 @@ export function approve(p:Plan,c:Change){
  return next
 }
 export function merge(p:Plan,c:Change){
+ if(c.budget)p=setBudget(p,c.budgetDate||dateKey(),c.budget)
  const items=c.items||[]
  if(c.layout)p={...p,layout:c.layout}
  if(c.rename){
   const {from,to}=c.rename
   p={...p,groups:p.groups.map(g=>g===from?to:g),items:p.items.map(i=>i.group===from?{...i,group:to}:i)}
  }
- return {...p,...c.budget,...(c.topic?{openTopics:[...p.openTopics||[],c.topic]}:{}),...(c.project?{projects:[...p.projects||[],c.project]}:{}),groups:[...new Set([...p.groups,...c.groups||[],...items.map(i=>i.group)])],items:[...p.items.filter(i=>!items.some(n=>n.id===i.id)),...items],memory:c.memory?remember(p.memory,c.memory):p.memory}
+ return {...p,...(c.topic?{openTopics:[...p.openTopics||[],c.topic]}:{}),...(c.project?{projects:[...p.projects||[],c.project]}:{}),groups:[...new Set([...p.groups,...c.groups||[],...items.map(i=>i.group)])],items:[...p.items.filter(i=>!items.some(n=>n.id===i.id)),...items],memory:c.memory?remember(p.memory,c.memory):p.memory}
 }
 const days=['monday|poniedzial','tuesday|wtorek','wednesday|srod','thursday|czwarte','friday|piat','saturday|sobot','sunday|niedziel']
 export function when(s:string,d:string){
@@ -170,13 +172,13 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
  }
  if(/(zarab|salary|income|earn |motor|save for|oszczedz|buy a |kupic)/.test(s)&&!/stac|can i afford/.test(s)){
   const read=(re:RegExp)=>{const a=s.match(re);return a?amount(a[1]):0}
-  const inc=read(/(?:zarab\w*|income|salary|earn)\D{0,14}([\d.,]+)/)||p.income
+  const inc=read(/(?:zarab\w*|income|salary|earn)\D{0,14}([\d.,]+)/)||budgetAt(p,today).income
   const costs=read(/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}([\d.,]+)/)
   const reserve=read(/(?:rezerw\w*|zapas|buffer|reserve)\D{0,14}([\d.,]+)/)
   const target=read(/(?:cel|target|costs? of|kosztuje|cena|price|za |for )\D{0,14}([\d.,]+)/)||read(/(?:motor\w*|bike|car)\s*(?:za|for|costs)?\s*£?\s*([\d.,]+)/)
   const saved=read(/(?:mam juz|odlozon\w*|saved)\D{0,12}([\d.,]+)/)
   if(!inc)return answer(t('Ile zarabiasz miesięcznie na rękę?','What is your monthly take-home pay?'),undefined,raw+t(' zarabiam',' income'))
-  if(!/motor|bike|buy |kupic|cel|save for|oszczedz/.test(s))return answer(t('Zapisać dochód miesięczny?','Save this monthly income?'),{budget:{income:inc}})
+  if(!/motor|bike|buy |kupic|cel|save for|oszczedz/.test(s))return answer(t('Zapisać dochód miesięczny?','Save this monthly income?'),{budgetDate:today,budget:{income:inc}})
   if(target<=0)return answer(t('Ile wynosi cały cel, razem z dodatkowymi kosztami? Podaj kwotę w GBP.','How much is the full goal, including extras, in GBP?'),undefined,raw+t(' cena',' price'))
   if(!/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}[\d]/.test(s))return answer(t('Ile wynoszą wszystkie miesięczne wydatki w GBP?','How much do you spend each month in GBP?'),undefined,raw+t(' wydatki',' expenses'))
   if(!/(?:rezerw\w*|zapas|buffer|reserve)\D{0,14}[\d]/.test(s))return answer(t('Ile miesięcznie chcesz zostawić w rezerwie?','How much should stay in reserve each month?'),undefined,raw+t(' rezerwa',' reserve'))
@@ -192,12 +194,12 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const last=shift(moveMonth(today,months+1),-1)
   const targetDate=last.slice(0,8)+(today.slice(8)>last.slice(8)?last.slice(8):today.slice(8))
   const goal={...blank('Goal',targetDate),title:/bike|motor/.test(s)?'Motorcycle':'Savings goal',value:target,saved}
-  return answer(t(`Przy tych założeniach możesz odkładać ${gbp(free)} miesięcznie. Do celu pozostało ${months} mies. Zapisać cel i miesięczny budżet?`,`At ${gbp(free)} per month you would need ${months} months. Save this goal and monthly budget?`),{items:[{...goal,notes:gbp(free)+' / month · '+months+' months'}],budget:{income:inc,reserve,estimate:costs}})
+  return answer(t(`Przy tych założeniach możesz odkładać ${gbp(free)} miesięcznie. Do celu pozostało ${months} mies. Zapisać cel i miesięczny budżet?`,`At ${gbp(free)} per month you would need ${months} months. Save this goal and monthly budget?`),{items:[{...goal,notes:gbp(free)+' / month · '+months+' months'}],budgetDate:today,budget:{income:inc,reserve,estimate:costs}})
  }
  if(/spending|spend this|how much|ile wyd|wydatki|stac|afford|budget review|moje finanse/.test(s)){
   const r=report(p,today), price=/stac|afford/.test(s)?amount(s):0
-  if(brief&&!price)return answer([t('Wydano ','Spent ')+gbp(r.spent),p.income?t('Pozostało ','Remaining ')+gbp(r.free):''].filter(Boolean).join(' · '))
-  return answer(t(`Wydatki w tym miesiącu: ${gbp(r.spent)}. ${p.income?'Po uwzględnieniu budżetu i rezerwy pozostaje '+gbp(r.free)+(price?', po zakupie '+gbp(r.free-price):'')+'.':'Ustaw dochód w Finansach.'} Obliczenia dotyczą tylko zapisanych danych.`,`You logged ${gbp(r.spent)} this month. ${p.income?'After budgeted costs and your reserve: '+gbp(r.free)+(price?'. After this purchase: '+gbp(r.free-price):'')+'.':'Set your income in Finance.'} Based on recorded figures only.`))
+  if(brief&&!price)return answer([t('Wydano ','Spent ')+gbp(r.spent),budgetAt(p,today).income?t('Pozostało ','Remaining ')+gbp(r.free):''].filter(Boolean).join(' · '))
+  return answer(t(`Wydatki w tym miesiącu: ${gbp(r.spent)}. ${budgetAt(p,today).income?'Po uwzględnieniu budżetu i rezerwy pozostaje '+gbp(r.free)+(price?', po zakupie '+gbp(r.free-price):'')+'.':'Ustaw dochód w Finansach.'} Obliczenia dotyczą tylko zapisanych danych.`,`You logged ${gbp(r.spent)} this month. ${budgetAt(p,today).income?'After budgeted costs and your reserve: '+gbp(r.free)+(price?'. After this purchase: '+gbp(r.free-price):'')+'.':'Set your income in Finance.'} Based on recorded figures only.`))
  }
  if(!hasRange(withoutDate(s))&&/^(rozplanuj|zaplanuj|plan|prepare|pomoz)/.test(s)&&/nauk|uczy|powtork|study|revision|przygotow/.test(s)&&/do |until |by |deadline|assessment|exam|egzamin/.test(s)){
   const end=dueDate(s.split(/\b(?:do|until|by|przed|before)\s+/).pop()!,today)

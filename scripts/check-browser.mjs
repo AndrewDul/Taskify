@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os'
 import {chromium} from 'playwright-core'
 import {checkModules} from './check-modules.mjs'
 import {checkMemory} from './check-memory-browser.mjs'
+import {checkPersonal} from './check-personal.mjs'
 
 const folder=mkdtempSync(join(tmpdir(),'taskify-browser-'))
 Object.assign(process.env,{TASKIFY_TEST:'yes',TASKIFY_DATA:folder,CF_FREE_ONLY:'no'})
@@ -150,6 +151,7 @@ try{
  console.log('Pinned and collapsed left sidebar, reload and modal blur passed')
  await checkModules(browser,url,errors)
  await checkMemory(browser,url,errors)
+ await checkPersonal(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{
  await browser?.close()

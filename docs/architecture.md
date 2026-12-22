@@ -34,6 +34,10 @@ The [network orb](../src/neural.tsx) pulses lilac while waiting and turns blue w
 
 ## Bills and spending
 
+The original budget remains the baseline. Each change stores a snapshot effective from the first day of the selected month until the next change. Deposits and withdrawals are dated in pennies and affect remaining funds separately from purchases. An opening balance precedes the transfer history. Goal links are user-approved task identifiers.
+
+Editing one due date excludes it from the original rule and creates a separate one-off charge. Editing future dates splits the series before that date and preserves the original monthly anchor across short months. Future edits cannot replace payments. The whole plan is committed in one revision.
+
 Finance shows the selected month. A named bill has an amount in pounds, a first due date, an optional end date and an optional reminder. Payment marks belong to individual dates. A monthly charge on the last few days of the month moves to the last available day in a shorter month. Correcting a paid one-off bill requires confirmation. A series edit cannot erase a paid date or change a paid rate. End the series and add a new bill for a future price change.
 
 Tasky asks for pounds when it recognises another currency. Costs and savings targets must be positive. An underestimated monthly cost can be corrected in the same conversation. A new goal uses the projected month of completion and the current day of the month, capped at the last day of shorter months. This assumes a constant monthly surplus. It does not record a deposit.
