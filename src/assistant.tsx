@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowUp,ArrowUpRight,AudioLines,CalendarDays,Check,ChevronRight,Clock3,Mic,Plus,RotateCcw,Sparkles,Wallet,X} from 'lucide-react'
 import {dateKey,formatDay,gbp,planSchema,type Plan} from '../shared/planner'
-import {merge,talk,revise,type Change,type Reply} from '../shared/tasky'
+import {merge,talk,revise,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {api,localAI,standalone} from './device'
 export function Orb(){return <i className="orb"><span/></i>}
 const waves=Array.from({length:86},(_,i)=>{
@@ -36,16 +36,15 @@ export function Assistant({p,change,notify,signed,cloud,open,setOpen}:Props){
   if(/^(nie|no|cancel|anuluj|skip)[.!]?$/i.test(q)){ask('');add('No changes made.');return}
   wait(true);let r:Reply|null=proposal?revise(q,proposal):null
   try{
-   const privateText=/medic|pill|\blek(?:i|ów|ow|u)?\b|tablet|dawk|drugs|prescription|has[lł]o|password|£|\bincome\b|zarab|wydat|saved|konto|salary|bank/i
-   const sensitive=privateText.test(q)
+   const sensitive=sensitiveText(q)
    const history=messages.map(m=>m.text).slice(-4)
    const offline=()=>talk(q,p,new Date(),follow)
-   if(!r&&(follow||sensitive||/zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień/i.test(q)))r=offline()
+   if(!r&&(follow||sensitive||/zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
    if(!r&&!sensitive&&local){
     try{r=await api('local',{prompt:q,history,consent:true,plan:signed?undefined:p})}catch{notify('Local model unavailable. Checking local commands.')}
    }
    if(!r&&!sensitive&&!local&&cloud&&signed&&localStorage.useAI==='yes'){
-    try{r=await api('ask',{prompt:q,history:history.filter(t=>!privateText.test(t)),consent:true})}catch{notify('Cloud AI unavailable. Using local commands.')}
+    try{r=await api('ask',{prompt:q,history:history.filter(t=>!sensitiveText(t)&&!/^\d+$/.test(t.trim())),consent:true})}catch{notify('Cloud AI unavailable. Using local commands.')}
    }
    if(!r&&!sensitive&&!/[ąćęłóńśżź]|jutro|dodaj|ustaw|chce|zrob|zaplanuj|przypom/i.test(q)&&builtin&&localStorage.builtinAI==='yes'){
     try{r=await localAI(p,q,history)}catch{notify('Device model could not finish. Checking local commands.')}
@@ -70,7 +69,7 @@ export function Assistant({p,change,notify,signed,cloud,open,setOpen}:Props){
  return <>{!open&&<section className="hero"><Ribbon/><div className="aiLabel"><Orb/><strong>Tasky</strong><span className="smallTag">{mode}</span><button aria-label="Open chat" className="icon glass" onClick={()=>setOpen(true)}><ArrowUpRight/></button></div><h2>How can I help today?</h2>{form}<div className="presets">{presets.map(([label,Icon])=><button key={label} onClick={()=>run(label==='What’s next?'?'What is on today?':label)}><Icon/>{label}</button>)}</div></section>}
  {open&&<div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><section className="popup chat" role="dialog" aria-label="Tasky chat"><div className="popupTitle"><Orb/><h2>Tasky</h2><small>{mode}</small><button aria-label="Clear conversation" className="icon" onClick={()=>{log([]);ask('');offer(undefined)}}><RotateCcw/></button><button aria-label="Close chat" className="icon" onClick={()=>setOpen(false)}><X/></button></div>
  <div className="conversation" ref={scroll}><div className="hint">I can plan your day, add tasks and help you budget. Try English or Polish. Changes stay in preview until you confirm.</div>
- {!messages.length&&['Plan my day','Ustaw budzik jutro o 06:15','Utwórz grupę DMU i dodaj raport, nauka ROS','Zarabiam 1200, chcę kupić motor'].map(q=><button className="example" key={q} onClick={()=>run(q)}>{q}<ChevronRight/></button>)}
+ {!messages.length&&['Plan my day','Ustaw budzik jutro o 06:15','Utwórz grupę DMU i dodaj raport, nauka ROS','Zarabiam 1200, chcę kupić motor','Zaplanuj naukę ROS po 45 min do assessmentu'].map(q=><button className="example" key={q} onClick={()=>run(q)}>{q}<ChevronRight/></button>)}
  {messages.map((m,i)=><div className={'msg '+(m.me?'me':'')} key={i}>{m.text}</div>)}{busy&&<div className="hint">Checking your plan…</div>}
  {proposal&&<div className="preview"><b>Review changes</b>{proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
  {proposal.items?.map(i=><p key={i.id}>{i.title}<small>{[i.kind,i.group,i.priority,formatDay(i.date),i.time,i.repeat!=='Once'?i.repeat:'',i.remind?'Reminder':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small></p>)}<div className="line"><button className="white" disabled={busy} onClick={apply}><Check/> Save plan</button><button className="soft" onClick={()=>run('Cancel')}>Cancel</button></div></div>}</div>{form}</section></div>}</>

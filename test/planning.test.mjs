@@ -88,6 +88,20 @@ test('an invalid or unsafe model request cannot create an alarm or write medical
  assert.equal(call('Ile tabletek mam brać?',{...empty(),health:true}).change,undefined)
  assert.equal(call('Zapamiętaj hasło secret').change,undefined)
 })
+test('study plans use saved preferences, avoid appointments and finish before a deadline',()=>{
+ const p={...sample(date),memory:['Wolę naukę wieczorem']}
+ const first=call('Zaplanuj naukę ROS po 45 min do assessmentu',p)
+ const second=call('2026-12-24',p,first.follow)
+ assert.equal(second.change.items.length,3)
+ assert.ok(second.change.items.every(i=>i.group==='ROS'&&i.time>='17:00'&&i.date<'2026-12-24'&&i.remind))
+ assert.equal(second.change.items[0].time,'17:05')
+ planSchema.parse(merge(p,second.change))
+})
+test('model context excludes obvious private details',()=>{
+ const p={...empty(),memory:['Moje hasło test','moja pensja','Pracuję wieczorem']}
+ assert.deepEqual(context(p).preferences,['Pracuję wieczorem'])
+ assert.throws(()=>decode('{"text":"I have saved your plan"}'))
+})
 test('calendar rejects impossible dates and times',()=>{
  const p={...empty(),items:[{...blank('Task','2027-02-29'),title:'Test'}]}
  assert.ok(!planSchema.safeParse(p).success)

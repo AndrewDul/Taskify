@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {extname,resolve,sep} from 'node:path'
 import {empty,planSchema} from '../shared/planner.ts'
-import {instructions,decode,context} from '../shared/tasky.ts'
+import {instructions,decode,context,sensitiveText} from '../shared/tasky.ts'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
@@ -165,11 +165,11 @@ export const server=createServer(async(req,res)=>{
   return ok({})
  }
  if(path==='/api/ask'){
-  if(!hasAI||!b.consent)return fail(503,'Cloud AI is off.')
+  if(!hasAI||b.consent!==true)return fail(503,'Cloud AI is off.')
   if(limit('ai',12)||limit('user'+uid,5))return fail(429,'Please slow down.')
   const prompt=String(b.prompt).slice(0,900)
-  if(/medic|pill|leki|leków|tablet|prescription|dawk|dosage/i.test(prompt))return fail(400,'Use private reminders.')
-  const recent=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,250)):[]
+  if(sensitiveText(prompt))return fail(400,'Use private reminders.')
+  const recent=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,250)).filter(x=>!sensitiveText(x)):[]
   const input=JSON.stringify({data:context(open(uid,u.box)),recent,request:prompt})
   const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CF_ACCOUNT+'/ai/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({model:'@cf/openai/gpt-oss-120b',instructions,input,stream:false,max_output_tokens:1700}),signal:AbortSignal.timeout(38000)})
   if(!r.ok)return fail(503,'Cloud AI unavailable. Local commands still work.')
