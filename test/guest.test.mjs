@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {empty} from '../shared/planner.ts'
+import {empty,blank} from '../shared/planner.ts'
 import {readGuest,saveGuest,restoreGuest,PlanConflict} from '../src/guest.ts'
 
 function fixture(){
@@ -31,6 +31,9 @@ test('corrupt guest data stays intact through failed reads, invalid imports and 
   assert.equal(entries.get('guest'),broken)
  }
  const file=JSON.stringify({...empty(),memory:['restored']})
+ const invalid={...empty(),items:[{...blank('Expense'),title:'Missing amount'}]}
+ await assert.rejects(restoreGuest(store,entries.get('guest'),JSON.stringify(invalid),lock),/positive amount/)
+ assert.equal(entries.size,1)
  await assert.rejects(restoreGuest(store,'older',file,lock),PlanConflict)
  const backup=entries.get('guest')
  await restoreGuest(store,backup,file,lock)

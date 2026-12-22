@@ -1,9 +1,36 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {empty,blank,report,nextAlerts,planSchema,billsInMonth} from '../shared/planner.ts'
+import {empty,blank,report,nextAlerts,planSchema,billsInMonth,correctDate} from '../shared/planner.ts'
 import {approve,talk,modelInput} from '../shared/tasky.ts'
 import {billCommand} from '../shared/bills.ts'
+import {itemIssue} from '../shared/schedule.ts'
 const now=new Date('2027-01-10T10:00')
+test('paid dates survive a one-off correction and historical rates cannot silently change',()=>{
+ const bill={...blank('Expense','2027-01-31'),bill:true,title:'Phone',value:3500,checks:['2027-01-31']}
+ const next=correctDate(bill,{...bill,date:'2027-01-30'})
+ assert.equal(report({...empty(),items:[next]},bill.date).unpaid,0)
+ const series={...bill,repeat:'Monthly',checks:[bill.date,'2027-02-28']}
+ for(const patch of [{value:4800},{date:'2027-01-30'},{end:'2027-02-20'}]){
+  assert.match(itemIssue({...series,...patch},series,now),/paid dates/)
+ }
+ assert.equal(itemIssue({...series,end:'2027-02-28'},series,now),'')
+})
+test('the planner asks for GBP and retains the goal, reserve and income after a correction',()=>{
+ const date=new Date('2027-01-31T12:00')
+ const p={...empty(),costs:90000}
+ for(const line of ['Wydałem 25 zł na obiad','Spent $20 on lunch','Spent 25 EUR','Add bill Wifi 25 USD tomorrow','Zarabiam 4000 PLN']){
+  const r=talk(line,p,date)
+  assert.match(r.text,/GBP/)
+  assert.equal(r.change,undefined)
+ }
+ let result
+ for(const line of ['Zarabiam 1200, chcę kupić motor','100','500','100','1000'])result=talk(line,p,date,result?.follow)
+ const saved=approve(p,result.change)
+ assert.equal(saved.items[0].date,'2027-02-28')
+ assert.equal(saved.items[0].value,10000)
+ assert.equal(report(saved,'2027-01-31').free,10000)
+ assert.deepEqual(p.items,[])
+})
 test('named costs survive storage and payment never duplicates spending',()=>{
  const p={...empty(),income:100000,costs:10000,reserve:5000}
  const draft=talk('Dodaj rachunek za internet £35 co miesiąc 15 dnia',p,now)

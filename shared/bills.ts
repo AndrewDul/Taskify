@@ -1,5 +1,5 @@
 import {billsInMonth,blank,dateKey,gbp,itemSchema,moveMonth,pad,shift,type Plan} from './planner.ts'
-import {clean} from './memory.ts'
+import {clean,foreignCurrency} from './memory.ts'
 import type {Reply} from './tasky.ts'
 
 export function billsDueSoon(p:Plan,today=dateKey()){
@@ -24,7 +24,7 @@ export function billCommand(line:string,p:Plan,now=new Date()):Reply|null{
   return {text:list.length?list.map(b=>b.date+' · '+b.item.title+' · '+gbp(b.item.value)+' · '+(b.paid?t('opłacony','paid'):t('do zapłaty','due'))).join('\n'):soon?t('Brak płatności w ciągu siedmiu dni.','No payments due in the next seven days.'):t('Brak takich rachunków w tym miesiącu.','No matching bills this month.')}
  }
  const hint={text:t('Podaj nazwę, kwotę w GBP i termin, np. „Dodaj rachunek za internet £35 co miesiąc 15 dnia”.','Give a name, amount in GBP and due date, e.g. “Add bill Internet £35 monthly on the 15th”.')}
- if(/(?:\bUSD\b|\$|€|zł|pln)/i.test(raw))return hint
+ if(foreignCurrency(raw))return hint
  const dates=raw.match(/\d{4}-\d\d-\d\d/g)||[]
  const time=raw.match(/(?:[01]?\d|2[0-3]):[0-5]\d/)?.[0]
  const rest=raw.replace(/\d{4}-\d\d-\d\d/g,'').replace(time||'','')

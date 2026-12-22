@@ -46,14 +46,25 @@ export function sameSchedule(a:Item,b:Item){
 
 // Validate changes, not the passage of time. Yesterday's alerts and legacy
 // entries must not prevent opening a plan or saving unrelated changes.
-export function itemIssue(i:Item,old?:Item,now=new Date(),pl=false){
+export function entryIssue(i:Item,pl=false){
  const t=(a:string,b:string)=>pl?a:b
  if((i.kind==='Expense'||i.kind==='Goal')&&!i.value)
   return t('Podaj dodatnią kwotę w GBP.','Enter a positive amount in GBP.')
  if(i.kind==='Alarm'&&!i.remind)return t('Włącz alert budzika.','Enable the alert for this alarm.')
+ return ''
+}
+export function itemIssue(i:Item,old?:Item,now=new Date(),pl=false){
+ const t=(a:string,b:string)=>pl?a:b
+ const invalid=entryIssue(i,pl)
+ if(invalid)return invalid
+ if(old?.bill&&old.repeat!=='Once'&&old.checks.some(d=>occurs(old,d)&&(!occurs(i,d)||old.value!==i.value)))
+  return t('Zachowaj opłacone terminy i kwoty. Zakończ serię i dodaj nowy rachunek.','Keep paid dates and amounts. End this series and add a new bill for future changes.')
  if(!i.remind)return ''
  if(!i.time||!scheduled(i)&&!i.bill)return t('Sprawdź godzinę i typ przypomnienia.','Check the reminder time and type.')
- if(old?.remind&&sameSchedule(old,i))return ''
+ if(old?.remind){
+  const shortened=i.end&&(!old.end||i.end<old.end)&&sameSchedule({...old,end:i.end},i)
+  if(sameSchedule(old,i)||shortened)return ''
+ }
  if(i.repeat==='Once'&&done(i,i.date))return ''
  const today=dateKey(now)
  let date=i.date>today?i.date:today

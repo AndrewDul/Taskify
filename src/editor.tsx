@@ -1,4 +1,4 @@
-import {askText} from './questions'
+import {askText,confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
 import React,{useState} from 'react'
 import {AlarmClock,Bell,CalendarPlus,Check,Download,Trash2,X} from 'lucide-react'
@@ -22,6 +22,9 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
   return next
  })
  const old=p.items.some(x=>x.id===i.id)
+ async function dismiss(){
+  if(JSON.stringify(initial)===JSON.stringify(i)||await confirmAction('Discard your unsaved changes?','Discard'))close()
+ }
  const timed=scheduled(i),forceTime=['Alarm','Medication'].includes(i.kind),med=i.kind==='Medication'
  const validate=()=>{
   if(med&&!p.health)return 'Enable private reminders first.'
@@ -34,7 +37,7 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
   if(!i.duration||i.pattern?.actual===0)return false
   const v=validate();error(v);return !v
  }
- return <Dialog title={(old?'Edit ':'New ')+(i.bill?'bill':i.kind.toLowerCase())} close={close}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
+ return <Dialog title={(old?'Edit ':'New ')+(i.bill?'bill':i.kind.toLowerCase())} close={dismiss}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
  <label className="wide">Title<input autoFocus placeholder={i.kind==='Alarm'?'Wake up':'What would you like to do?'} value={i.title} required maxLength={160} onChange={e=>set({title:e.target.value})}/></label>
  {!i.bill&&<label>Type<select value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>}
  <label>Group<select value={i.group} onChange={async e=>{if(e.target.value===''){const g=(await askText('New group name','','Create group'))?.trim();if(g&&g.length<=42)set({group:p.groups.find(n=>n.toLowerCase()===g.toLowerCase())||g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}<option value="">+ New group</option></select></label>

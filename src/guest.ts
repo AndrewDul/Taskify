@@ -1,4 +1,5 @@
 import {empty,id,planSchema,sample,type Plan} from '../shared/planner.ts'
+import {entryIssue} from '../shared/schedule.ts'
 
 export class PlanConflict extends Error {
  constructor(){super('Another tab saved this plan. Your changes have not been saved.')}
@@ -52,6 +53,10 @@ export async function saveGuest(store:Store,base:Pick<Guest,'raw'|'demo'>,plan:P
 
 export async function restoreGuest(store:Store,damaged:string,file:string,lock:Exclusive=exclusive){
  const plan=planSchema.parse(JSON.parse(file))
+ for(const item of plan.items){
+  const issue=entryIssue(item)
+  if(issue)throw Error(issue)
+ }
  return saveGuest(store,{raw:damaged,demo:false},plan,write=>lock(()=>{
   if(store.getItem('guest')!==damaged)throw new PlanConflict()
   // A full disk must leave the original in place.

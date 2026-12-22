@@ -19,6 +19,9 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 ### Workspace and money
 
+- Protected paid bills, checked currencies and amounts, and kept savings estimates consistent with corrected monthly spending.
+- Kept unsaved reminder details when visiting Settings and asked before closing a changed form with Escape.
+
 - Moved the menu to the left on small screens. It stays open until you collapse it and remembers your choice. Only dialogues dim the planner.
 - Pressing Escape on a save conflict keeps the draft open.
 - Added configurable sections, group defaults, layout suggestions, a compact sidebar, a pearl theme and a single undo step.

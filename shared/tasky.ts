@@ -1,10 +1,10 @@
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
 import {z} from 'zod'
-import {blank,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
+import {blank,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
-import {clean,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,studyMinutes,terms} from './memory.ts'
+import {clean,foreignCurrency,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,studyMinutes,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
 import {workspaceCommand} from './workspace.ts'
@@ -144,6 +144,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
  const s=clean(raw),d=when(s,today)
  const pl=/daj|planuj|nauk|ustaw|jutro|dzis|zarab|motor|chce|zaloz|utworz|stworz|wyd|grup|przypom|pamietaj|co |mam|ile|stac|obudz|lek|tydzien|miesiac|zakup|sniadan|budzik|zadani|uczy|bibliot|rano/.test(s)
  const t=(polish:string,english:string)=>pl?polish:english
+ if(foreignCurrency(raw)&&/\d/.test(raw))return {text:t('Finanse są prowadzone w GBP. Podaj kwotę w funtach.','This planner uses GBP. Please give the amount in pounds.')}
  const brief=hasRule(p.memory,'brief')
  const single=hasRule(p.memory,'single')
  const clarification=!follow&&!sensitiveText(s)&&clarifyFeedback(s)
@@ -179,11 +180,18 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   if(target<=0)return answer(t('Ile wynosi cały cel, razem z dodatkowymi kosztami? Podaj kwotę w GBP.','How much is the full goal, including extras, in GBP?'),undefined,raw+t(' cena',' price'))
   if(!/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}[\d]/.test(s))return answer(t('Ile wynoszą wszystkie miesięczne wydatki w GBP?','How much do you spend each month in GBP?'),undefined,raw+t(' wydatki',' expenses'))
   if(!/(?:rezerw\w*|zapas|buffer|reserve)\D{0,14}[\d]/.test(s))return answer(t('Ile miesięcznie chcesz zostawić w rezerwie?','How much should stay in reserve each month?'),undefined,raw+t(' rezerwa',' reserve'))
-  if(costs<report(p,today).recorded)return answer(t('Podana kwota jest mniejsza niż zapisane wydatki i rachunki. Sprawdź Finanse lub podaj wyższe wydatki.','The total is smaller than recorded costs. Check Finance and try again.'))
+  if(costs<report(p,today).recorded){
+   const field=/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}[\d.,]+/i.exec(s)!
+   const retry=raw.slice(0,field.index)+' '+raw.slice(field.index+field[0].length)
+   return answer(t('Podana kwota jest mniejsza niż zapisane wydatki i rachunki. Podaj poprawne miesięczne wydatki w GBP.','The total is smaller than recorded costs. What is the corrected monthly total in GBP?'),undefined,retry.trim()+t(' wydatki',' expenses'))
+  }
   const free=inc-costs-reserve
   if(free<=0)return answer(t('Po kosztach i rezerwie nie zostają środki na ten cel.','No money is left after expenses and the reserve.'))
-  const goal={...blank('Goal',today),title:/bike|motor/.test(s)?'Motorcycle':'Savings goal',value:target,saved}
   const months=Math.ceil(Math.max(0,target-saved)/free)
+  if(months>(9999-now.getFullYear())*12+11-now.getMonth())return answer(t('Sprawdź kwotę celu i budżet.','Check the target amount and budget.'))
+  const last=shift(moveMonth(today,months+1),-1)
+  const targetDate=last.slice(0,8)+(today.slice(8)>last.slice(8)?last.slice(8):today.slice(8))
+  const goal={...blank('Goal',targetDate),title:/bike|motor/.test(s)?'Motorcycle':'Savings goal',value:target,saved}
   return answer(t(`Przy tych założeniach możesz odkładać ${gbp(free)} miesięcznie. Do celu pozostało ${months} mies. Zapisać cel i miesięczny budżet?`,`At ${gbp(free)} per month you would need ${months} months. Save this goal and monthly budget?`),{items:[{...goal,notes:gbp(free)+' / month · '+months+' months'}],budget:{income:inc,reserve,estimate:costs}})
  }
  if(/spending|spend this|how much|ile wyd|wydatki|stac|afford|budget review|moje finanse/.test(s)){

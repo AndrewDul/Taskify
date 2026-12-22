@@ -34,7 +34,9 @@ The [network orb](../src/neural.tsx) pulses lilac while waiting and turns blue w
 
 ## Bills and spending
 
-Finance shows the selected month. A named bill has an amount in pounds, a first due date, an optional end date and an optional reminder. Payment marks belong to individual dates. A monthly charge on the last few days of the month moves to the last available day in a shorter month. Ending a series and adding a new one preserves earlier prices. Editing a series changes it throughout.
+Finance shows the selected month. A named bill has an amount in pounds, a first due date, an optional end date and an optional reminder. Payment marks belong to individual dates. A monthly charge on the last few days of the month moves to the last available day in a shorter month. Correcting a paid one-off bill requires confirmation. A series edit cannot erase a paid date or change a paid rate. End the series and add a new bill for a future price change.
+
+Tasky asks for pounds when it recognises another currency. Costs and savings targets must be positive. An underestimated monthly cost can be corrected in the same conversation. A new goal uses the projected month of completion and the current day of the month, capped at the last day of shorter months. This assumes a constant monthly surplus. It does not record a deposit.
 
 Keep only unlisted amounts in Other fixed costs. The monthly total uses the higher of the spending estimate and the sum of purchases, named charges and other fixed costs. Marking a charge paid does not add an expense. Reminders hide the bill name. Ask “Show my bills” or “Dodaj rachunek za internet £35 co miesiąc 15 dnia” to review records or create a draft.
 

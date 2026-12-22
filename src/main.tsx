@@ -101,7 +101,7 @@ function Planner({user,guest,initial}:Workspace){
    if(document.querySelector('dialog.question[open]'))return
    if(e.key==='Escape'){
     const dialogs=document.querySelectorAll<HTMLButtonElement>('.shade .popupTitle button[aria-label="Close"]')
-    if(dialogs.length){dialogs[dialogs.length-1].click();return}
+    if(dialogs.length){e.preventDefault();dialogs[dialogs.length-1].click();return}
     if(window.matchMedia('(max-width: 940px)').matches&&menu.current?.classList.contains('visible')){closeMenu();return}
     setDayOpen(false)
    }
@@ -176,6 +176,8 @@ function Planner({user,guest,initial}:Workspace){
   const next=merge(p,{items:[i]})
   const issue=planIssue(p,next)
   if(issue){flash(issue);return false}
+  if(old?.bill&&old.repeat==='Once'&&done(old,old.date)&&(old.date!==i.date||old.value!==i.value)&&
+     !await confirmAction('Update this paid bill to '+gbp(i.value)+' on '+i.date+' and keep it marked as paid?','Update paid bill'))return false
   if(!old||!sameSchedule(old,i)||old.duration!==i.duration){
    const count=conflictCount(p,[i])
    if(count&&!await confirmAction('Overlapping appointments: '+count+'. Repeating schedules are checked for '+horizon+' days. Save anyway?','Save anyway'))return false
@@ -222,7 +224,7 @@ function Planner({user,guest,initial}:Workspace){
    {timed&&<button className="tile" onClick={()=>setEdit(i)} aria-label={'Edit '+i.title}><Icon/></button>}
    {canCheck&&!timed&&<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>}
    {!canCheck&&<span className="tile"><Icon/></span>}
-   <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{i.group}{continuation&&' · From '+formatDay(d)+' '+i.time}{!timed&&!money&&tab!=='Today'&&<> · {d?formatDay(d):'Ended'} {i.time}</>}{(timed||i.kind==='Study')&&<> · {formatDuration(i.duration)}</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.repeat!=='Once'&&<> · {i.repeat}</>}{i.remind&&<Bell/>}</span>
+   <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{i.group}{continuation&&' · From '+formatDay(d)+' '+i.time}{!timed&&!money&&tab!=='Today'&&<> · {d?formatDay(d):'Ended'} {i.time}</>}{(timed||i.kind==='Study')&&<> · {formatDuration(i.duration)}</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.kind==='Goal'&&<> · {formatDay(i.date,{day:'numeric',month:'short',year:'numeric'})}</>}{i.repeat!=='Once'&&<> · {i.repeat}</>}{i.remind&&<Bell/>}</span>
    {i.kind==='Goal'&&<span className="track"><i style={{width:Math.min(100,i.saved/Math.max(i.value,1)*100)+'%'}}/></span>}</button>
    {active&&<small className="smallTag">Now</small>}{money?(i.value>0&&<b className="price">{i.kind==='Goal'?gbp(i.saved)+' / ':''}{gbp(i.value)}</b>):timed?<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>:<button aria-label={i.priority+' priority'} className={'priority '+i.priority} onClick={()=>setEdit(i)}><Flag/>{i.priority}</button>}
   </div>
@@ -352,9 +354,8 @@ function Planner({user,guest,initial}:Workspace){
   if(await change(empty(),p,false,true)){setUndo(undefined);focusFor(0);setLength(25);left(1500);setFocusItem(undefined);demoMode(false);go('Tasky')}
  }
  function dialogs(){
-  if(edit)return <Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>{close();open('Settings')}}/>
   if(!popup)return null
-  return <Dialog title={popup} close={close}>
+  return <Dialog title={popup} close={()=>{if(edit)open('');else close()}}>
    {popup==='Focus'&&<div className="focusPanel stack">
     <small>{focus?'Focus in progress':remain===focusLength*60?'Ready':'Paused'}</small>
     <h3>{focusTask?.title||'One thing at a time'}</h3>
@@ -410,6 +411,7 @@ function Planner({user,guest,initial}:Workspace){
   <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
  </>}
  </div></main>
+ {edit&&<div hidden={!!popup}><Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>open('Settings')}/></div>}
  {dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
