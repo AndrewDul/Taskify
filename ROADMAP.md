@@ -6,7 +6,7 @@ The browser planner is available as a local preview. These are planned checks an
 
 - **Local assistant.** Expand Polish inflection coverage beyond the current examples. Test overnight interruptions and longer absences. Measure cold starts on lower-memory computers. See the [local readiness review](docs/local-readiness.md).
 
-- **Planning suggestions.** Let users say why they postponed a task and change how often Tasky offers help. Extend the daily dismissal across devices and new tabs.
+- **Planning suggestions.** Let users explain why they postponed a task. Check the usefulness of optional timing preferences over several weeks, including simultaneous offers on two devices.
 - **Memory quality.** Extend the synthetic conversation audit with independent examples of indirect corrections, multiple preferences in one sentence and additional languages. Check the review interval against user feedback.
 - **Reliability.** Investigate intermittent provider errors using fictional conversations. Keep a failed proposal out of the calendar and give the user a clear way to continue.
 

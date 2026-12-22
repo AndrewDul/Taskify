@@ -4,6 +4,15 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Everyday planning and personal context
+
+- Ask about an approved goal, habit or family relationship, then ask what came before it or where the answer came from. Exact word corrections preserve the rest of a short local reply.
+- Choose when Tasky offers help or opt into timing based on recent approvals and refusals. Reset the feedback from chat.
+- Record separate outward and return times for events. Multi-day planning now tries alternative gaps when an early choice blocks a longer task.
+- Count breaks around appointments when showing free time. After nine in the evening the briefing looks ahead to midnight.
+- Refresh idle tabs after changes without replacing active drafts. Keep a draft intact when editing its duration or entering a new message.
+- Reuse unchanged Android reminders and preserve local time after a time zone change.
+
 ### Local conversation, personal history and planning
 
 - Optional Bielik handles Polish conversation alongside Qwen. See the [local guide](docs/local-assistant.md).

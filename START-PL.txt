@@ -81,6 +81,11 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
    Jeśli masz zainstalowane oba modele, rozłącz i ponownie podłącz Ollamę,
    aby korzystać z Bielika po polsku i Qwena do rozmów po angielsku oraz szkiców.
    Wpisz „Włącz historię pamięci” lub „Włącz sugestie” i zatwierdź wybraną opcję.
+   Po włączeniu historii zatwierdź kolejno „Mój główny cel to kurs ROS”
+   i „Teraz mój główny cel to robotyka”. Zapytaj „Jaki jest mój główny cel?”,
+   „A wcześniej?” i „Skąd to wiesz?”.
+   Polecenie „Włącz adaptacyjne sugestie” pozwala zapamiętać do 12 reakcji
+   na propozycje pomocy. „Zresetuj ustawienia sugestii” usuwa te reakcje.
    Przykłady znajdziesz w docs/local-assistant.md.
    Jeśli masz już lokalny model Qwen, nie musisz go pobierać ponownie.
    Na tym komputerze serwer może uruchomić przygotowaną wersję przenośną

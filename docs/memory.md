@@ -91,7 +91,9 @@ Ask “Przejrzyj pamięć” or “Review my memory”. Tasky stores the date of
 
 ### Optional history
 
-“Włącz historię pamięci” or “Enable memory history” offers to retain up to 500 replaced versions of supported preferences, interests, occupations, home cities and project decisions. History begins with subsequent approved replacements. A manual correction or erasure through Memory also clears the earlier versions for that topic. “Wyłącz historię pamięci” erases the archive after approval. Current notes and dated events remain. The account archive is inside the encrypted plan. Guest data stays in browser storage.
+“Włącz historię pamięci” or “Enable memory history” offers to retain up to 500 replaced versions of supported preferences, interests, occupations, home cities, project decisions, main goals, habits and named relationships. History begins with subsequent approved replacements. A manual correction or erasure through Memory also clears the earlier versions for that topic. “Wyłącz historię pamięci” erases the archive after approval. Current notes and dated events remain. The account archive is inside the encrypted plan. Guest data stays in browser storage.
+
+“My main goal is to learn robotics” and “Mój nawyk to wieczorny spacer” propose one current value each. Relationships are keyed by the person's name. A direct follow-up such as “And before that?” looks up the previous version again in the current plan. A missing version stays unknown. “Skąd to wiesz?” quotes the selected entry. “Co się u mnie zmieniło?” shows up to ten recent entries from changed topics and dated events.
 
 An explicitly approved autobiographical event can have an occurrence date earlier than its approval date. Undated legacy notes keep an unknown date. The chronological view uses a per-plan in-memory index and shows at most the latest twelve matching rows. Earlier versions and dated events are excluded from ordinary model preferences. “Historia projektu Atlas” reads the approved decisions. “Pokaż moją oś czasu” also includes dated events. Taskify cannot reconstruct facts discarded before history was enabled.
 
