@@ -1,0 +1,50 @@
+import {clean} from './memory.ts'
+import {findArea,layoutOf} from './workspace.ts'
+import {type Plan} from './planner.ts'
+
+export type Action={mode:'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
+export type Guide={action:Action,text:string,pl:boolean,ask:boolean}
+const panels=[
+ ['Settings',/ustawieni|settings|konto|account|profil|powiadomieni|notifications?|push|prywatn|privacy|medication|leki|tabletki|model ai|cloud|eksport|export|kopi[ae]/,'Settings → Device & reminders / Tasky · Intelligence'],
+ ['Tasky memory',/pamiec|pamieta|memory|zapomin|wzorce|learning|patterns/,'Tasky → Memory → Notes / Planning patterns'],
+ ['Customise workspace',/sfer|grup|podgrup|obszar|workspace|area|groups?|kolejnosc|menu/,'Customise → Areas / My groups'],
+ ['Monthly budget',/budzet|budget|dochod|income|rezerw/,'Finance → Edit budget'],
+ ['Focus',/skupien|focus|timer/,'Study → Focus'],
+ ['Reminders',/przypomnieni|reminders?/,'Reminders → Permissions & notifications'],
+ ['Search',/wyszuk|szukaj|search/,'Search · Ctrl K']
+] as const
+const pages=[
+ ['Today',/dzis|today/],['Calendar',/kalendar|calendar/],['Tasks',/zadani|tasks?/],
+ ['Insights',/statystyk|postep|insights|progress|statistics/],['Finance',/rachun|finans|wydatk|financ|bills?|expenses?/],
+ ['Shopping',/zakup|shopping/],['Study',/nauk|study/],['Goals',/cele?|celu|oszczed|goals?|saving/],['Routines',/rutyn|routines?|habit|nawyk|budzik|alarm/]
+] as const
+export function guide(raw:string,p:Plan):Guide|undefined{
+ const s=clean(raw.trim()).replace(/^(?:tasky|sluchaj)[ ,!]+/,'').replace(/[?.!]+$/,'')
+ const pl=/^(?:jak|gdzie|co |ustaw|wlacz|przelacz|zmien|otworz|przejdz|pokaz|zwin|rozwin|pomoc|pomoz)/.test(s)
+ const ask=/^(?:jak (?:moge |mam |sie |w taskify )?(?:ustawi|zmieni|przelacz|wlacz|wylacz|doda|stworzy|utworzy|znale|zapis|usun|zobacz|sprawdzi|korzyst|edyt|skas|zrobic|zaplano)|gdzie |where |how (?:can |do |to )|pomoc$|help$)/.test(s)
+ const open=/^(?:otworz|przejdz do|open|go to|take me to) /.test(s)
+ const result=(mode:Action['mode'],target:string,path:string,done=''):Guide=>({
+  pl,ask,action:{mode,target},text:ask?path+(pl?'. Mogę to zrobić teraz. Chcesz?':'. Shall I do that for you?'):done||(pl?'Otwieram ':'Opening ')+path+'.'
+ })
+ if((ask||/^(?:ustaw|wlacz|zmien|przelacz|change|set|switch|use) /.test(s))&&/motyw|theme|wyglad|tryb (?:jasny|ciemny)|dark mode|light mode/.test(s)){
+  const light=/jasn|light|pearl/.test(s)
+  if(!light&&!/ciemn|dark/.test(s))return result('panel','Settings','Settings → Pearl theme / Dark theme')
+  return result('theme',light?'pearl':'dark','Settings → '+(light?'Pearl theme':'Dark theme'),pl?(light?'Włączam jasny motyw.':'Włączam ciemny motyw.'):(light?'Switching to Pearl.':'Switching to dark mode.'))
+ }
+ if(/^(?:zwin|rozwin|collapse|expand) (?:panel|menu|sidebar)/.test(s))
+  return result('menu',/zwin|collapse/.test(s)?'close':'open','Menu')
+ if(!open&&!ask)return
+ if(/samopoczuc|check[ -]?in|jak sie czuje/.test(s))return result('check','','Tasky → Check in')
+ const name=s.replace(/^(?:otworz|przejdz do|open|go to|take me to) (?:grupe |group |sfere |area )?/,'')
+ const area=findArea(layoutOf(p),name)
+ const group=p.groups.find(g=>clean(g)===name)
+ if(open&&group&&(!area||/grupe |group /.test(s)))return result('group',group,group)
+ if(open&&area)return result('page',area.key,area.name)
+ if(ask&&/dodac|utworzyc|stworzyc|add|create|ustawic/.test(s)){
+  const kind=/budzik|alarm/.test(s)?'Alarm':/rachun|bill/.test(s)?'Bill':/nauk|study/.test(s)?'Study':/cel|goal/.test(s)?'Goal':/wydatek|expense/.test(s)?'Expense':/wydarzen|event/.test(s)?'Event':/zadani|task\b/.test(s)?'Task':''
+  if(kind)return result('form',kind,({Alarm:'Routines → Alarm',Bill:'Finance → Add bill',Study:'Study → New study',Goal:'Goals → New goal',Expense:'Finance → New expense',Event:'Calendar → New event',Task:'Tasks → New task'})[kind])
+ }
+ for(const [title,re,path] of panels)if(re.test(s))return result('panel',title,path)
+ for(const [title,re] of pages)if(re.test(s))return result('page',title,title)
+ if(ask&&/taskify|pomoc|help/.test(s))return result('panel','Customise workspace',pl?'W Customise możesz ustawić sfery, grupy i kolejność menu':'Use Customise for areas, groups and menu order')
+}

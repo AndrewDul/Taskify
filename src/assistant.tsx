@@ -1,3 +1,4 @@
+import {guide,type Action,type Guide} from '../shared/control'
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
 import {LayoutPreview} from './workspace'
@@ -36,14 +37,16 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
+ control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
+ const [helpOffer,setHelpOffer]=useState<Guide>()
  const [dialog,setDialog]=useState<Question>()
  const [suggestions,suggest]=useState<string[]>()
  const [lastQuestion,question]=useState('')
@@ -162,7 +165,7 @@ export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemo
  }
  async function run(value:string,shortcut=false){
   const input=value.trim();if(!input||busy)return
-  const q=dialog||follow?input:repairInput(input)
+  const q=dialog||follow?input:repairInput(input.replace(/^tasky[ ,!]+/i,''))
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -173,6 +176,21 @@ export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemo
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const command=guide(q,p)
+  const yes=/^(tak|ok|yes|zrob to|do it|prosze|jasne|no dobra)[.!]?$/i.test(clean(q))
+  if(command||helpOffer&&(yes||/^(nie|no|anuluj|cancel)[.!]?$/i.test(q))){
+   const chosen=command||helpOffer!
+   add(input,true,true);setHelpOffer(command?.ask?command:undefined)
+   suggest(command?.ask?(chosen.pl?['Tak','Nie']:['Yes','No']):undefined)
+   if(!command&&!yes){add(chosen.pl?'Zostawiam to Tobie.':'You can do it yourself later.',false,true);return}
+   add(command?.text||(chosen.pl?'Dobrze.':'Of course.'),false,true)
+   if(!command?.ask){
+    if(chosen.action.mode==='check')quickCheck()
+    else control(chosen.action)
+   }
+   return
+  }
+  setHelpOffer(undefined)
   const state=fatigue(q,locale)
   if(state==='low'){
    add(input,true,true);add(locale.ask,false,true);quickCheck();return
@@ -256,6 +274,7 @@ export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemo
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  setHelpOffer(undefined)
   showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }

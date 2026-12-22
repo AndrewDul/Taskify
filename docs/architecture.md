@@ -72,6 +72,8 @@ Sign in and enable cloud AI in Settings to use the provider. Requests can includ
 The browser is the primary interface. The separate Android and iPhone experiments in [mobile](../mobile/) need physical device verification. Calendar export, a browser reminder and a system alarm are different actions.
 ## Workspace layouts
 
+Areas have stable keys and editable names. Each group can be assigned to one area. Removing the area leaves the groups available on their own. Existing Work, Health and University groups are mapped without rewriting tasks. A local command router handles navigation, theme and help before optional model calls. A question about how to perform an action waits for an answer.
+
 The left sidebar stays open across section changes. The browser remembers desktop icon mode and the smaller screen menu separately. Tablets make room for the open menu and phones show it over the planner. Navigation leaves the workspace interactive. Escape dismisses the top dialogue before the menu, so a save conflict cannot close the editor underneath.
 
 Customise lets you reorder sections, hide them, change the default type and colour for a group, or start from School, University, Business or Personal. A hidden group keeps its entries and reminders. Its entries can still appear in the calendar and search. Layouts belong to the plan. Sidebar width and the pearl theme belong to this browser.

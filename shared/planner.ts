@@ -44,8 +44,9 @@ export type Project=z.infer<typeof projectSchema>
 export const sections=['Today','Calendar','Tasks','Study','Finance','Shopping','Goals','Routines','Insights'] as const
 export const spaceTypes=['Task','Event','Study','Habit','Shopping','Goal','Expense'] as const
 const layoutSchema=z.object({
+ areas:z.array(z.object({key:group,name:group})).max(100).refine(a=>new Set(a.map(x=>x.key)).size===a.length).optional(),
  sections:z.array(z.enum(sections)).max(sections.length).refine(v=>new Set(v).size===v.length),
- spaces:z.array(z.object({name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:z.number().int().min(0).max(5)})).max(150)
+ spaces:z.array(z.object({area:z.union([group,z.literal('')]).optional(),name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:z.number().int().min(0).max(5)})).max(150)
 })
 export type Layout=z.infer<typeof layoutSchema>
 export const planSchema=z.object({

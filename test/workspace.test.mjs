@@ -3,6 +3,25 @@ import assert from 'node:assert/strict'
 import {sample,planSchema} from '../shared/planner.ts'
 import {approve} from '../shared/tasky.ts'
 import {layoutOf,workspaceCommand,preset} from '../shared/workspace.ts'
+import {guide} from '../shared/control.ts'
+test('areas keep stable group links through rename and release groups on removal',()=>{
+ let p=sample()
+ const run=text=>{p=planSchema.parse(approve(p,workspaceCommand(text,p).change))}
+ run('Dodaj sferę Hobby')
+ run('Dodaj podgrupę Gitara w sferze Hobby')
+ const area=p.layout.areas.at(-1)
+ run('Zmień nazwę sfery Hobby na Muzyka')
+ assert.equal(p.layout.spaces.find(s=>s.name==='Gitara').area,area.key)
+ assert.equal(guide('Otwórz Muzyka',p).action.target,area.key)
+ run('Usuń sferę Muzyka')
+ assert.ok(p.groups.includes('Gitara'))
+ assert.equal(p.layout.spaces.find(s=>s.name==='Gitara').area,'')
+ run('Dodaj podgrupę Python w nauce')
+ assert.equal(p.layout.spaces[0].kind,'Study')
+ assert.ok(guide('Jak włączyć jasny motyw?',p).ask)
+ assert.equal(guide('Tasky ustaw jasny theme',p).action.target,'pearl')
+ assert.equal(guide('Gdzie zmienić budżet?',p).action.target,'Monthly budget')
+})
 test('a learner can hide Finance and a business can add meetings without losing data',()=>{
  const p=sample()
  const a=workspaceCommand('Jestem uczniem',p)

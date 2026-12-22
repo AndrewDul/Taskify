@@ -19,6 +19,8 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 ### Workspace and money
 
+- Organised the sidebar into areas and subgroups. Added local chat controls for navigation, help and theme changes.
+
 - Added monthly budget history, bill exceptions, changes to future rates and a dated savings ledger. Goals can be linked to tasks in several groups.
 
 - Protected paid bills, checked currencies and amounts, and kept savings estimates consistent with corrected monthly spending.

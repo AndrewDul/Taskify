@@ -1,14 +1,29 @@
-import {sections,type Layout,type Plan} from './planner.ts'
+import {id,sections,type Layout,type Plan} from './planner.ts'
 import {clean} from './memory.ts'
 import type {Change,Reply} from './tasky.ts'
 export const colours=['#a6bde2','#c0aee1','#dbb38e','#9ac4b2','#c8c8cd','#c8909e']
 export type Space=Layout['spaces'][number]
+export type Area=NonNullable<Layout['areas']>[number]
+export const areaKeys=['Health','Work','Study','Finance','Shopping','Goals','Routines']
+export const defaultAreas=()=>areaKeys.map(key=>({key,name:key}))
+export const areaOf=(space:Space)=>space.area??(space.name==='University'?'Study':['Work','Health'].includes(space.name)?space.name:'')
+export const areaKind=(key:string):Space['kind']=>({Study:'Study',Finance:'Expense',Shopping:'Shopping',Goals:'Goal',Routines:'Habit'} as Record<string,Space['kind']>)[key]||'Task'
+export function dropArea(layout:Layout,key:string):Layout{
+ return {...layout,areas:(layout.areas||defaultAreas()).filter(a=>a.key!==key),
+  spaces:layout.spaces.map(s=>areaOf(s)===key?{...s,area:''}:s)}
+}
+export function findArea(layout:Layout,label:string){
+ const s=clean(label.trim())
+ const names:Record<string,string>={zdrowie:'Health',zdrowiu:'Health',praca:'Work',pracy:'Work',nauka:'Study',nauce:'Study',nauki:'Study',finanse:'Finance',zakupy:'Shopping',cele:'Goals',rutyny:'Routines',rutyna:'Routines'}
+ const areas=layout.areas||defaultAreas()
+ return areas.find(a=>clean(a.name)===s)||areas.find(a=>a.key===names[s])
+}
 export const layoutOf=(p:Plan):Layout=>{
  const saved=(p.layout?.spaces||[]).filter(s=>p.groups.includes(s.name))
  const extra=p.groups.filter(g=>!saved.some(s=>s.name===g)).map((name,i):Space=>({
   name,kind:name==='University'?'Study':'Task',visible:true,colour:(saved.length+i)%6
  }))
- return {sections:[...p.layout?.sections||sections],spaces:[...saved,...extra]}
+ return {areas:p.layout?.areas||defaultAreas(),sections:[...p.layout?.sections||sections],spaces:[...saved,...extra]}
 }
 export const templates={
  School:{sections:['Today','Calendar','Tasks','Study','Goals'],spaces:[['Homework','Study'],['Play','Task'],['Clubs','Event']]},
@@ -25,7 +40,7 @@ export function preset(p:Plan,key:Template):Change{
   return {name:found?.name||name,kind,colour,visible:true}
  })
  return {groups:front.filter(s=>!p.groups.includes(s.name)).map(s=>s.name),
-  layout:{sections:[...t.sections],spaces:[...front,...layout.spaces.filter(s=>!front.some(t=>t.name===s.name)).map(s=>({...s,visible:false}))]}}
+  layout:{areas:layout.areas,sections:[...t.sections],spaces:[...front,...layout.spaces.filter(s=>!front.some(t=>t.name===s.name)).map(s=>({...s,visible:false}))]}}
 }
 function defaultKind(type:string):Space['kind']{
  return /meeting|spotkan|wydarzen/.test(type)?'Event':/nauk|study|szkol/.test(type)?'Study':
@@ -34,7 +49,7 @@ function defaultKind(type:string):Space['kind']{
 }
 export function workspaceCommand(raw:string,p:Plan):Reply|null{
  const s=clean(raw.trim()).replace(/[.!?]+$/,'')
- const pl=/^(?:mam |moj|na co dzien|ukryj|schowaj|pokaz|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
+ const pl=/^(?:mam |moj|na co dzien|ukryj|schowaj|pokaz|usun|przenies|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
  const text=pl?'Tak może wyglądać Twoje menu. Zapisać układ?':'Here is a possible sidebar. Save this layout?'
  const profile=s.replace(/^(?:(?:mam \d{1,2} lat|i am \d{1,2}(?: years old)?)[, ]+(?:(?:i|and) )?|na co dzien )/,'')
  const key=/^(?:i (?:run|own) a (?:small )?(?:business|company)|i manage a company|prowadze (?:mala |wlasna )?(?:firme|dzialalnosc|biznes)|business layout|uklad firmowy)/.test(profile)?'Business':
@@ -42,6 +57,30 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
   /^(?:jestem student|studiuje na uczelni|i am a (?:university |college )?student|university layout|i study at university|i'm a (?:university |college )?student)/.test(profile)?'University':undefined
  if(key&&!/pamietaj|remember|(?:dodaj|zaplanuj|add |schedule )/.test(s))return {text,change:preset(p,key)}
  const layout=layoutOf(p)
+ const title=raw.trim().replace(/[.!?]+$/,'')
+ const areas=layout.areas!
+ const invalid={text:pl?'Sprawdź nazwę sfery i grupy. Użyj niepowtarzalnej nazwy.':'Check the area and group names. Use a unique name.'}
+ const area=title.match(/^(?:add|create|dodaj|utw[oó]rz|stw[oó]rz|usu[nń]|remove|delete) (?:sfer[ęe]|obszar|area) (.{1,42})$/iu)
+ if(area){
+  const name=area[1].trim(),existing=findArea(layout,name)
+  if(/^(usun|remove|delete)/.test(s))return existing?{text,change:{layout:dropArea(layout,existing.key)}}:invalid
+  if(existing||!name||areas.length>=100||sections.some(k=>clean(k)===clean(name)))return invalid
+  return {text,change:{layout:{...layout,areas:[...areas,{key:id(),name}]}}}
+ }
+ const re=title.match(/^(?:rename area|zmie[nń] nazw[ęe] sfery) (.+?) (?:na|to) (.{1,42})$/iu)
+ if(re){
+  const found=findArea(layout,re[1]),name=re[2].trim()
+  if(!found||findArea(layout,name)||!name)return invalid
+  return {text,change:{layout:{...layout,areas:areas.map(a=>a===found?{...a,name}:a)}}}
+ }
+ const group=title.match(/^(?:create|add|move|dodaj|utw[oó]rz|stw[oó]rz|przenie[sś]) (?:subgroup|group|(?:pod)?grup[ęe]) (.{1,42}?) (?:in|to|w|do) (?:(?:the )?area |sferze |sfery )?(.+)$/iu)
+ if(group){
+  const parent=findArea(layout,group[2]),name=group[1].trim()
+  const old=layout.spaces.find(s=>clean(s.name)===clean(name))
+  if(!parent||!name||/^(move|przenies)/.test(s)!==!!old)return invalid
+  const space={...old||{name,kind:areaKind(parent.key),colour:layout.spaces.length%6},visible:true,area:parent.key}
+  return {text,change:{groups:old?[]:[name],layout:{...layout,spaces:[space,...layout.spaces.filter(s=>s!==old)]}}}
+ }
  const hide=s.match(/^(ukryj|schowaj|pokaz|hide|show|restore) (?:zakladke |sekcje |modul |the |section )?(.+)$/)
  if(hide){
   const alias=['dzis','kalendarz','zadania','nauke','finanse','zakupy','cele','rutyny','statystyki']
