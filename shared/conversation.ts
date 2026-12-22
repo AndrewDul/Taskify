@@ -1,4 +1,5 @@
 import {briefKey,clean,memoryRequest,profileName,relevance,requestsMemory,sensitiveText,terms} from './memory.ts'
+import {dateKey} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
 type Turn={me?:boolean,text:string,omit:boolean}
@@ -117,4 +118,17 @@ export function decisionDraft(chat:Chat,query:string,memory:string[]):Reply|null
  if(note===previous)return {text:pl?'Te ustalenia są już w pamięci.':'These decisions are already in memory.'}
  return {text:previous?(pl?'Zastąpić poprzednie ustalenia poniższą notatką?':'Replace the previous decisions with this note?'):
   (pl?'Zachować tę notatkę na kolejne rozmowy?':'Keep this note for future conversations?'),change:{memory:note}}
+}
+
+// A clear statement with a named project and an absolute date is useful
+// even when the user never says "remember". Never write it automatically.
+export function deadlineOffer(raw:string,memory:string[],today:string):Reply|null{
+ const text=raw.trim()
+ const match=text.match(/^(?:(?:jednak|zmiana|actually|correction)[.,]?\s+)?(termin projektu|(?:the )?deadline for project)\s+([\p{L}\d][\p{L}\d -]{0,54}?)\s+(?:to|jest|is)\s+(\d{4}-\d{2}-\d{2})[.!]?$/iu)
+ if(!match||!safe(text))return null
+ const pl=clean(match[1]).startsWith('termin')
+ if(match[3]<today||dateKey(new Date(match[3]+'T12:00'))!==match[3])
+  return {text:pl?'Sprawdź datę. Jaki jest aktualny termin?':'Please check the date. What is the current deadline?'}
+ const command=(pl?'Zapamiętaj ustalenia o projekcie ':'Remember decisions about project ')+match[2]
+ return decisionDraft(appendTurn(emptyChat(),{me:true,omit:false,text}),command,memory)
 }

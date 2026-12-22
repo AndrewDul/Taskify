@@ -7,6 +7,24 @@ import {appendTurn,chatHistory,compactHistory,decisionDraft,emptyChat} from '../
 const say=(chat,text,me=true,omit=false)=>appendTurn(chat,{text,me,omit})
 const save='Zapamiętaj ustalenia o projekcie Latarnia'
 const query='Co ustaliliśmy o projekcie Latarnia?'
+test('a clear date triggers a local offer, never a silent change or a hidden calendar entry',()=>{
+ const today=new Date('2027-03-20T08:00')
+ const p=empty()
+ const first=talk('Termin projektu Latarnia to 2027-06-09.',p,today)
+ assert.ok(first.change.memory)
+ assert.deepEqual(p.memory,[])
+ const saved=approve(p,first.change)
+ const later=talk('Jednak termin projektu Latarnia to 2027-06-13.',saved,today)
+ assert.match(later.text,/Zastąpić/)
+ const corrected=approve(saved,later.change)
+ assert.equal(corrected.memory.length,1)
+ assert.equal(corrected.items.length,0)
+ assert.doesNotMatch(talk(query,corrected,today).text,/06-09/)
+ assert.ok(talk('The deadline for project Beacon is 2027-04-30.',p,today).change.memory)
+ for(const line of ['Termin projektu Latarnia to 2027-04-31.','Termin projektu Latarnia to 2027-01-01.',
+  'Czy termin projektu Latarnia to 2027-06-09?', 'Nie zapisuj. Termin projektu Latarnia to 2027-06-09.'])
+  assert.equal(talk(line,p,today)?.change,undefined)
+})
 test('an explicit unknown answer cannot smuggle a change outside the proposal schema',()=>{
  assert.deepEqual(decode('Nie wiem'),{text:'Nie wiem'})
  assert.deepEqual(decode('I don’t know.'),{text:'I don’t know.'})

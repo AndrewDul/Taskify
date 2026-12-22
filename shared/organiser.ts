@@ -2,6 +2,7 @@ import {blank,dateKey,done,fit,freeSlots,minutes,onDay,rank,shift,type Item,type
 import {activeProjects,briefKey,clean,memoryRequest,patterns,preferredTime,projectProgress,recall,requestsMemory,sensitiveText,studyMinutes,studySuggestion,wellbeingText} from './memory.ts'
 import {feedback,hasRule} from './feedback.ts'
 import type {Reply} from './tasky.ts'
+import {deadlineOffer} from './conversation.ts'
 
 // Only the current question is kept in the tab. A plan is persisted on approval.
 export type Question={
@@ -188,6 +189,8 @@ export function organise(raw:string,p:Plan,now:Date,dialog?:Question):Reply|null
  const offer=(topic:Question['topic'],pl:boolean,extra:Partial<Question>={})=>nextQuestion({topic,pl,stage:'offer',...extra})
  if(/^(?:dodaj |ustaw |przypomnij |add |set |remind |create |utworz |zapamietaj )/.test(s))return null
  if(!sensitiveText(s)){
+  const offerDate=deadlineOffer(raw,p.memory,today)
+  if(offerDate)return offerDate
   const preference=feedback(s)
   if(preference)return preference
   if(/^(?:co (?:zauwazyles|odkladam)|jak mi idzie|what (?:have you noticed|do i put off)|how am i doing)\b/.test(s)){

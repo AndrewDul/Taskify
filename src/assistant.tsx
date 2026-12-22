@@ -7,7 +7,7 @@ import {formatDay,gbp,planSchema,type Plan} from '../shared/planner'
 import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
-import {activeProjects,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
+import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
 import {api,localAI,standalone} from './device'
 import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
 export const Orb=TaskyIcon
@@ -127,7 +127,9 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   }
   setDayOpen(false)
   const privateTurn=!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
-  const planned=decisionDraft(chat,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
+  const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
+  const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
+  const planned=decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
   const pl=dialog?.pl??planned?.dialog?.pl??(!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
   add(q,true,privateTurn||!!planned);count({message:true})

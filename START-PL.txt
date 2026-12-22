@@ -35,7 +35,8 @@ TASKIFY   /   Wersja lokalna na Windows
 
    Pamięć ustaleń po zamknięciu czatu
    „Termin projektu Latarnia to 2027-06-09.”
-   „Zapamiętaj ustalenia o projekcie Latarnia”
+   Tasky sam zaproponuje zapamiętanie daty. Przy dłuższej rozmowie możesz
+   też powiedzieć „Zapamiętaj ustalenia o projekcie Latarnia”.
    Sprawdź krótką notatkę i zatwierdź. Po Clear chat zapytaj
    „Co ustaliliśmy o projekcie Latarnia?”. Zmienisz lub usuniesz ją w Memory.
 
