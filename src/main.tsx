@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeft,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
-import {blank,calendarItems,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,report,sample,scheduled,shift} from '../shared/planner'
+import {blank,calendarItems,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,sample,scheduled,shift} from '../shared/planner'
 import {merge} from '../shared/tasky'
 import {profileName,observeChanges} from '../shared/memory'
 import {MemoryPanel,ProjectList} from './memory'
+import {Finance} from './finance'
 import {Assistant,Ribbon} from './assistant'
 import {ReplyOrb} from './neural'
 import {Amount,Dialog,Editor} from './editor'
@@ -14,6 +15,7 @@ import './styles.css'
 import './glass.css'
 import './workspace.css'
 import './mascot.css'
+import './personal.css'
 const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tasks',ListChecks],['Study',GraduationCap],['Finance',Wallet],['Shopping',ShoppingBag],['Goals',Target],['Routines',Activity]]
 const symbols:Record<Kind,LucideIcon>={Task:ListChecks,Event:CalendarDays,Study:BookOpen,Medication:Pill,Alarm:AlarmClock,Shopping:ShoppingCart,Expense:Wallet,Goal:Target,Habit:Activity}
 const colours=['#a6bde2','#c0aee1','#dbb38e','#9ac4b2','#c8c8cd','#c8909e']
@@ -52,7 +54,8 @@ export function App(){
  const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
  const items=p.items,allToday=onDay(p,today),timeline=allToday.filter(i=>i.time),todayTasks=allToday.filter(i=>!i.time).sort((a,b)=>Number(done(a,today))-Number(done(b,today))||rank(a)-rank(b))
- const stats=report(p,today),incomplete=allToday.filter(i=>!done(i,today)).length
+ const [financeMonth,selectMonth]=useState('')
+ const incomplete=allToday.filter(i=>!done(i,today)).length
  const tasks=items.filter(i=>scheduled(i)&&(!group||i.group===group)).sort((a,b)=>a.date.localeCompare(b.date)||rank(a)-rank(b))
  const groupColour=(g:string)=>colours[Math.max(0,p.groups.indexOf(g))%colours.length]
  function flash(msg:string){clearTimeout(to.current);notify(msg);to.current=window.setTimeout(()=>notify(''),5500)}
@@ -117,6 +120,7 @@ export function App(){
  }
  function create(kind:Kind='Task',d=tab==='Calendar'?day:today){
   close();expand(false)
+  if(tab==='Finance'&&kind==='Expense'&&financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7))d=financeMonth.slice(0,8)+'01'
   const i=blank(kind,d,group||(kind==='Study'?'University':kind==='Shopping'?'Home':'Personal'))
   if(kind==='Alarm'||kind==='Medication'){i.remind=true;i.time='07:00';i.duration=1}
   if(kind==='Event')i.time='10:00'
@@ -132,8 +136,8 @@ export function App(){
   const exists=i.checks.includes(k)
   if(i.kind==='Medication'&&!exists&&!await confirmAction('Mark this reminder as taken? This records your confirmation only.','Mark as taken'))return
   const next=merge(p,{items:[{...i,checks:exists?i.checks.filter(x=>x!==k):[...i.checks,k]}]})
-  if(i.kind==='Shopping'&&!exists&&i.value&&await confirmAction('Add '+gbp(i.value)+' to your expenses?','Add expense'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value})
-  if(await change(next)&&!exists&&i.kind!=='Medication')celebrate(t=>t+1)
+  if(i.kind==='Shopping'&&!exists&&i.value&&!items.some(n=>n.purchase===i.id)&&await confirmAction('Add '+gbp(i.value)+' to your expenses?','Add expense'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value,purchase:i.id})
+  if(await change(next)&&!exists&&i.kind!=='Medication'&&!i.bill)celebrate(t=>t+1)
  }
  async function addGroup(){
   const g=(await askText('Name your group','','Create group'))?.trim()
@@ -143,7 +147,8 @@ export function App(){
  }
  async function manageGroup(del=false){
   const g=del?'Personal':(await askText('New group name',group,'Rename'))?.trim()
-  if(!g||g===group||(!del&&p.groups.includes(g)))return
+  if(!g||g===group)return
+  if(!del&&(g.length>42||p.groups.some(n=>n!==group&&n.toLowerCase()===g.toLowerCase())))return flash('Use a unique name up to 42 characters.')
   if(del&&!await confirmAction('Move these items to Personal and remove this group?','Remove group'))return
   if(await change({...p,items:items.map(i=>i.group===group?{...i,group:g}:i),groups:del?p.groups.filter(n=>n!==group):p.groups.map(n=>n===group?g:n)}))go('Tasks',g)
  }
@@ -196,6 +201,11 @@ export function App(){
   if(tab==='Today')return <div className="columns"><section className="panel">{header('Schedule',timeline.length,()=>{choose(today);go('Calendar')},'Calendar')}{timeline.length?timeline.map(i=>row(i,today,true)):noItems('Event','Your schedule is clear')}</section>
   <div className="stack"><section className="panel">{header('Priority tasks',todayTasks.filter(i=>!done(i,today)).length,()=>go('Tasks'))}{todayTasks.length?todayTasks.slice(0,5).map(i=>row(i)):noItems()}</section><button className="panel progress" onClick={()=>go('Tasks')}>{ring()}<div><h2>Daily progress</h2><small>{total-incomplete} of {total} activities complete</small></div><ChevronRight/></button></div></div>
   if(tab==='Calendar')return calendarBoard()
+  if(tab==='Finance')return <Finance p={p} today={today} month={financeMonth||today} select={selectMonth} budget={budget} edit={setEdit} toggle={toggle} row={i=>row(i)}
+   create={bill=>{
+    const d=financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7)?financeMonth.slice(0,8)+'01':today
+    setEdit({...blank('Expense',d),...(bill?{bill:true as const,repeat:'Monthly' as const,remind:true,time:'09:00'}:{})})
+   }}/>
   let rows=tasks
   if(tab==='Tasks'){
    rows=(group?items.filter(i=>i.group===group):tasks).filter(i=>list==='All'||(list==='Done')===done(i,today)).sort((a,b)=>rank(a)-rank(b))
@@ -210,7 +220,7 @@ export function App(){
    <ProjectList p={p} openGroup={g=>go('Tasks',g)}/>
   </section>}
   {tab==='Study'&&<section className="panel clockface"><Ribbon/><div><small>Focus session · {p.focus[today]||0} min logged today</small><h1>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</h1></div><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Focus'}</button><button className="icon" aria-label="Reset timer" onClick={()=>{left(1500);focusFor(0)}}><RotateCcw/></button></section>}
-  {tab==='Finance'&&<section className="panel full"><div className="head"><h2>{formatDay(today,{month:'long',year:'numeric'})}</h2><button className="soft" onClick={budget}>Edit budget</button></div><div className="numbers">{[['Income',p.income],['Outgoings + reserve',stats.outgoings+p.reserve],['Logged spending',stats.spent],['Remaining',stats.free]].map(([k,v])=><div key={k}><small>{k}</small><b>{gbp(Number(v))}</b></div>)}</div></section>}
+
   {tab==='Shopping'&&<section className="panel full"><small>Estimated amount left to buy</small><h1>{gbp(sum)}</h1></section>}
   {tab==='Routines'&&<div className="line wrap">{(['Alarm','Medication','Habit'] as Kind[]).map(k=><button key={k} className="soft" onClick={()=>create(k)}><Plus/>{k}</button>)}<button className="link" onClick={()=>open('Settings')}>Permissions <ArrowRight/></button></div>}
   <section className="panel full">{header(({Finance:'All expenses',Study:'Study sessions',Shopping:'Shopping list',Goals:'Savings goals',Routines:'Habits & alerts'} as Record<string,string>)[tab],rows.length)}{rows.length?rows.map(i=>row(i)):noItems(addType)}</section></div>
@@ -286,7 +296,7 @@ export function App(){
    {popup==='Install Taskify'&&<div className="stack"><b>iPhone · Safari</b><p>Share → Add to Home Screen → Open as Web App → Add.</p><b>Android · Chrome</b><p>Menu → Add to Home screen → Install.</p><b>Desktop</b><p>Choose Install in your browser’s address bar or app menu.</p><small>Use a secure address or localhost. This computer’s local address cannot be reached from a phone.</small></div>}
    {popup==='Account'&&<form className="stack" onSubmit={auth}><h3>{accountMode?'Create a local account':'Welcome back'}</h3><label>Email<input type="email" autoComplete="email" name="email" required/></label><label>Password<input type="password" autoComplete={accountMode?'new-password':'current-password'} minLength={12} maxLength={150} placeholder="At least 12 characters" name="password" required/></label><small>Local server only. Guest data stays separate. Usage counts are recorded without message text.</small>{accessError&&<span className="warn">{accessError}</span>}<button className="white">{accountMode?'Create account':'Sign in'}</button><button type="button" className="link" onClick={()=>{signup(!accountMode);fail('')}}>{accountMode?'Use an existing account':'Create account'}</button></form>}
    {popup==='Usage'&&<div className="stack">{users.length===0&&'No other accounts.'}{users.map(x=><div className="panel" key={x.id}><b>Account {x.id}</b><p>{x.days} active days · {x.logins} logins · {x.messages} messages · {x.replies} replies · {x.tokens} tokens</p><small>Last active {new Date(x.last).toLocaleString()}</small><button className="soft" onClick={()=>act(async()=>admin(await api('admin',{id:x.id,locked:!x.locked})))}>{x.locked?'Unlock':'Suspend'}</button></div>)}</div>}
-   {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Enter bills you do not log separately. Expected spending includes bills and purchases. We use the higher of your estimate and recorded outgoings.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Fixed bills',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
+   {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Exclude named bills from other fixed costs. The budget applies to every month. Expected spending is a minimum for total costs.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Other fixed costs',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
   </Dialog>
  }
  const home=tab==='Today'

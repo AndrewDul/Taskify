@@ -1,5 +1,6 @@
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
+import {billCommand} from '../shared/bills'
 import {Teddy} from './mascot'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Eraser,BrainCircuit,Wallet} from 'lucide-react'
@@ -135,10 +136,11 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    area.current?.focus({preventScroll:true})
   }
   setDayOpen(false)
-  const privateTurn=!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
+  const bill=!dialog&&!follow?billCommand(q,p):null
+  const privateTurn=!!bill||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
-  const planned=decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
+  const planned=bill??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
   const pl=dialog?.pl??planned?.dialog?.pl??(!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
   add(q,true,privateTurn||!!planned);count({message:true})

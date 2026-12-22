@@ -4,6 +4,7 @@ import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
 import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} from './feedback.ts'
 import {clean,planningContext,preferredTime,relevance,relevantNotes,remember,sensitiveText,studyMinutes,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
+import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
 export type Change={topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
@@ -106,6 +107,8 @@ export function studyWindow(line:string,p:Plan,now=new Date()):Reply|null{
 
 export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Question):Reply|null{
  if(!follow){
+  const bill=!dialog&&billCommand(line,p,now)
+  if(bill)return bill
   const reply=organise(line,p,now,dialog)
   if(reply)return reply
  }
@@ -150,7 +153,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   if(target<=0)return answer(t('Ile wynosi cały cel, razem z dodatkowymi kosztami? Podaj kwotę w GBP.','How much is the full goal, including extras, in GBP?'),undefined,raw+t(' cena',' price'))
   if(!/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}[\d]/.test(s))return answer(t('Ile wynoszą wszystkie miesięczne wydatki w GBP?','How much do you spend each month in GBP?'),undefined,raw+t(' wydatki',' expenses'))
   if(!/(?:rezerw\w*|zapas|buffer|reserve)\D{0,14}[\d]/.test(s))return answer(t('Ile miesięcznie chcesz zostawić w rezerwie?','How much should stay in reserve each month?'),undefined,raw+t(' rezerwa',' reserve'))
-  if(costs<p.costs+report(p,today).spent)return answer(t('Podana kwota jest mniejsza niż zapisane wydatki i rachunki. Sprawdź Finanse lub podaj wyższe wydatki.','The total is smaller than recorded costs. Check Finance and try again.'))
+  if(costs<report(p,today).recorded)return answer(t('Podana kwota jest mniejsza niż zapisane wydatki i rachunki. Sprawdź Finanse lub podaj wyższe wydatki.','The total is smaller than recorded costs. Check Finance and try again.'))
   const free=inc-costs-reserve
   if(free<=0)return answer(t('Po kosztach i rezerwie nie zostają środki na ten cel.','No money is left after expenses and the reserve.'))
   const goal={...blank('Goal',today),title:/bike|motor/.test(s)?'Motorcycle':'Savings goal',value:target,saved}
