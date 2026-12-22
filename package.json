@@ -1,6 +1,7 @@
 {
   "name":"taskify",
   "private":true,
+  "license":"UNLICENSED",
   "version":"1.0.0",
   "type":"module",
   "engines":{"node":">=24"},
@@ -8,6 +9,7 @@
     "start":"npm run build && node server/main.mjs",
     "serve":"node server/main.mjs",
     "build":"tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "notices":"node scripts/notices.mjs",
     "test":"node --test test/*.test.mjs",
     "test:live":"node scripts/check-cloud.mjs",
     "test:memory":"node scripts/check-memory.mjs",

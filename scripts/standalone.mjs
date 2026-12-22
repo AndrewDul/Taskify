@@ -1,4 +1,5 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {bundleNotices} from './notices.mjs'
 const assets='artifacts'
 mkdirSync(assets,{recursive:true})
 const html=readFileSync('dist/index.html','utf8')
@@ -8,4 +9,6 @@ const html=readFileSync('dist/index.html','utf8')
  .replace('<div id="root"></div>','<div id="root"></div>')
 const logo='data:image/svg+xml;base64,'+readFileSync('public/mark.svg').toString('base64')
 const tasky='data:image/png;base64,'+readFileSync('public/tasky.png').toString('base64')
-writeFileSync(assets+'/Taskify.html',html.replaceAll('"mark.svg"','"'+logo+'"').replaceAll('"/tasky.png"','"'+tasky+'"'))
+const notices=bundleNotices()
+const standalone=html.replaceAll('"mark.svg"','"'+logo+'"').replaceAll('"/tasky.png"','"'+tasky+'"')
+writeFileSync(assets+'/Taskify.html',standalone.replace('</body>',()=>notices+'</body>'))

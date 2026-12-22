@@ -12,6 +12,7 @@
 /build
 /dist
 /.taskify
+/AGENTS.md
 /artifacts
 .env
 .env.*
