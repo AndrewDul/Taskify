@@ -1,3 +1,4 @@
+import {preferenceTurn} from './preferences.ts'
 import {isEpisode,activeMemory,briefKey,clean,favourite,reviewReason,searchMemory,sensitiveText,topic,withoutMemory} from './memory.ts'
 import {dateKey,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
@@ -21,6 +22,8 @@ export function knowledge(raw:string,p:Plan,previous?:string,today=dateKey()):An
  const t=(a:string,b:string)=>pl?a:b
  const chatOnly={pl,text:t('Zostawiam to w tej rozmowie.','I’ll keep this in this conversation.')}
  if(/\b(?:nie zapamietuj|nie zapisuj|nie dodawaj do pamieci|do not (?:remember|save)|don.t (?:remember|save))\b/.test(s))return chatOnly
+ const preference=preferenceTurn(raw,p,today)
+ if(preference)return preference
  const fact=raw.replace(/^(?:nie, |no, )(?=teraz |od teraz |now )/i,'').replace(/^(?:zapami[eę]taj(?:,? [żz]e)?|remember(?: that)?)\s+/i,'').replace(/^(?:(?:od teraz|teraz|jednak|aktualnie|now|actually)[, ]+)+/i,'').trim()
  if(/^(?:juz nie mieszkam w |i no longer live in |juz nie pracuje jako |i no longer work as )/.test(s)){
   const old=p.memory.filter(n=>!sensitiveText(n)&&clean(n).replace(/[.!]+$/,'')===s.replace(/^(?:juz nie |i no longer )/,pl?'':'i '))

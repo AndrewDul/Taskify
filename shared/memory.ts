@@ -86,7 +86,19 @@ export function lifeKey(note:string){
  if(label==='Nawyk'||label==='Habit')return 'life-habit'
  return ''
 }
+// Only explicit opinions about a single subject can supersede each other.
+// Keep unrelated likes separate and retain the original wording for review.
+export function opinion(note:string){
+ const match=note.trim().replace(/[.!]+$/,'').match(/^(?:(?:ju[zż] )?nie (?:lubi[eę]|uwielbiam)|uwielbiam|(?:najbardziej )?lubi[eę]|i (?:(?:no longer |don['’]t |do not )?(?:like|enjoy|love)))\s+(.{1,120})$/iu)
+ if(!match)return
+ const value=match[1].trim().replace(/^„(.+)”$/,'$1'),negative=/^(?:(?:juz )?nie |i (?:no longer|don.t|do not) )/.test(clean(note))
+ const key=clean(value)
+ if(/[,;?!]|\b(?:ale|lub|albo|but|or|maybe|chyba|moze|dzis|today|tomorrow|jutro)\b/.test(key))return
+ return {key,value,negative}
+}
 export function topic(note:string){
+ const like=opinion(note)
+ if(like)return 'opinion-'+like.key
  const personal=lifeKey(note)
  if(personal)return personal
  if(isEpisode(note))return ''
@@ -126,7 +138,7 @@ export function writeNote(p:Plan,entry?:string,forget?:string,today=dateKey()):P
   const erase=forget&&topic(forget)
   const past=erase?p.past.filter(row=>topic(row.note)!==erase):p.past.slice()
   const key=entry&&topic(entry)
-  if(!forget&&entry&&key&&/^(?:life-|main-interest|brief-|time-|home-city|occupation|favourite-)/.test(key)&&!sensitiveText(entry)){
+  if(!forget&&entry&&key&&/^(?:opinion-|life-|main-interest|brief-|time-|home-city|occupation|favourite-)/.test(key)&&!sensitiveText(entry)){
    const previous=p.memory.filter(note=>topic(note)===key&&!sensitiveText(note))
    if(previous.length===1&&clean(previous[0])!==clean(entry.trim()))
     past.push({note:previous[0],from:stamps.get(previous[0])||'',until:today})
@@ -147,7 +159,7 @@ function reasonFor(p:Plan,i:number,today:string,key:string){
  const deadline=briefKey(note)&&clean(note).match(/\b(?:termin|deadline)\b[^\n]*?(\d{4}-\d\d-\d\d)/)?.[1]
  if(deadline&&deadline<today)return 'past'
  const day=p.memoryDates?.[i]
- if(day&&/^(?:time-|home-city|occupation|favourite-|main-interest|life-|link-)/.test(key)&&shift(day,90)<=today)return 'old'
+ if(day&&/^(?:opinion-|time-|home-city|occupation|favourite-|main-interest|life-|link-)/.test(key)&&shift(day,90)<=today)return 'old'
 }
 // Several routes consult the same notes per turn. Keep one snapshot per plan.
 // Compare contents too, since an importer may have edited an array in place.
