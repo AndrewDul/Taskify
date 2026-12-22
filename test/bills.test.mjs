@@ -1,0 +1,49 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {empty,blank,report,nextAlerts,planSchema,billsInMonth} from '../shared/planner.ts'
+import {approve,talk,modelInput} from '../shared/tasky.ts'
+import {billCommand} from '../shared/bills.ts'
+const now=new Date('2027-01-10T10:00')
+test('named costs survive storage and payment never duplicates spending',()=>{
+ const p={...empty(),income:100000,costs:10000,reserve:5000}
+ const draft=talk('Dodaj rachunek za internet £35 co miesiąc 15 dnia',p,now)
+ assert.equal(draft.change.items[0].title,'internet')
+ assert.equal(p.items.length,0)
+ const plan=planSchema.parse(approve(p,draft.change))
+ const [bill]=plan.items
+ assert.equal(bill.date,'2027-01-15')
+ const alerts=nextAlerts(plan,+now)
+ assert.equal(alerts[0].title,'Bill due in Taskify')
+ assert.ok(!modelInput(plan,'what is due',[]).includes('internet'))
+ plan.items.push({...blank('Expense','2027-01-20'),title:'Meals',value:1000})
+ assert.equal(report(plan,bill.date).free,80500)
+ bill.checks.push(bill.date)
+ assert.equal(report(plan,bill.date).free,80500)
+ assert.equal(report(plan,bill.date).unpaid,0)
+ assert.match(talk('Pokaż rachunki',plan,now).text,/internet.*35.*opłacony/)
+ assert.equal(nextAlerts(plan,+now)[0].id,bill.id+'-2027-02-15')
+ assert.equal(report(plan,'2027-02-01').unpaid,3500)
+ assert.equal(report(plan,'2027-02-01').spent,0)
+ assert.equal(billCommand('Add bill Internet £35 monthly on the 15th',plan,now).change,undefined)
+})
+test('short months, weekly charges, end dates, invalid dates and currencies',()=>{
+ const p=empty()
+ const bill=billCommand('Add bill Rent £700 monthly on the 31st',p,now).change.items[0]
+ p.items.push({...bill,end:'2027-03-30'})
+ assert.equal(billsInMonth(p,'2027-02-03')[0].date,'2027-02-28')
+ assert.equal(report(p,'2027-03-01').billed,0)
+ assert.equal(billCommand('Add bill Water $50 2027-01-20',p,now).change,undefined)
+ assert.equal(billCommand('Add bill Water £50 2027-02-31',p,now).change,undefined)
+ p.items=[{...bill,date:'2027-02-01',repeat:'Weekly',value:500}]
+ assert.equal(report(p,'2027-02-01').billed,2000)
+})
+test('one glance shows unpaid bills across a month boundary without leaking into the next week',()=>{
+ const p=empty()
+ for(const [date,title,paid] of [['2027-01-31','Mobile',false],['2027-02-01','Rent',false],['2027-02-02','Paid',true],['2027-02-05','Later',false]]){
+  p.items.push({...blank('Expense',date),title,bill:true,value:1500,checks:paid?[date]:[]})
+ }
+ const lines=billCommand('Pokaż rachunki na 7 dni',p,new Date('2027-01-29T10:00')).text
+ assert.match(lines,/Mobile/)
+ assert.match(lines,/Rent/)
+ assert.doesNotMatch(lines,/Paid|Later/)
+})

@@ -2,7 +2,8 @@ import {askText} from './questions'
 import {PhoneAlarm} from './phone-alarm'
 import React,{useState} from 'react'
 import {AlarmClock,Bell,CalendarPlus,Check,Download,Trash2,X} from 'lucide-react'
-import {clock,dateKey,done,gbp,Item,itemSchema,kinds,minutes,Plan,scheduled,shift} from '../shared/planner'
+import {done,Item,itemSchema,kinds,Plan,scheduled} from '../shared/planner'
+import {DurationPicker} from './duration'
 import {calendar,native,sendDevice} from './device'
 import {eligible} from '../shared/memory'
 export function Dialog({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
@@ -13,7 +14,12 @@ export function Amount({label,v,set}:{label:string,v:number,set:(n:number)=>void
 }
 export function Editor({initial,p,close,save,remove,notify,settings}:{initial:Item;p:Plan;close:()=>void;save:(i:Item)=>Promise<boolean>;remove:()=>void;notify:(msg:string)=>void;settings:()=>void}){
  const [i,edit]=useState(initial),[err,error]=useState(''),[busy,wait]=useState(false)
- const set=(v:Partial<Item>)=>edit(o=>({...o,...v}))
+ const canRecord=(item:Item)=>p.learnPatterns&&eligible(item)&&done(item,item.date)
+ const set=(v:Partial<Item>)=>edit(o=>{
+  const next={...o,...v}
+  if(next.pattern?.actual===0&&!canRecord(next))next.pattern=initial.pattern
+  return next
+ })
  const old=p.items.some(x=>x.id===i.id)
  const timed=scheduled(i),forceTime=['Alarm','Medication'].includes(i.kind),med=i.kind==='Medication'
  const validate=()=>{
@@ -23,22 +29,33 @@ export function Editor({initial,p,close,save,remove,notify,settings}:{initial:It
   if(!itemSchema.safeParse(i).success)return 'Check the title, time and repeat dates.'
   return ''
  }
- const check=()=>{const v=validate();error(v);return !v}
- return <Dialog title={(old?'Edit ':'New ')+i.kind.toLowerCase()} close={close}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
+ const check=()=>{
+  if(!i.duration||i.pattern?.actual===0)return false
+  const v=validate();error(v);return !v
+ }
+ return <Dialog title={(old?'Edit ':'New ')+(i.bill?'bill':i.kind.toLowerCase())} close={close}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
  <label className="wide">Title<input autoFocus placeholder={i.kind==='Alarm'?'Wake up':'What would you like to do?'} value={i.title} required maxLength={160} onChange={e=>set({title:e.target.value})}/></label>
- <label>Type<select value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>
- <label>Group<select value={i.group} onChange={async e=>{if(e.target.value===''){const g=(await askText('New group name','','Create group'))?.trim();if(g&&g.length<=42)set({group:g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}<option value="">+ New group</option></select></label>
- <label>{i.kind==='Goal'?'Target date':'Date'}<input type="date" value={i.date} required onChange={e=>set({date:e.target.value})}/></label>
- {timed?<><label>Time<input type="time" required={forceTime||i.remind} value={i.time} onChange={e=>set({time:e.target.value})}/></label>
- {!forceTime&&<label>Duration (minutes)<input type="number" min="1" max="1440" value={i.duration||''} required onChange={e=>set({duration:+e.target.value})}/></label>}
- {p.learnPatterns&&eligible(i)&&done(i,i.date)&&<label>Actual minutes (optional)<input type="number" min="1" max="1440"
-  value={i.pattern?.actual??''} onChange={e=>set({pattern:{...i.pattern,actual:e.target.value?Number(e.target.value):undefined}})}/></label>}
+ {!i.bill&&<label>Type<select value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>}
+ <label>Group<select value={i.group} onChange={async e=>{if(e.target.value===''){const g=(await askText('New group name','','Create group'))?.trim();if(g&&g.length<=42)set({group:p.groups.find(n=>n.toLowerCase()===g.toLowerCase())||g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}<option value="">+ New group</option></select></label>
+ <label>{i.bill?'First due date':i.kind==='Goal'?'Target date':'Date'}<input type="date" value={i.date} required onChange={e=>set({date:e.target.value})}/></label>
+ {timed?<>{forceTime&&<label>Time<input type="time" required value={i.time} onChange={e=>set({time:e.target.value})}/></label>}
  <label>Priority<select value={i.priority} onChange={e=>set({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v}>{v}</option>)}</select></label>
+ {!forceTime&&<DurationPicker key={i.kind} initial={i.duration} date={i.date} time={i.time} required={i.remind}
+  onTime={time=>set({time})} onChange={duration=>set({duration})}/>}
+ {canRecord(i)&&<DurationPicker actual initial={i.pattern?.actual}
+  onChange={actual=>set({pattern:{...i.pattern,actual}})}/>}
  <label>Repeat<select value={i.repeat} onChange={e=>set({repeat:e.target.value as Item['repeat'],end:''})}>{['Once','Daily','Weekdays','Weekly','Monthly'].map(v=><option key={v}>{v}</option>)}</select></label>
  {i.repeat!=='Once'&&<label>Repeat until<input type="date" min={i.date} value={i.end} onChange={e=>set({end:e.target.value})}/></label>}
  <label className="wide switch"><Bell/> {forceTime?'Schedule alert':'Remind me at start'}<input type="checkbox" checked={i.remind} onChange={e=>set({remind:e.target.checked})}/></label>
  {(med||i.remind)&&<div className="wide hint">{med?'Use your own schedule. Notifications hide the name. Never rely on web push alone for a time-critical medicine. ':''}{native?'Allow phone alerts in Settings.':'Browser reminders need permission. A web reminder cannot guarantee a wake-up alarm.'} <button type="button" className="link" onClick={settings}>Settings</button></div>}
  </>:<><Amount label={i.kind==='Goal'?'Target amount':'Amount'} v={i.value} set={value=>set({value})}/>{i.kind==='Goal'&&<Amount label="Already saved" v={i.saved} set={saved=>set({saved})}/>}</>}
+ {i.bill&&<>
+  <label>Frequency<select value={i.repeat} onChange={e=>set({repeat:e.target.value as Item['repeat'],end:''})}>{['Once','Weekly','Monthly'].map(k=><option key={k}>{k}</option>)}</select></label>
+  {i.repeat!=='Once'&&<label>Last due date (optional)<input type="date" min={i.date} value={i.end} onChange={e=>set({end:e.target.value})}/></label>}
+  <label className="switch"><Bell/> Due date reminder<input type="checkbox" checked={i.remind} onChange={e=>set({remind:e.target.checked,time:e.target.checked?'09:00':''})}/></label>
+  {i.remind&&<label>Reminder time<input required type="time" value={i.time} onChange={e=>set({time:e.target.value})}/></label>}
+  <div className="wide hint">{old?'Editing changes the whole series. For a new rate, end this series and add a new bill. ':''}Monthly bills use the last day of shorter months. Exclude this amount from other fixed costs. {i.remind&&'Enable device alerts in Settings for a notification.'}</div>
+ </>}
  <label className="wide">Notes<textarea rows={2} placeholder="Optional details" maxLength={1200} value={i.notes} onChange={e=>set({notes:e.target.value})}/></label>
  {i.private&&<small className="wide">Private routine · excluded from AI context and calendar sharing.</small>}
  {timed&&!i.private&&<div className="wide line wrap">

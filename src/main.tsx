@@ -1,10 +1,15 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeft,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
-import {blank,calendarItems,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,report,sample,scheduled,shift} from '../shared/planner'
+import {blank,calendarItems,dateKey,done,empty,finishAt,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,sample,scheduled,shift} from '../shared/planner'
+import {formatDuration} from './duration'
 import {merge} from '../shared/tasky'
 import {profileName,observeChanges} from '../shared/memory'
 import {MemoryPanel,ProjectList} from './memory'
+import {Insights} from './insights'
+import {WorkspaceEditor} from './workspace'
+import {layoutOf,colours} from '../shared/workspace'
+import {Finance} from './finance'
 import {Assistant,Ribbon} from './assistant'
 import {ReplyOrb} from './neural'
 import {Amount,Dialog,Editor} from './editor'
@@ -14,9 +19,10 @@ import './styles.css'
 import './glass.css'
 import './workspace.css'
 import './mascot.css'
-const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tasks',ListChecks],['Study',GraduationCap],['Finance',Wallet],['Shopping',ShoppingBag],['Goals',Target],['Routines',Activity]]
+import './personal.css'
+const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tasks',ListChecks],['Study',GraduationCap],['Finance',Wallet],['Shopping',ShoppingBag],['Goals',Target],['Routines',Activity],['Insights',Timer]]
 const symbols:Record<Kind,LucideIcon>={Task:ListChecks,Event:CalendarDays,Study:BookOpen,Medication:Pill,Alarm:AlarmClock,Shopping:ShoppingCart,Expense:Wallet,Goal:Target,Habit:Activity}
-const colours=['#a6bde2','#c0aee1','#dbb38e','#9ac4b2','#c8c8cd','#c8909e']
+
 const greeting=()=>new Date().getHours()<12?'Good morning':new Date().getHours()<18?'Good afternoon':'Good evening'
 const when=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
 const getGuest=():Plan=>{try{return planSchema.parse(JSON.parse(localStorage.guest))}catch{return localStorage.started?empty():sample()}}
@@ -35,6 +41,13 @@ export function App(){
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
  const [settings,rerender]=useState(0),[saving,busy]=useState(false),[list,scope]=useState('Open'),[accountMode,signup]=useState(false),[accessError,fail]=useState(''),[users,admin]=useState<any[]>([])
  const [focus,focusFor]=useState(0),[remain,left]=useState(1500),[custom,rename]=useState(localStorage.person||'')
+ const [focusLength,setLength]=useState(25),[focusItem,setFocusItem]=useState<string>()
+ function startFocus(n:number,item?:Item){
+  if(!focus&&remain===focusLength*60){
+   setLength(n);left(n*60);setFocusItem(item?.id);focusFor(Date.now()+n*60000)
+  }
+  open('Focus')
+ }
  const menu=useRef<HTMLElement>(null),menuTrigger=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
   if(!side)return
@@ -52,9 +65,25 @@ export function App(){
  const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
  const items=p.items,allToday=onDay(p,today),timeline=allToday.filter(i=>i.time),todayTasks=allToday.filter(i=>!i.time).sort((a,b)=>Number(done(a,today))-Number(done(b,today))||rank(a)-rank(b))
- const stats=report(p,today),incomplete=allToday.filter(i=>!done(i,today)).length
+ const [financeMonth,selectMonth]=useState('')
+ const incomplete=allToday.filter(i=>!done(i,today)).length
  const tasks=items.filter(i=>scheduled(i)&&(!group||i.group===group)).sort((a,b)=>a.date.localeCompare(b.date)||rank(a)-rank(b))
- const groupColour=(g:string)=>colours[Math.max(0,p.groups.indexOf(g))%colours.length]
+ const layout=React.useMemo(()=>layoutOf(p),[p])
+ const groupColour=(g:string)=>colours[layout.spaces.find(s=>s.name===g)?.colour??0]
+ const [compact,collapseNav]=useState(localStorage.compactNav==='yes')
+ const [pearl,theme]=useState(localStorage.appearance==='pearl')
+ const [undo,setUndo]=useState<{prev:Plan,after:Plan}>()
+ useEffect(()=>{
+  document.documentElement.classList.toggle('pearl',pearl)
+  document.documentElement.classList.toggle('miniNav',compact)
+  localStorage.appearance=pearl?'pearl':'dark'
+  localStorage.compactNav=compact?'yes':'no'
+ },[pearl,compact])
+ function customise(){open('Customise workspace')}
+ async function undoChange(){
+  if(!undo||current.current!==undo.after||writing.current)return
+  if(await change(undo.prev,undo.after,true)){setUndo(undefined);go('Tasky');flash('Last change undone.')}
+ }
  function flash(msg:string){clearTimeout(to.current);notify(msg);to.current=window.setTimeout(()=>notify(''),5500)}
  function close(){open('');setEdit(undefined);fail('');query('')}
  function go(section:string,g=''){
@@ -64,7 +93,7 @@ export function App(){
   window.scrollTo(0,0)
  }
  function account(s:Session){
-  setUser(s);revision.current=s.rev||0;const state=s.plan||getGuest();current.current=state;load(state);setReady(true);demoMode(!s.email&&!localStorage.started)
+  setUndo(undefined);focusFor(0);left(1500);setLength(25);setFocusItem(undefined);setUser(s);revision.current=s.rev||0;const state=s.plan||getGuest();current.current=state;load(state);setReady(true);demoMode(!s.email&&!localStorage.started)
   if(s.email){refresh(state,true).catch(()=>{});api('activity',{}).catch(()=>{})}
  }
  useEffect(()=>{
@@ -97,19 +126,26 @@ export function App(){
   if(!focus)return
   const t=setInterval(()=>{
    const sec=Math.max(0,Math.ceil((focus-Date.now())/1000));left(sec)
-   if(sec===0){focusFor(0);left(1500);flash('Focus complete · 25 minutes logged.');void change({...current.current,focus:{...current.current.focus,[today]:(current.current.focus[today]||0)+25}},current.current)}
+   if(sec===0){
+    focusFor(0);left(focusLength*60)
+    const base=current.current,key=dateKey()
+    void change({...base,focus:{...base.focus,[key]:(base.focus[key]||0)+focusLength}},base).then(ok=>{if(ok)flash('Focus complete · '+focusLength+' minutes logged.')})
+   }
   },500)
   return ()=>clearInterval(t)
- },[focus])
- async function change(next:Plan,base=p){
+ },[focus,focusLength])
+ async function change(next:Plan,base=p,undoing=false){
   if(base!==current.current){flash('Your plan changed. Please review it and try again.');return false}
   if(writing.current){flash('Finishing the previous change. Try again.');return false}
   writing.current=true;busy(true)
   try{
-   next=observeChanges(current.current,next)
+   if(!undoing)next=observeChanges(current.current,next)
    if(!planSchema.safeParse(next).success)throw Error('Check the dates, times and amounts in this change.')
    if(signed){const out=await api('state',{plan:next,rev:revision.current});revision.current=out.rev}
    else localStorage.guest=JSON.stringify(next)
+   const reversible=!undoing&&base.health===next.health&&base.learnPatterns===next.learnPatterns&&
+    JSON.stringify([base.memory,base.openTopics])===JSON.stringify([next.memory,next.openTopics])
+   setUndo(reversible?{prev:base,after:next}:undefined)
    current.current=next;load(next)
    void refresh(next,signed).catch(()=>flash('Saved. Push sync is pending. Check Settings.'))
    return true
@@ -117,6 +153,7 @@ export function App(){
  }
  function create(kind:Kind='Task',d=tab==='Calendar'?day:today){
   close();expand(false)
+  if(tab==='Finance'&&kind==='Expense'&&financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7))d=financeMonth.slice(0,8)+'01'
   const i=blank(kind,d,group||(kind==='Study'?'University':kind==='Shopping'?'Home':'Personal'))
   if(kind==='Alarm'||kind==='Medication'){i.remind=true;i.time='07:00';i.duration=1}
   if(kind==='Event')i.time='10:00'
@@ -132,8 +169,10 @@ export function App(){
   const exists=i.checks.includes(k)
   if(i.kind==='Medication'&&!exists&&!await confirmAction('Mark this reminder as taken? This records your confirmation only.','Mark as taken'))return
   const next=merge(p,{items:[{...i,checks:exists?i.checks.filter(x=>x!==k):[...i.checks,k]}]})
-  if(i.kind==='Shopping'&&!exists&&i.value&&await confirmAction('Add '+gbp(i.value)+' to your expenses?','Add expense'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value})
-  if(await change(next)&&!exists&&i.kind!=='Medication')celebrate(t=>t+1)
+  if(i.kind==='Shopping'&&!exists&&i.value&&!items.some(n=>n.purchase===i.id)&&await confirmAction('Add '+gbp(i.value)+' to your expenses?','Add expense'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value,purchase:i.id})
+  const ok=await change(next)
+  if(ok&&!exists&&i.kind!=='Medication'&&!i.bill)celebrate(t=>t+1)
+  return ok
  }
  async function addGroup(){
   const g=(await askText('Name your group','','Create group'))?.trim()
@@ -143,9 +182,11 @@ export function App(){
  }
  async function manageGroup(del=false){
   const g=del?'Personal':(await askText('New group name',group,'Rename'))?.trim()
-  if(!g||g===group||(!del&&p.groups.includes(g)))return
+  if(!g||g===group)return
+  if(!del&&(g.length>42||p.groups.some(n=>n!==group&&n.toLowerCase()===g.toLowerCase())))return flash('Use a unique name up to 42 characters.')
   if(del&&!await confirmAction('Move these items to Personal and remove this group?','Remove group'))return
-  if(await change({...p,items:items.map(i=>i.group===group?{...i,group:g}:i),groups:del?p.groups.filter(n=>n!==group):p.groups.map(n=>n===group?g:n)}))go('Tasks',g)
+  const spaces=layout.spaces.filter(s=>!del||s.name!==group).map(s=>s.name===group?{...s,name:g}:s)
+  if(await change({...p,layout:{...layout,spaces},items:items.map(i=>i.group===group?{...i,group:g}:i),groups:del?p.groups.filter(n=>n!==group):p.groups.map(n=>n===group?g:n)})){calScope('');go('Tasks',g)}
  }
  function row(i:Item,d=today,scheduledRow=false){
   const Icon=symbols[i.kind],checked=done(i,d),canCheck=!['Goal','Expense'].includes(i.kind)
@@ -153,11 +194,11 @@ export function App(){
   const timed=scheduledRow&&i.time
   const active=timed&&d===today&&!checked&&now>=i.time&&minutes(now)<minutes(i.time)+i.duration
   return <div key={i.id+d} className={'row '+(checked?'checked ':'')+(active?'current ':'')+(timed?'timed':'')} draggable={i.repeat==='Once'} onDragStart={e=>e.dataTransfer.setData('text/plain',i.id)}>
-   {timed&&<div className="time">{i.time}<small>{clock(minutes(i.time)+i.duration)}</small></div>}
+   {timed&&<div className="time">{i.time}<small>{finishAt(d,i.time,i.duration).time}</small></div>}
    {timed&&<button className="tile" onClick={()=>setEdit(i)} aria-label={'Edit '+i.title}><Icon/></button>}
    {canCheck&&!timed&&<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>}
    {!canCheck&&<span className="tile"><Icon/></span>}
-   <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{i.group}{!timed&&!money&&tab!=='Today'&&<> · {formatDay(i.date)} {i.time}</>}{timed&&<> · {i.duration} min</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.repeat!=='Once'&&<> · {i.repeat}</>}{i.remind&&<Bell/>}</span>
+   <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{i.group}{!timed&&!money&&tab!=='Today'&&<> · {formatDay(i.date)} {i.time}</>}{(timed||i.kind==='Study')&&<> · {formatDuration(i.duration)}</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.repeat!=='Once'&&<> · {i.repeat}</>}{i.remind&&<Bell/>}</span>
    {i.kind==='Goal'&&<span className="track"><i style={{width:Math.min(100,i.saved/Math.max(i.value,1)*100)+'%'}}/></span>}</button>
    {active&&<small className="smallTag">Now</small>}{money?(i.value>0&&<b className="price">{i.kind==='Goal'?gbp(i.saved)+' / ':''}{gbp(i.value)}</b>):timed?<button aria-label={(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>:<button aria-label={i.priority+' priority'} className={'priority '+i.priority} onClick={()=>setEdit(i)}><Flag/>{i.priority}</button>}
   </div>
@@ -168,7 +209,7 @@ export function App(){
  function noItems(kind:Kind='Task',text='Nothing planned yet'){
   return <button className="empty" onClick={()=>create(kind)}><Plus/> {text} · Add {kind.toLowerCase()}</button>
  }
- const addType:Kind=tab==='Study'?'Study':tab==='Finance'?'Expense':tab==='Shopping'?'Shopping':tab==='Goals'?'Goal':tab==='Routines'?'Habit':tab==='Calendar'?'Event':'Task'
+ const addType:Kind=group?layout.spaces.find(s=>s.name===group)?.kind||'Task':tab==='Study'?'Study':tab==='Finance'?'Expense':tab==='Shopping'?'Shopping':tab==='Goals'?'Goal':tab==='Routines'?'Habit':tab==='Calendar'?'Event':'Task'
  const due=nextAlerts(p).slice(0,12)
  const [amounts,setAmounts]=useState({income:0,costs:0,reserve:0,estimate:0})
  function budget(){setAmounts({income:p.income,costs:p.costs,reserve:p.reserve,estimate:p.estimate||0});open('Monthly budget')}
@@ -195,11 +236,17 @@ export function App(){
  function content(){
   if(tab==='Today')return <div className="columns"><section className="panel">{header('Schedule',timeline.length,()=>{choose(today);go('Calendar')},'Calendar')}{timeline.length?timeline.map(i=>row(i,today,true)):noItems('Event','Your schedule is clear')}</section>
   <div className="stack"><section className="panel">{header('Priority tasks',todayTasks.filter(i=>!done(i,today)).length,()=>go('Tasks'))}{todayTasks.length?todayTasks.slice(0,5).map(i=>row(i)):noItems()}</section><button className="panel progress" onClick={()=>go('Tasks')}>{ring()}<div><h2>Daily progress</h2><small>{total-incomplete} of {total} activities complete</small></div><ChevronRight/></button></div></div>
+  if(tab==='Insights')return <Insights p={p} today={today}/>
   if(tab==='Calendar')return calendarBoard()
+  if(tab==='Finance')return <Finance p={p} today={today} month={financeMonth||today} select={selectMonth} budget={budget} edit={setEdit} toggle={toggle} row={i=>row(i)}
+   create={bill=>{
+    const d=financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7)?financeMonth.slice(0,8)+'01':today
+    setEdit({...blank('Expense',d),...(bill?{bill:true as const,repeat:'Monthly' as const,remind:true,time:'09:00'}:{})})
+   }}/>
   let rows=tasks
   if(tab==='Tasks'){
    rows=(group?items.filter(i=>i.group===group):tasks).filter(i=>list==='All'||(list==='Done')===done(i,today)).sort((a,b)=>rank(a)-rank(b))
-   return <section className="panel full"><div className="line wrap"><div className="segment">{['Open','Done','All'].map(k=><button key={k} className={k===list?'chosen':''} onClick={()=>scope(k)}>{k}</button>)}</div><div className="grow"/>{group&&group!=='Personal'&&<><button className="soft" onClick={()=>manageGroup()}>Rename</button><button className="icon" aria-label="Remove group" onClick={()=>manageGroup(true)}><Trash2/></button></>}<button className="soft" onClick={addGroup}><Plus/>Group</button></div>{rows.length?rows.map(i=>row(i)):noItems()}</section>
+   return <section className="panel full"><div className="line wrap"><div className="segment">{['Open','Done','All'].map(k=><button key={k} className={k===list?'chosen':''} onClick={()=>scope(k)}>{k}</button>)}</div><div className="grow"/>{group&&group!=='Personal'&&<><button className="soft" onClick={()=>manageGroup()}>Rename</button><button className="icon" aria-label="Remove group" onClick={()=>manageGroup(true)}><Trash2/></button></>}<button className="soft" onClick={addGroup}><Plus/>Group</button></div>{rows.length?rows.map(i=>row(i)):noItems(addType)}</section>
   }
   const selections:Record<string,string[]>={Study:['Study'],Finance:['Expense'],Goals:['Goal'],Shopping:['Shopping'],Routines:['Habit','Alarm','Medication']}
   rows=items.filter(i=>selections[tab].includes(i.kind)).sort((a,b)=>b.date.localeCompare(a.date))
@@ -209,8 +256,8 @@ export function App(){
    <button className="soft" onClick={()=>open('Tasky memory')}>Manage</button></div>
    <ProjectList p={p} openGroup={g=>go('Tasks',g)}/>
   </section>}
-  {tab==='Study'&&<section className="panel clockface"><Ribbon/><div><small>Focus session · {p.focus[today]||0} min logged today</small><h1>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</h1></div><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Focus'}</button><button className="icon" aria-label="Reset timer" onClick={()=>{left(1500);focusFor(0)}}><RotateCcw/></button></section>}
-  {tab==='Finance'&&<section className="panel full"><div className="head"><h2>{formatDay(today,{month:'long',year:'numeric'})}</h2><button className="soft" onClick={budget}>Edit budget</button></div><div className="numbers">{[['Income',p.income],['Outgoings + reserve',stats.outgoings+p.reserve],['Logged spending',stats.spent],['Remaining',stats.free]].map(([k,v])=><div key={k}><small>{k}</small><b>{gbp(Number(v))}</b></div>)}</div></section>}
+  {tab==='Study'&&<section className="panel clockface"><Ribbon/><div><small>Focus session · {p.focus[today]||0} min logged today</small><h1>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</h1></div><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Focus'}</button><button className="icon" aria-label="Reset timer" onClick={()=>{left(focusLength*60);focusFor(0);setFocusItem(undefined)}}><RotateCcw/></button></section>}
+
   {tab==='Shopping'&&<section className="panel full"><small>Estimated amount left to buy</small><h1>{gbp(sum)}</h1></section>}
   {tab==='Routines'&&<div className="line wrap">{(['Alarm','Medication','Habit'] as Kind[]).map(k=><button key={k} className="soft" onClick={()=>create(k)}><Plus/>{k}</button>)}<button className="link" onClick={()=>open('Settings')}>Permissions <ArrowRight/></button></div>}
   <section className="panel full">{header(({Finance:'All expenses',Study:'Study sessions',Shopping:'Shopping list',Goals:'Savings goals',Routines:'Habits & alerts'} as Record<string,string>)[tab],rows.length)}{rows.length?rows.map(i=>row(i)):noItems(addType)}</section></div>
@@ -233,6 +280,7 @@ export function App(){
    </div>
    {!signed&&<div className="line wrap"><button className="soft" onClick={async()=>{const val=(await askText('First name',custom))?.trim().slice(0,30);if(val){localStorage.person=val;rename(val)}}}>Change name</button>{demo&&<button className="soft" onClick={newPlanner}>Start empty</button>}</div>}
    {user.admin&&<button className="soft" onClick={()=>act(async()=>{admin(await api('admin'));open('Usage')})}>Owner dashboard</button>}
+   <div className="line wrap"><button className="soft" onClick={customise}><SlidersHorizontal/>Customise workspace</button><button className="soft" onClick={()=>theme(!pearl)}>{pearl?'Dark theme':'Pearl theme'}</button></div>
    <hr/><b>Device & reminders</b>
    {standalone&&!native?<small>Open Launch-Taskify.cmd for device notifications, installation and account access.</small>:<div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> Enable alerts</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return 'Alerts disabled here.'})}>Disable</button>
    {native?<button className="soft" onClick={()=>sendDevice('alarms')}>Alarm permission</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> Install Taskify</button>}</div>}
@@ -272,39 +320,55 @@ export function App(){
  }
  async function newPlanner(){
   if(!await confirmAction('Start an empty planner? This removes the example plan and all changes to it from this device.','Start empty'))return
-  if(await change(empty())){localStorage.started='yes';demoMode(false);go('Tasky')}
+  if(await change(empty())){setUndo(undefined);focusFor(0);setLength(25);left(1500);setFocusItem(undefined);localStorage.started='yes';demoMode(false);go('Tasky')}
  }
  function dialogs(){
   if(edit)return <Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>{close();open('Settings')}}/>
   if(!popup)return null
   return <Dialog title={popup} close={close}>
+   {popup==='Focus'&&<div className="focusPanel stack">
+    <small>{focus?'Focus in progress':remain===focusLength*60?'Ready':'Paused'}</small>
+    <h3>{focusTask?.title||'One thing at a time'}</h3>
+    {focusTask&&!done(focusTask,focusTask.date)&&<button className="link" disabled={saving} onClick={async()=>{
+     if(await toggle(focusTask,focusTask.date)){focusFor(0);left(focusLength*60);setFocusItem(undefined);close()}
+    }}><CheckCircle2/>Mark task complete</button>}
+    <div className="focusDial" style={{background:'conic-gradient(#88aac8 '+(1-remain/(60*focusLength))*100+'%,#8d98b530 0)'}}><strong>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</strong></div>
+    <div className="line wrap">{[10,15,25,45].map(n=><button key={n} className="soft" disabled={!!focus} onClick={()=>{setLength(n);left(n*60)}}>{n} min</button>)}</div>
+    <div className="line"><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Start'}</button>
+     <button className="soft" onClick={()=>{focusFor(0);left(focusLength*60);setFocusItem(undefined)}}>Reset</button></div>
+    <small>Close to keep the timer running in this tab. Only completed sessions are logged.</small>
+   </div>}
    {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/>{items.filter(i=>(i.title+' '+i.group+' '+i.notes).toLowerCase().includes(search.toLowerCase())).map(i=>row(i))}</>}
    {popup==='Reminders'&&<div className="stack"><div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
+   {popup==='Customise workspace'&&<WorkspaceEditor p={p} change={change} close={()=>{close();go('Tasky')}}/>}
    {popup==='Tasky memory'&&<MemoryPanel p={p} signed={signed} change={change} openGroup={g=>go('Tasks',g)}/>}
    {popup==='Privacy'&&<div className="hint">This local preview stores guest data in this browser without encryption. Account plans are encrypted in a local database with the key on this computer. The operator can see activity dates, session and message counts and token use. The transcript and unfinished suggestions stay in this tab. Clearing chat leaves approved memory and plans in place. Optional AI can process recent messages and relevant planner details. The public metrics endpoint exposes two totals only. Remove saved memories or withdraw medication consent in Settings. Disable device alerts before sharing a device. External calendar copies must be removed separately. This app cannot verify medicine intake or replace a reliable alarm.</div>}
    {popup==='Install Taskify'&&<div className="stack"><b>iPhone · Safari</b><p>Share → Add to Home Screen → Open as Web App → Add.</p><b>Android · Chrome</b><p>Menu → Add to Home screen → Install.</p><b>Desktop</b><p>Choose Install in your browser’s address bar or app menu.</p><small>Use a secure address or localhost. This computer’s local address cannot be reached from a phone.</small></div>}
    {popup==='Account'&&<form className="stack" onSubmit={auth}><h3>{accountMode?'Create a local account':'Welcome back'}</h3><label>Email<input type="email" autoComplete="email" name="email" required/></label><label>Password<input type="password" autoComplete={accountMode?'new-password':'current-password'} minLength={12} maxLength={150} placeholder="At least 12 characters" name="password" required/></label><small>Local server only. Guest data stays separate. Usage counts are recorded without message text.</small>{accessError&&<span className="warn">{accessError}</span>}<button className="white">{accountMode?'Create account':'Sign in'}</button><button type="button" className="link" onClick={()=>{signup(!accountMode);fail('')}}>{accountMode?'Use an existing account':'Create account'}</button></form>}
    {popup==='Usage'&&<div className="stack">{users.length===0&&'No other accounts.'}{users.map(x=><div className="panel" key={x.id}><b>Account {x.id}</b><p>{x.days} active days · {x.logins} logins · {x.messages} messages · {x.replies} replies · {x.tokens} tokens</p><small>Last active {new Date(x.last).toLocaleString()}</small><button className="soft" onClick={()=>act(async()=>admin(await api('admin',{id:x.id,locked:!x.locked})))}>{x.locked?'Unlock':'Suspend'}</button></div>)}</div>}
-   {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Enter bills you do not log separately. Expected spending includes bills and purchases. We use the higher of your estimate and recorded outgoings.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Fixed bills',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
+   {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Exclude named bills from other fixed costs. The budget applies to every month. Expected spending is a minimum for total costs.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Other fixed costs',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
   </Dialog>
  }
+ const focusTask=items.find(i=>i.id===focusItem)
  const home=tab==='Today'
+ const ordered=layout.sections.flatMap(section=>nav.filter(([title])=>title===section))
  const currentTab=home&&!dayOpen?'Tasky':tab
  const newItemButton=<button className="white add" aria-label={'New '+addType.toLowerCase()} onClick={()=>create(addType)}><Plus/><span>New {addType.toLowerCase()}</span></button>
  if(!ready)return <div className="loading"><ReplyOrb phase="thinking"/> Opening Taskify</div>
  return <>{side&&<div className="scrim" onClick={()=>expand(false)}/>}<aside id="plannerMenu" ref={menu} aria-label="Planner navigation" role={side?'dialog':undefined} aria-modal={side||undefined} className={side?'visible':''}>
- <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/>Taskify<button className="icon mobile" aria-label="Close menu" onClick={()=>expand(false)}><X/></button></div>
- <button className="search" onClick={()=>{expand(false);open('Search')}}><Search/> Search <kbd>Ctrl K</kbd></button>
- <nav><button className={currentTab==='Tasky'?'active':''} onClick={()=>go('Tasky')}><MessagesSquare/>Tasky</button>{nav.map(([title,Icon])=><button key={title} className={currentTab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/>{title}{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
- <div className="caption">Groups<button className="icon" title="Add group" aria-label="Add group" onClick={addGroup}><Plus/></button></div><nav className="groups">{p.groups.map(g=><button key={g} className={group===g?'active':''} onClick={()=>go('Tasks',g)}><i style={{background:groupColour(g)}}/>{g}<span>{items.filter(i=>i.group===g&&!done(i,today)).length||''}</span></button>)}</nav>
+ <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/><span>Taskify</span><button className="icon desk foldNav" aria-label={compact?'Expand sidebar':'Collapse sidebar'} onClick={()=>collapseNav(!compact)}><PanelLeft/></button><button className="icon mobile" aria-label="Close menu" onClick={()=>expand(false)}><X/></button></div>
+ <button aria-label="Search" className="search" onClick={()=>{expand(false);open('Search')}}><Search/> <span>Search</span> <kbd>Ctrl K</kbd></button>
+ <nav><button aria-label="Tasky" title="Tasky" className={currentTab==='Tasky'?'active':''} onClick={()=>go('Tasky')}><MessagesSquare/><b>Tasky</b></button>{ordered.map(([title,Icon])=><button key={title} title={title} aria-label={title} className={currentTab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/><b>{title}</b>{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
+ <div className="caption"><span>Groups</span><button className="icon" title="Add group" aria-label="Add group" onClick={addGroup}><Plus/></button></div><nav className="groups">{layout.spaces.filter(s=>s.visible).map(({name:g})=><button key={g} title={g} aria-label={g} className={group===g?'active':''} onClick={()=>go('Tasks',g)}><i style={{background:groupColour(g)}}/><b>{g}</b><span>{items.filter(i=>i.group===g&&!done(i,today)).length||''}</span></button>)}</nav>
+ <button className="link customiseButton" title="Customise workspace" aria-label="Customise workspace" onClick={customise}><SlidersHorizontal/><span>Customise</span></button>
  <div className="foot"><button onClick={()=>{expand(false);open('Settings')}}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||'My planner'}</b><small>{signed?'Local account':demo?'Demo workspace':'On this device'}</small></div><Settings/></button></div>
  </aside>
  <main inert={side} className={home?'home':''}><div className="canvas">
- <div className="toolbar"><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
+ <div className="toolbar"><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>expand(true)} aria-label="Menu" aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
  </div>
- <Assistant key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}

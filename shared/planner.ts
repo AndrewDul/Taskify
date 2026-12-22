@@ -22,11 +22,13 @@ export const itemSchema=z.object({
  duration:z.number().int().min(1).max(1440),group,priority:z.enum(['High','Medium','Low']),
  repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:z.array(day).max(4000),
  private:z.literal(true).optional(),remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200),
+ bill:z.literal(true).optional(),purchase:z.string().uuid().optional(),
  pattern:z.object({
   moved:z.number().int().nonnegative().optional(),checked:z.enum(['morning','afternoon','evening','night']).optional(),
   actual:z.number().int().min(1).max(1440).optional()
  }).optional()
 }).refine(i=>!i.end||i.end>=i.date).refine(i=>!i.remind||!!i.time).refine(i=>!['Alarm','Medication'].includes(i.kind)||!!i.time)
+ .refine(i=>!i.bill||i.kind==='Expense'&&i.value>0&&['Once','Weekly','Monthly'].includes(i.repeat))
 export type Item=z.infer<typeof itemSchema>
 export type Kind=Item['kind']
 const projectSchema=z.object({
@@ -34,7 +36,15 @@ const projectSchema=z.object({
  steps:z.array(z.string().uuid()).min(1).max(15)
 })
 export type Project=z.infer<typeof projectSchema>
+export const sections=['Today','Calendar','Tasks','Study','Finance','Shopping','Goals','Routines','Insights'] as const
+export const spaceTypes=['Task','Event','Study','Habit','Shopping','Goal','Expense'] as const
+const layoutSchema=z.object({
+ sections:z.array(z.enum(sections)).max(sections.length).refine(v=>new Set(v).size===v.length),
+ spaces:z.array(z.object({name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:z.number().int().min(0).max(5)})).max(150)
+})
+export type Layout=z.infer<typeof layoutSchema>
 export const planSchema=z.object({
+ layout:layoutSchema.optional(),
  lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),
  items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),
  reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),health:z.boolean(),
@@ -76,17 +86,38 @@ export function occurs(i:Item,d:string){
  case 'Daily':return true
  case 'Weekly':return new Date(i.date+'T12:00').getDay()===new Date(d+'T12:00').getDay()
  case 'Weekdays':return ![0,6].includes(new Date(d+'T12:00').getDay())
- case 'Monthly':return d.slice(8)===i.date.slice(8)
+ case 'Monthly':return d.slice(8)===i.date.slice(8)||!!i.bill&&d.slice(8)<i.date.slice(8)&&shift(d,1).slice(8)==='01'
  }
 }
 export const done=(i:Item,d:string)=>i.checks.includes(i.repeat==='Once'?i.date:d)
 export function onDay(p:Plan,d:string){return p.items.filter(i=>scheduled(i)&&occurs(i,d)).sort((a,b)=>(a.time||'z').localeCompare(b.time||'z')||rank(a)-rank(b))}
 export const rank=(i:Item)=>['High','Medium','Low'].indexOf(i.priority)
+export const monthStart=(d:string)=>d.slice(0,8)+'01'
+export function moveMonth(d:string,n:number){
+ const dt=new Date(monthStart(d)+'T12:00')
+ dt.setMonth(dt.getMonth()+n)
+ return dateKey(dt)
+}
+export function billsInMonth(p:Plan,d=dateKey()){
+ const first=monthStart(d),stop=moveMonth(d,1)
+ const rows:{item:Item,date:string,paid:boolean}[]=[]
+ for(const item of p.items){
+  if(!item.bill||item.date>=stop||item.end&&item.end<first)continue
+  for(let day=first;day<stop;day=shift(day,1)){
+   if(occurs(item,day))rows.push({item,date:day,paid:done(item,day)})
+  }
+ }
+ return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.item.title.localeCompare(b.item.title))
+}
 export function report(p:Plan,d=dateKey()){
- const spent=p.items.filter(i=>i.kind==='Expense'&&i.date.startsWith(d.slice(0,7))).reduce((a,b)=>a+b.value,0)
- const outgoings=Math.max(p.costs+spent,p.estimate||0)
+ const spent=p.items.filter(i=>i.kind==='Expense'&&!i.bill&&i.date.startsWith(d.slice(0,7))).reduce((a,b)=>a+b.value,0)
+ const bills=billsInMonth(p,d)
+ const billed=bills.reduce((a,b)=>a+b.item.value,0)
+ const unpaid=bills.reduce((a,b)=>a+(b.paid?0:b.item.value),0)
+ const recorded=p.costs+billed+spent
+ const outgoings=Math.max(recorded,p.estimate||0)
  const free=p.income-p.reserve-outgoings
- return {spent,free,outgoings}
+ return {spent,free,outgoings,billed,unpaid,recorded,bills}
 }
 // Boundaries are inclusive for the start, exclusive for the end. The buffer
 // belongs to the appointment, so a session can finish exactly at its edge.
@@ -124,7 +155,7 @@ export function fit(p:Plan,d:string,start=540,finish=1260){
 }
 export function nextAlerts(p:Plan,now=Date.now(),limit=60){
  const out:{id:string,at:number,kind:Kind,title:string}[]=[]
- const active=p.items.filter(i=>i.remind&&scheduled(i)&&i.time)
+ const active=p.items.filter(i=>i.remind&&(scheduled(i)||i.bill)&&i.time)
  if(!active.length)return out
  const day=dateKey(new Date(now))
  for(let n=0;n<=90&&out.length<limit;n++){
@@ -132,16 +163,20 @@ export function nextAlerts(p:Plan,now=Date.now(),limit=60){
   for(const i of active){
    if(!occurs(i,d)||done(i,d))continue
    const at=new Date(d+'T'+i.time).getTime()
-   if(at>now)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.private||i.kind==='Medication'?'Private reminder':i.title})
+   if(at>now)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.bill?'Bill due in Taskify':i.private||i.kind==='Medication'?'Private reminder':i.title})
   }
  }
  return out.sort((a,b)=>a.at-b.at).slice(0,limit)
 }
 const compact=(v:string)=>v.replace(/[-:]/g,'')
+export function finishAt(date:string,time:string,duration:number){
+ const end=new Date(new Date(date+'T'+time+':00').getTime()+duration*60000)
+ return {date:dateKey(end),time:pad(end.getHours())+':'+pad(end.getMinutes())}
+}
 export function eventData(i:Item){
  const start=i.date+'T'+(i.time||'09:00')+':00'
- const end=new Date(new Date(start).getTime()+i.duration*60000)
- const stop=dateKey(end)+'T'+pad(end.getHours())+':'+pad(end.getMinutes())+':00'
+ const end=finishAt(i.date,i.time||'09:00',i.duration)
+ const stop=end.date+'T'+end.time+':00'
  const rules={Once:'',Daily:'FREQ=DAILY',Weekly:'FREQ=WEEKLY',Weekdays:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',Monthly:'FREQ=MONTHLY'}
  const rule=rules[i.repeat]
  return {title:i.private||i.kind==='Medication'?'Private reminder':i.title,start,stop,rrule:rule&&'RRULE:'+rule+(i.end?';UNTIL='+compact(i.end)+'T235959':'')}

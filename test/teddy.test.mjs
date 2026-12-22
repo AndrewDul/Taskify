@@ -59,3 +59,9 @@ test('the animated face blinks on the visor without changing the original plush 
  }
  assert.deepEqual(Buffer.from(texture),original)
 })
+test('Tasky closes both eyes to sleep, checks the clock and raises a paw when puzzled',()=>{
+ assert.equal(pose('sleep',1).blink,1)
+ assert.ok(pose('clock',1.4).gazeY>6)
+ assert.ok(pose('puzzled',.7).paw>1)
+ assert.equal(pose('idle',1).paw,0)
+})
