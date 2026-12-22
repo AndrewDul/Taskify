@@ -1,6 +1,7 @@
 import {clean,sensitiveText} from './memory.ts'
 import {knowledge} from './knowledge.ts'
 import {dateKey,done,freeSlots,minutes,onDay,shift,type Item,type Plan} from './planner.ts'
+import {conversationOnly,spokenHours} from './polish.ts'
 import {repairInput} from './languages.ts'
 import {dueDate} from './organiser.ts'
 import {overlaps} from './schedule.ts'
@@ -13,7 +14,7 @@ export function calendarTurn(raw:string,p:Plan,previous?:Thread,now=new Date()){
  const today=dateKey(now)
  const next=/^(?:co (?:jest dalej|dalej|mam teraz|jest nastepne)|what(?:'s| is) next)(?: dzis(?:iaj)?| today| jutro| tomorrow)?$/.test(s)
  const gap=/^(?:kiedy (?:mam|znajde) (?:czas|wolne|\d+ min)|znajdz (?:mi )?(?:okienko|wolne)|when (?:am i free|do i have (?:time|a gap|\d+ min))|find (?:me )?a gap)/.test(s)
- const agenda=/^(?:co mam (?:w planie |zaplanowane )?(?:na )?(?:dzis(?:iaj)?|jutro|pojutrze)|what (?:is on my agenda|do i have) (?:today|tomorrow))$/.test(s)
+ const agenda=/^(?:(?:co mnie czeka|jak wyglada (?:moj )?plan na|pokaz mi plan na|co mam do zrobienia|co mam zaplanowane na) (?:dzis(?:iaj)?|jutro|pojutrze)|co mam (?:w planie |zaplanowane )?(?:na )?(?:dzis(?:iaj)?|jutro|pojutrze)|what (?:is on my agenda|do i have) (?:today|tomorrow))$/.test(s)
  const later=previous&&/^(?:a potem|co potem|a pozniej|cos pozniej|and then|what after that|later)$/.test(s)
  const another=previous&&/^(?:a |a moze |and |what about |how about )?(?:jutro|pojutrze|dzis(?:iaj)?|tomorrow|today|day after tomorrow|\d+ min\w*)$/.test(s)
  if(!next&&!gap&&!agenda&&!later&&!another)return
@@ -71,7 +72,7 @@ function normalise(part:string,pl:boolean){
   .replace(/^(?:si[eę] (?:po)?uczy[cć]|(?:po)?uczy[cć] si[eę]|pouczy[cć]) /iu,'naukę ')
   .replace(/^(?:zaplanowa[cć]|wpisa[cć]|dorzuci[cć]|schedule|add) /iu,pl?'Dodaj ':'Add ')
  if(!command.test(clean(text)))text=(pl?'Dodaj ':'Add ')+text
- return spokenTime(text+(when?' '+when[1]:''))
+ return spokenTime(spokenHours(text+(when?' '+when[1]:'')))
 }
 const compatible=(item:Item)=>!item.private&&item.repeat==='Once'&&['Task','Study','Event','Alarm'].includes(item.kind)
 const simple=(draft:Change)=>draft.items?.length&&draft.items.every(compatible)&&Object.keys(draft).every(k=>['items','groups','memory'].includes(k))
@@ -126,7 +127,7 @@ export function requestTurn(input:string,p:Plan,now=new Date(),draft?:Change,pen
  if(pending){
   if(/^(?:nie|anuluj|stop|cancel|no)$/.test(s))return stop(t('Nic nie zapisuję.','Nothing saved.'))
   const index=ordinal(s)
-  const time=pending.choices?.[index]||s.replace(/^(?:o |at |jednak |actually )/,'')
+  const time=pending.choices?.[index]||spokenHours(s.replace(/^(?:jednak |actually )/,'')).replace(/^(?:o |at )/,'')
   if(!/^(?:[01]?\d|2[0-3])(?::[0-5]\d)?$/.test(time))
    return {pl,missing:pending,choices:pending.choices,text:t('Podaj godzinę albo napisz „anuluj”.','Give a time or say “cancel”.')}
   parts=pending.parts.slice()
@@ -138,6 +139,7 @@ export function requestTurn(input:string,p:Plan,now=new Date(),draft?:Change,pen
   if(draft&&!append)return draftEdit(raw,p,now,draft,pl)
   const value=append?raw.slice(s.match(/^(?:i jeszcze|a jeszcze|dorzuc|dopisz|dodaj jeszcze|and also|also add) /)?.[0].length||4):raw
   const start=clean(value).replace(/^(?:jutro|pojutrze|dzis(?:iaj)?|tomorrow|today|day after tomorrow)[, ]+/,'')
+  if(conversationOnly.test(start))return
   const loose=casual.test(start)
   if(/^(?:musze skonczyc|i need to complete|i want to finish|chcialbym (?:pojechac|poleciec))\b/.test(start)&&!sequence.test(value))return
   if(!append&&!command.test(start)&&!loose)return

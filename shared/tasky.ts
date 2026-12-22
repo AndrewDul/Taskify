@@ -1,3 +1,4 @@
+import {conversationOnly} from './polish.ts'
 import {recordChoice} from './choices.ts'
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
@@ -94,7 +95,7 @@ function newItem(line:string,p:Plan,today:string,group:string,pl:boolean):Item|s
  if(kind==='Expense'||kind==='Shopping'&&/£|gbp/i.test(line))i.value=amount(line.replace(/\d{4}-\d\d-\d\d|\d+:\d\d/g,''))
  if(timed)line=timing.text.trim()
  i.title=line.replace(/^(?:tasky[ ,!]+|please |proszę |prosz[eę] |przypomnij (?:mi )?(?:o )?|ustaw |dodaj (?:mi )?|zaplanuj |utw[oó]rz |stw[oó]rz |add (?:a )?|create (?:a )?|set (?:an? )?|remind me (?:to )?|schedule |zadanie[ :]*|task[ :]*|event[ :]*|jutro |dzisiaj |tomorrow |today |codziennie |daily |wyd[aą]łem |wydalem |spent )+/i,'').replace(/(?:^|\s)(?:(?:o|na|at) +\d{1,2}(?:[:.]\d\d)?\s*(?:am|pm)?|\d\d?:\d\d(?:\s*[ap]m)?|\d{1,2}\s*[ap]m|codziennie|daily|(?:na )?(?:jutro|pojutrze|dzi[sś](?:iaj)?)|day after tomorrow|tomorrow|today|every day|pilne|urgent)(?=\s|$|[,.!?])/gi,' ').replace(/(?:do listy zakup[oó]w|do zakup[oó]w|to (?:the |my )?shopping list)/ig,'').replace(/^[, :.-]+|[, .]+$/g,'').trim().replace(/\s+/g,' ').slice(0,160)
- i.title=i.title.replace(/\b(?:(?:niski|wysoki|średni|sredni) priorytet|priorytet (?:niski|wysoki|średni|sredni)|(?:low|medium|high) priority)\b/gi,'').trim().replace(/\s+/g,' ')
+ i.title=i.title.replace(/(?:^|\s)(?:w(?:e)? (?:poniedzia[łl]ek|wtorek|[śs]rod[eę]|czwartek|pi[aą]tek|sobot[eę]|niedziel[eę]))(?=\s|$)/giu,' ').replace(/\b(?:(?:niski|wysoki|średni|sredni) priorytet|priorytet (?:niski|wysoki|średni|sredni)|(?:low|medium|high) priority)\b/gi,'').trim().replace(/\s+/g,' ')
  if(kind==='Study'){
   i.title=i.title.replace(/^nauk[ęea](?=\s|$)/i,'Nauka')
   if(!timing.duration)i.duration=savedLength(p,i.title.replace(/^(?:nauka|study|learning|learn)\s+/i,''))??i.duration
@@ -255,6 +256,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   if(items.length&&single)return answer(t('Zacznijmy od jednego priorytetu.','Let’s start with one priority.'),{items})
   return items.length?answer(t('Proponuję wolne godziny według priorytetów. Zatwierdzić?','I found free slots in priority order. Apply this plan?'),{items}):answer(t('Brak zadań do rozłożenia lub wolnych godzin przed 21:00.','No unscheduled tasks fit before 9 pm.'))
  }
+ if(conversationOnly.test(s))return null
  const groupMatch=raw.match(/^(?:utw[oó]rz|stw[oó]rz|za[lł][oó][zż]|dodaj|add|create|make)\s+(?:mi |a )?(?:now[aąe] |new )?(?:grup[eęa]|group|project|projekt)\s+([^,:;]+?)(?:\s+(?:i dodaj|and add|z zadaniami|with tasks?)\s*|[,;:]\s*|$)(.*)$/i)
  const destination=raw.match(/\s+(?:do grupy|to (?:the )?group)\s+([^,;]+)$/i)
  const requested=groupMatch?.[1].trim().slice(0,42)||destination?.[1].trim().slice(0,42)||''

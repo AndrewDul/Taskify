@@ -115,11 +115,11 @@ export function social(q:string,p:Plan):PersonalReply|undefined{
  }
  const style=chatStyle(p)
  const short=style==='direct'||hasRule(p.memory,'brief')
- if(/^(?:co u ciebie|jak sie masz|jak tam|how are you|what.s up)$/.test(s))
+ if(/^(?:co u ciebie|jak sie masz|jak tam(?: u ciebie)?|co slychac(?: u ciebie)?|jak ci mija dzien|how are you|what.s up)$/.test(s))
   return {pl,text:short?t('Jestem gotowy. Co robimy?','Ready. What’s next?'):style==='warm'?t('Miś na posterunku! Jak Ci mija dzień?','Bear on duty! How’s your day going?'):t('Jestem tutaj. Jak Ci mija dzień?','I’m here. How’s your day going?'),support:{pl,mode:'listen'}}
- if(/^(?:dzieki|dziekuje|wielkie dzieki|super dzieki|dzieki za pomoc|thanks|thanks a lot|thank you)$/.test(s))
+ if(/^(?:dzieki|dziekuje|dziekuje ci|wielkie dzieki|super[,]? dzieki|dzieki za pomoc|bardzo dziekuje|thanks|thanks a lot|thank you)$/.test(s))
   return {pl,text:short?t('Proszę.','Of course.'):style==='warm'?t('Do usług! Trzymam za Ciebie łapki.','Any time. Paws crossed for you!'):t('Nie ma sprawy.','You’re welcome.')}
- if(/^(?:chce (?:tylko |po prostu )?pogadac|pogadajmy|mozemy pogadac|po prostu posluchaj|wysluchaj mnie|nie chce rad|can we talk|i (?:just )?want to talk|just listen|let.s talk)$/.test(s))
+ if(/^(?:(?:chce|chcialbym|chcialabym|musze|potrzebuje|mozemy|moze) (?:tylko |po prostu |chwile |troche )?(?:pogadac|porozmawiac|sie wygadac)|pogadajmy(?: chwile)?|po prostu posluchaj|wysluchaj mnie|nie chce rad|can we talk|i (?:just )?want to talk|just listen|let.s talk)$/.test(s))
   return {pl,reaction:'listening',support:{pl,mode:'listen'},text:short?t('Słucham.','I’m listening.'):t('Słucham. Co Ci chodzi po głowie?','I’m listening. What’s on your mind?')}
  if(/^(?:udalo mi sie|dalem rade|dalam rade|w koncu mi wyszlo|mam dobra wiadomosc|zdal[ae]m egzamin|i did it|i passed|i finally managed|we did it)\b/.test(s)&&!/\b(?:nie|not|but|ale|dodaj|add|remind|przypomnij)\b/.test(s))
   return {pl,reaction:style==='direct'?undefined:'cheer',text:short?t('Gratulacje.','Congratulations.'):style==='warm'?t('Brawo! Przybijam łapkę. Co najbardziej Ci pomogło?','High paw! What helped you the most?'):t('Gratulacje! Co najbardziej Ci pomogło?','Well done! What helped the most?'),

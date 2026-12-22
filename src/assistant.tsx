@@ -242,8 +242,8 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   wait(false)
  }
  async function run(value:string,shortcut=false){
-  const input=value.trim();if(!input||busy)return
-  const q=missing||routine||reviewState||support||pick||dialog||follow?input:repairInput(conversationalInput(input))
+  const input=value.trim().normalize('NFC');if(!input||busy)return
+  const q=missing||routine||reviewState||pick||dialog||follow?input:repairInput(conversationalInput(input))
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
@@ -254,6 +254,8 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const leaveSupport=support&&/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q))
+  if(leaveSupport)setSupport(undefined)
   const lastEntity=entity.current
   entity.current=undefined
   const thread=calendar.current
@@ -261,7 +263,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   const previous=previousNote.current
   previousNote.current=undefined
   if(missing&&shortcut){notify(missing.pl?'Najpierw podaj godzinę lub anuluj.':'Choose a time or cancel first.');return}
-  if(!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing&&!confirm&&!shortcut){
+  if(!dialog&&!follow&&!pick&&!routine&&!reviewState&&(!support||leaveSupport)&&!editing&&!confirm&&!shortcut){
    if((proposal||missing)&&snapshot.current!==p){
     setMissing(undefined);suggest(undefined);offer(undefined)
     add(polish?'Plan się zmienił. Powtórz proszę prośbę.':'Your plan changed. Please ask again.',false,true,'warning');return
@@ -279,7 +281,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
    const turn=requestTurn(q,p,new Date(),proposal,missing)
    if(turn){puzzle(!!turn.missing);setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
   }
-  if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing){
+  if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&(!support||leaveSupport)&&!editing){
    const smallTalk=social(q,p)
    if(smallTalk){
     setSupport(smallTalk.support);react(smallTalk.reaction);add(input,true,true);present(smallTalk,smallTalk.pl);return
@@ -288,7 +290,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
    if(plan){add(input,true,true);present(plan,locale.code==='pl-PL'||/zaplanuj|uloz|rozloz|rozplanuj/.test(clean(q)));return}
    const answer=calendarTurn(q,p,thread)
    if(answer){calendar.current=answer.thread;add(input,true,true);present(answer,answer.pl);return}
-   const link=relationTurn(input,p,lastEntity)
+   const link=relationTurn(q+(input.endsWith('?')&&!q.endsWith('?')?'?':''),p,lastEntity)
    if(link){
     entity.current=link.reference;previousNote.current=link.note
     add(input,true,true);present(link,link.pl);return

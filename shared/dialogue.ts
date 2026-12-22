@@ -1,3 +1,4 @@
+import {polishInput} from './polish.ts'
 import {clock,dateKey,done,minutes,occurs,shift,type Item,type Plan} from './planner.ts'
 import {clean,sensitiveText} from './memory.ts'
 import {dueDate} from './organiser.ts'
@@ -5,14 +6,12 @@ import {overlaps} from './schedule.ts'
 import {talk,type Reply,type Change} from './tasky.ts'
 
 export function conversationalInput(raw:string){
- return raw.trim().replace(/^(?:(?:hej|cze[śs][ćc]|s[łl]uchaj|prosz[eę]|tasky|hey|please|okay|ok|wiesz co)[, !]+)+(?=.)/iu,'')
-  .replace(/^(?:czy )?(?:mo[zż]esz|m[oó]g[łl]by[sś]|dasz rad[eę]) (?:mi |prosz[eę] )?(doda[cć]|zaplanowa[cć]|prze[łl]o[zż]y[cć]|przesun[aą][ćc]|otworzy[cć]|ustawi[cć]|pokaza[cć]|przypomnie[cć]|zapami[eę]ta[cć]|usun[aą][ćc]) /iu,
-   (_,verb:string)=>({dodac:'Dodaj',zaplanowac:'Zaplanuj',przelozyc:'Przełóż',przesunac:'Przesuń',otworzyc:'Otwórz',ustawic:'Ustaw',pokazac:'Pokaż',przypomniec:'Przypomnij',zapamietac:'Zapamiętaj',usunac:'Usuń'}[clean(verb)]||verb)+' ')
+ return polishInput(raw.trim().replace(/^(?:(?:hej|cze[śs][ćc]|s[łl]uchaj|prosz[eę]|tasky|hey|please|okay|ok|wiesz co)[, !]+)+(?=.)/iu,'')
   .replace(/^(?:can|could|would) you (?:please )?(?=add |schedule |move |delete |open |set |show |remind |remember )/i,'')
   .replace(/^(?:dodasz|zapiszesz) mi /iu,'Dodaj ').replace(/^(?:mam do zrobienia|musz[eę] zrobi[cć]) /iu,'Dodaj zadanie ')
   .replace(/^(?:chcia[łl]bym|chcia[łl]abym|chc[eę]) (?:si[eę] uczy[cć]|uczy[cć] si[eę]) /iu,'Dodaj naukę ')
   .replace(/^(?:i want to|i need to|i'd like to) study /i,'Add study ')
-  .replace(/[, ]+(?:prosz[eę]|please)[?!.]?$/iu,'').replace(/\?$/,'')
+  .replace(/[, ]+(?:prosz[eę]|please)[?!.]?$/iu,'').replace(/\?$/,''))
 }
 
 type Op='remove'|'finish'|'reopen'|'move'|'rename'|'priority'|'group'|'alert'|'silent'|'edit'

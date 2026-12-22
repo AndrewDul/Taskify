@@ -24,6 +24,8 @@ The planner includes adjacent days when checking availability. Appointments can 
 
 New alerts need a future occurrence. Historical reminders already stored can remain while other entries change. The account server checks changes against the saved revision and recalculates device schedules. Alerts due at the same time have distinct notification tags. Delivery still depends on browser permissions and the device.
 
+Polish commands accept accents, missing accents and mixed spelling. Only command matching folds letters. Original names and titles retain their spelling. The parser handles spoken hour ranges, fractional hours and dates before study requests. Questions asking for a suggestion stay in conversation. A recognised change still needs approval.
+
 ## Chat feedback
 
 For a single timed activity, the local parser removes the date, reads a compound duration and resolves the start and end on the requested day. It keeps the rest of the title, including subject numbers. Explicit ranges and lengths must agree. An afternoon or evening start followed by a morning finish crosses midnight. Equal or ambiguous reverse times require clarification. A duration without a start stays untimed. Tasky checks these commands before asking an optional model. Requests for multiple blocks with breaks still use the scheduling window.
