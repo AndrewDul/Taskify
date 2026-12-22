@@ -29,6 +29,7 @@ import {dueCheck,logCheck} from '../shared/wellbeing'
 import {Briefing,CheckIn,NextStep} from './briefing'
 import {Drafts} from './drafts'
 import {Teddy} from './mascot'
+import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
 import {itemIssue} from '../shared/schedule'
@@ -75,6 +76,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
+ const planning=useRef<ReturnType<typeof planningTurn>>(undefined)
  const live=useRef(p)
  live.current=p
  const recallThread=useRef<RecallThread|undefined>(undefined)
@@ -269,7 +271,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   }
   if(proposal.grantHealth){
    if(proposal.items?.some(i=>!i.remind)){add(polish?'Włącz przypomnienie w szkicu.':'Enable the reminder in your draft.',false,true);return}
-   if(!p.health&&!await confirmAction((polish?'Zgadzasz się na zapis prywatnego harmonogramu i etykiety? Zgodę możesz wycofać w Settings. ':'Store the private schedule and label? You can withdraw consent in Settings. ')+
+   if(!p.health&&!await confirmAction((polish?'Zgadzasz się na zapis prywatnego harmonogramu i etykiety? Zgodę możesz wycofać w Ustawieniach. ':'Store the private schedule and label? You can withdraw consent in Settings. ')+
     (signed?(polish?'Dane zapiszę na Twoim koncie.':'Saved in your local account.'):(polish?'Dane gościa są w tej przeglądarce bez szyfrowania.':'Guest storage is unencrypted in this browser.')),polish?'Zgadzam się':'I agree',polish?'Anuluj':'Cancel')){
     offer(undefined);add(polish?'Nie zapisuję przypomnień.':'Reminders discarded.',false,true);return
    }
@@ -277,6 +279,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){
+   planning.current=undefined
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
    const saved=proposal.history!==undefined?(proposal.history?(polish?'Historia pamięci włączona.':'Memory history enabled.'):(polish?'Poprzednie wersje usunięte.':'Older versions erased.')):proposal.forget&&proposal.memory?(polish?'Notatka poprawiona.':'Note updated.'):proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
@@ -292,6 +295,10 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  }
  async function run(value:string,shortcut=false){
   const input=value.trim().normalize('NFC');if(!input||busy||committing.current)return
+  if(input.length>chatLimit){
+   notify(lang.code==='pl-PL'?'Wiadomość przekracza 16 000 znaków. Podziel ją na części.':'This message exceeds 16,000 characters. Please split it up.')
+   return
+  }
   if(editing&&!shortcut){
    notify(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.')
    return
@@ -347,6 +354,21 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const pendingPlan=planning.current?.pending
+  planning.current=undefined
+  if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||pendingPlan)){
+   const result=planningTurn(input,p,new Date(),pulse,pendingPlan)
+   if(result){
+    planning.current=result
+    setSupport(undefined);recallThread.current=undefined;calendar.current=undefined;entity.current=undefined
+    previousNote.current=undefined;localTurns.current=[]
+    add(input,true,true);present(result,result.pl);return
+   }
+   if(input.length>900){
+    const polishInput=locale.code==='pl-PL'
+    add(input,true,true);present({text:polishInput?'Nie potrafię jeszcze bezpiecznie rozdzielić wszystkich spraw. Które zadania są na jutro, a które na kolejne dni?':'I could not reliably separate all the details. Which tasks are for tomorrow and which are for later days?'},polishInput);return
+   }
+  }
   const lastRecall=recallThread.current
   const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(
    (clarification?clarifyRelative(phrase,p,clarification):undefined)??outreachTurn(phrase,p)??dayReview(phrase,p,new Date(),pulse)??
@@ -601,6 +623,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  planning.current=undefined
   if(editing||busy){notify(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.');return}
   recallThread.current=undefined
   relativeChoice.current=undefined
@@ -615,6 +638,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   notify(pl?'Czat wyczyszczony. Zapisane notatki i plany pozostały bez zmian.':'Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
+  planning.current=undefined
   setMissing(undefined)
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
@@ -717,7 +741,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
       </div>
      </div>
      <form className="ask" onSubmit={e=>{e.preventDefault();void run(prompt)}}>
-      <textarea ref={area} aria-label="Ask Tasky" rows={1} maxLength={900} value={prompt}
+      <textarea ref={area} aria-label="Ask Tasky" rows={1} value={prompt}
        onFocus={()=>setDayOpen(false)} onClick={()=>setDayOpen(false)}
        onChange={e=>set(e.target.value)}
        onKeyDown={e=>{

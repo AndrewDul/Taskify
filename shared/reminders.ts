@@ -116,13 +116,13 @@ export function deviceAlerts(p:Plan,now=Date.now()){
 
 export function reminderHelp(items:Item[],pl:boolean,native:string,mobile:boolean,standalone:boolean,push:boolean,email:'off'|'available'|'enabled'='off'){
  const t=(a:string,b:string)=>pl?a:b
- const times=items.filter(i=>i.remind&&i.time).map(i=>i.time+' · '+i.date+' · '+i.repeat).join(', ')
+ const times=items.filter(i=>i.remind&&i.time).map(i=>i.time+' · '+i.date+' · '+(pl?({Once:'jednorazowo',Daily:'codziennie',Weekly:'co tydzień',Weekdays:'w dni robocze',Monthly:'co miesiąc'})[i.repeat]:i.repeat)).join(', ')
  if(!times)return ''
- const delivery=native?native+t(' · W Settings włącz alerty i zezwól na alarmy. Gdy system nie obsługuje budzika, możliwe jest tylko powiadomienie. Otwieraj Taskify regularnie, aby odświeżyć harmonogram.',' · Enable alerts and alarm permissions in Settings. Unsupported alarms may fall back to notifications. Open Taskify regularly to refresh them.'):
+ const delivery=native?native+t(' · W Ustawieniach włącz alerty i zezwól na alarmy. Gdy system nie obsługuje budzika, możliwe jest tylko powiadomienie. Otwieraj Taskify regularnie, aby odświeżyć harmonogram.',' · Enable alerts and alarm permissions in Settings. Unsupported alarms may fall back to notifications. Open Taskify regularly to refresh them.'):
   standalone?t('W pliku offline przypomnienia działają tylko w otwartej aplikacji.','The offline file needs to stay open.'):
   push?t('Push wymaga działającego serwera i uprawnień do powiadomień.','Push needs a running server and notification permission.'):
-  t('Zostaw Taskify otwarte. W Settings możesz włączyć powiadomienia. Push w tle wymaga konta, zgody i działającego serwera.','Keep Taskify open. Enable notifications in Settings. Background push needs an account, permission and a running server.')
+  t('Zostaw Taskify otwarte. Powiadomienia w tle wymagają konta, zgody i serwera.','Keep Taskify open. Enable notifications in Settings. Background push needs an account, permission and a running server.')
  return times+'. '+delivery+' '+(!native?t('Przeglądarka nie ustawia budzika systemowego. ','The browser cannot set a system alarm. '):'')+
-  (email==='enabled'?t('Włączono ogólne przypomnienia e-mail. ','Generic reminder emails are on. '):email==='available'?t('E-mail włączysz w Settings. ','Enable email in Settings. '):t('E-mail jest niedostępny. ','Email is unavailable. '))+(mobile||native?t('Na telefonie','On your phone'):t('Dla ważnych terminów na telefonie','For important reminders on your phone'))+
-  t(' sprawdź Zegar → Budzik → +. Ustaw podane godziny i powtarzanie, zapisz i sprawdź, czy alarm jest włączony.',' check Clock → Alarm → +. Enter the times and repeat settings, save and verify the alarm is on.')
+  (email==='enabled'?t('Włączono ogólne przypomnienia e-mail. ','Generic reminder emails are on. '):email==='available'?t('E-mail włączysz w Ustawieniach. ','Enable email in Settings. '):t('E-mail jest niedostępny. ','Email is unavailable. '))+(mobile||native?t('Na telefonie','On your phone'):t('Na telefonie','For important reminders on your phone'))+
+  t(' sprawdź Zegar → Budzik → +. Ustaw powtarzanie i sprawdź alarm.',' check Clock → Alarm → +. Enter the times and repeat settings, save and verify the alarm is on.')
 }

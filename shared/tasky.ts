@@ -1,3 +1,4 @@
+import {planningTurn} from './planning-turn.ts'
 import {conversationOnly} from './polish.ts'
 import {recordChoice} from './choices.ts'
 import {overlaps} from './schedule.ts'
@@ -147,6 +148,8 @@ export function studyWindow(line:string,p:Plan,now=new Date()):Reply|null{
 export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Question):Reply|null{
  if(!follow){
   if(!dialog){
+   const plan=planningTurn(line,p,now)
+   if(plan)return plan
    line=repairInput(line)
    const lang=detectLanguage(line)
    const energy=fatigue(line,lang)
@@ -188,7 +191,8 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   if(memory.length>300)return answer(t('Podziel to na krótsze notatki, po maksymalnie 300 znaków.','Split this into shorter notes of up to 300 characters each.'))
   return answer(t('Zapamiętać tę informację?', 'Remember this preference?'),{memory})
  }
- if(/(zarab|salary|income|earn |motor|save for|oszczedz|buy a |kupic)/.test(s)&&!/stac|can i afford/.test(s)){
+ const purchase=/\b(?:stac (?:mnie|nas)|(?:mnie|nas) stac|afford)\b/.test(s)
+ if(/\b(?:zarab\w*|salary|income|earn|motor|save for|oszczedz\w*|buy a|kupic)\b/.test(s)&&!purchase){
   const read=(re:RegExp)=>{const a=s.match(re);return a?amount(a[1]):0}
   const inc=read(/(?:zarab\w*|income|salary|earn)\D{0,14}([\d.,]+)/)||budgetAt(p,today).income
   const costs=read(/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}([\d.,]+)/)
@@ -214,8 +218,13 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const goal={...blank('Goal',targetDate),title:/bike|motor/.test(s)?'Motorcycle':'Savings goal',value:target,saved}
   return answer(t(`Przy tych założeniach możesz odkładać ${gbp(free)} miesięcznie. Do celu pozostało ${months} mies. Zapisać cel i miesięczny budżet?`,`At ${gbp(free)} per month you would need ${months} months. Save this goal and monthly budget?`),{items:[{...goal,notes:gbp(free)+' / month · '+months+' months'}],budgetDate:today,budget:{income:inc,reserve,estimate:costs}})
  }
- if(/spending|spend this|how much|ile wyd|wydatki|stac|afford|budget review|moje finanse/.test(s)){
-  const r=report(p,today), price=/stac|afford/.test(s)?amount(s):0
+ if(purchase||/\b(?:spending|spend this|how much (?:money|did i spend|have i spent|is left)|ile wyd\w*|wydatki|budget review|moje finanse)\b/.test(s)){
+  const r=report(p,today)
+  // Only a price in a purchase phrase or currency is a monetary amount.
+  const numeric=s.replace(/\b\d{4}-\d\d-\d\d\b|\b\d{1,2}[:./]\d\d(?:[./]\d{4})?\b|\b\d+\s*(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia|january|february|march|april|may|june|july|august|september|october|november|december|min\w*|godzin\w*|hours?|dni|days?|am|pm)\b/g,' ')
+  const quoted=numeric.match(/(?:£|gbp\s*)\s*\d+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?\s*(?:gbp|pounds?|funt\w*)\b/)??numeric.match(/\b(?:za|for|afford|stac na|stac mnie na)\s+\d+(?:[.,]\d{1,2})?/)
+  if(purchase&&!quoted)return answer(t('Ile kosztuje ten zakup w funtach?','How much does it cost in pounds?'),undefined,raw+t(' za ',' for '))
+  const price=purchase?amount(quoted![0]):0
   if(brief&&!price)return answer([t('Wydano ','Spent ')+gbp(r.spent),budgetAt(p,today).income?t('Pozostało ','Remaining ')+gbp(r.free):''].filter(Boolean).join(' · '))
   return answer(t(`Wydatki w tym miesiącu: ${gbp(r.spent)}. ${budgetAt(p,today).income?'Po uwzględnieniu budżetu i rezerwy pozostaje '+gbp(r.free)+(price?', po zakupie '+gbp(r.free-price):'')+'.':'Ustaw dochód w Finansach.'} Obliczenia dotyczą tylko zapisanych danych.`,`You logged ${gbp(r.spent)} this month. ${budgetAt(p,today).income?'After budgeted costs and your reserve: '+gbp(r.free)+(price?'. After this purchase: '+gbp(r.free-price):'')+'.':'Set your income in Finance.'} Based on recorded figures only.`))
  }
