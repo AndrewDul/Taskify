@@ -1,0 +1,38 @@
+# How Taskify works
+
+Taskify has three parts. React renders the planner, a shared TypeScript library interprets requests and checks schedules, and a Node.js server manages local accounts. The browser can also run the standalone build without the account server.
+
+## From a request to a saved plan
+
+1. The [conversation view](../src/assistant.tsx) checks whether the user is answering a question or editing a draft. Local commands cover common tasks in English and Polish.
+2. The [organiser](../shared/organiser.ts) can ask for a missing date, suggest a first step or prepare a project. The [planner](../shared/planner.ts) checks calendar entries, recurring events and requested breaks.
+3. When an optional model is needed, the [context builder](../shared/tasky.ts) selects relevant notes, calendar entries and conversation lines. The model can propose changes. It has no direct write access to the database.
+4. Taskify checks the response structure, dates and scheduling conflicts. A private appointment can block a slot without its title going to the model. The user reviews the proposal before saving.
+5. The browser saves guest changes locally. For a signed-in user, the server checks the submitted revision. If another edit has already advanced that revision, the server rejects the stale save.
+
+## Where data lives
+
+**Guest workspace.** Plans and approved notes use local browser storage without additional encryption. Each browser origin has separate guest data. A different port can therefore show a different guest workspace.
+
+**Local account.** The [server](../server/main.mjs) uses SQLite. Plan contents and [notebook pages](../server/plan-store.mjs) are encrypted. Account details such as the registered email and usage counters are stored separately. Anyone with access to both the database and the local key can read encrypted plans. Protect the entire data folder.
+
+**Conversation.** The current tab keeps recent messages and selected earlier details. Clear chat leaves saved tasks, goals and approved notes in place. Review or delete those in Memory. The [memory guide](memory.md) explains corrections, opt-in learning, backups and the limits of retrieval.
+
+The local server listens on the loopback interface. A second device cannot reach it using its own localhost address. Production hosting and cross-device synchronisation remain on the [roadmap](../ROADMAP.md).
+
+## Optional AI connections
+
+- **Local commands** work immediately. They use the shared rules without contacting a model.
+- **Ollama** can run a supported Qwen model on the same computer. The [local adapter](../server/local-model.mjs) checks the installed model list. Select the local AI option in Settings once the model is available.
+- **Workers AI** uses GPT-OSS 120B through the [server adapter](../server/cloud.mjs). Use a paired Windows profile or configure the server environment with `CF_ACCOUNT`, `CF_TOKEN` and `CF_FREE_ONLY=yes`. The flag records operator intent. Check the provider plan and usage separately. Keep the token out of browser code, commits, screenshots and logs.
+
+Sign in and enable cloud AI in Settings to use the provider. Requests can include selected notes, project titles, appointment details and conversation excerpts. Filters may miss private information. Voice dictation can also use a service supplied by the browser.
+
+## Builds and verification
+
+- `npm start` builds the client and starts the local server. `npm run serve` starts a previously built client. Run `npm run build` after client changes.
+- `dist/` contains the browser build. `artifacts/Taskify.html` is the standalone planner. The Windows packaging script also includes the account server. Build outputs and private profiles are excluded from Git.
+- `npm test` exercises planning, account separation, memory, model validation and rendering. `npm run test:memory` checks a fictional long conversation locally.
+- `npm run test:live` and `npm run test:memory:live` send fictional requests to the configured provider. They consume provider allowance and are excluded from automatic checks.
+
+The browser is the primary interface. The separate Android and iPhone experiments in [mobile](../mobile/) need physical device verification. Calendar export, a browser reminder and a system alarm are different actions.

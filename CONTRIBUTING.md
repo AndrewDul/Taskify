@@ -1,6 +1,12 @@
 # Working on Taskify
 
-Start a branch for one user-facing change. If it depends on work under review, target that branch and state the dependency. Retarget to the default branch once the dependency lands.
+Taskify is a proprietary project by Andrzej Dul (DevDul). These instructions are for authorised development. See [LICENSE](LICENSE) for the terms that apply to the project.
+
+For a bug report, describe what you expected, what happened and how to reproduce it with sample data. Leave out accounts, conversations, private calendars, screenshots with personal information and credentials.
+
+## Review process
+
+Keep one user-facing change together. For work that depends on an open pull request, state the dependency. When reviewing a stack, check the dependent change first and run the checks again on the combined version.
 
 1. Describe the scenario and the expected behaviour. Use an issue when the decision or investigation needs discussion.
 2. Commit each working stage with its tests. Use a short, plain sentence in British English. Leave numbers, identifiers and generated labels out of commit messages.
@@ -8,7 +14,11 @@ Start a branch for one user-facing change. If it depends on work under review, t
 4. Run `npm test` and `npm run build`. For changes to model context, use synthetic examples and compare both answer quality and input size. Keep live calls opt-in.
 5. Review the staged files. Exclude local profiles, private data, logs, credentials and build output. Push the branch and open a pull request with results and limitations.
 
-Keep the default branch and the published demo separate from work in progress. Review each change before merging. Use real contributions and give co-authors credit only for work they actually did.
+Keep the published demo separate from work in progress. Review each change before merging.
+
+## Dependency licences
+
+When a bundled dependency changes, check its upstream licence, update the package list in [scripts/notices.mjs](scripts/notices.mjs) if necessary and run `npm run notices`. Review [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) alongside the lockfile. Check the browser build, the standalone file and any archive prepared for distribution.
 
 ## Automated checks
 

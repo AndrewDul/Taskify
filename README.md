@@ -1,49 +1,80 @@
-# Taskify by DevDul
+<p align="center">
+  <img src="public/mark.svg" width="68" alt="Taskify logo">
+</p>
 
-Taskify is a browser planner. Type a goal in English or Polish and Tasky helps turn it into a plan you can review. Tasks, recurring reminders, projects, calendar exports and spending are available without a language model.
+<h1 align="center">Taskify</h1>
 
-**Development preview.** The account server runs on your own computer. The older GitHub Pages demo does not run this server. Public hosting, production access controls and full phone testing are still outstanding.
+<p align="center">
+  A personal planner for the browser, built by <a href="https://github.com/AndrewDul">Andrzej Dul</a> under <strong>DevDul</strong>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml"><img src="https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml/badge.svg?branch=main" alt="Windows and Linux checks"></a>
+</p>
+
+<img align="right" src="public/tasky.png" width="128" alt="Tasky, the silver bear">
+
+Tell **Tasky** what you need to get done in English or Polish. It can fit work around appointments, break a goal into steps and remember how you prefer to plan. You can change a draft or cancel it before anything goes into your calendar.
+
+**Local preview** · Taskify runs in your browser with a server on your computer. The built-in planner works without an AI account. The older GitHub Pages demo does not include this version.
+
+<br clear="right">
+
+## An evening with a deadline
+
+You have a team meeting from 18:00 to 19:00 and a report to finish. You want a short break before and after the meeting.
+
+> Tomorrow, schedule two 45-minute work blocks for the report from 17:00 to 20:00 with a 15-minute buffer.
+
+![Example plan with report sessions at 17:00 and 19:15, a fixed meeting at 18:00 and two fifteen-minute breaks](docs/evening-plan.svg)
+
+Tasky offers both slots. Try “Change the second block to high priority” before selecting **Save plan**. The meeting stays where it is.
+
+## What Tasky remembers
+
+- **Your preferences.** Ask for shorter replies or one task at a time. Review the suggestion before saving it.
+- **Project decisions.** Save a deadline, clear the chat and ask about that project later. You can edit or forget the note in **Memory**.
+- **Planning patterns.** If you opt in, Tasky can notice when you tend to finish study sessions or which task you keep postponing. Try “Help me start” to find ten minutes for a first step.
+
+The planner also has a calendar, recurring reminders, shopping lists and a spending tracker. A wake-up reminder in a browser does not set the phone's system alarm.
 
 ## Run locally
 
-Use Node.js 24 with npm. From the project folder run
+These instructions are for the owner and authorised users. Use Node.js 24 and npm. From the project folder, run
 
 ```sh
 npm ci
 npm start
 ```
 
-Open [Taskify on this computer](http://127.0.0.1:4173/). Keep the terminal running. Use `npm run serve` to serve a build again. Rebuild after changing the client.
+Open [Taskify on this computer](http://127.0.0.1:4173/) and keep the terminal open. Start with the sample day or create an account in **Settings**. Guest data stays in that browser and does not transfer to a new account.
 
-1. Try the sample day or create a local account in Settings. Guest data belongs to this browser and origin. It does not move into an account when you sign in.
-2. Try “My goal is to finish my portfolio” or “Zaplanuj naukę ROS do piątku”. Review the draft, change a time, then confirm or discard.
-3. Open Memory to edit preferences, review goals or enable planning patterns. Clear chat leaves approved plans and notes in place.
+**Upgrading an existing installation?** Stop older servers and back up the entire private `.taskify/` folder before saving a plan. The new notebook format needs a matching version of the server. See [storage and upgrades](docs/memory.md#storage-and-upgrades).
 
-See [START-PL.txt](START-PL.txt) for the Windows launchers, Polish examples and phone setup. The standalone HTML build works without the account server. Native phone experiments live in `mobile/`. Saving a wake-up reminder in the browser does not set a system alarm.
+Windows users can also follow the [Polish setup guide](START-PL.txt).
 
 ## How it works
 
-- **Browser** · React and TypeScript in `src/`. The planner, conversation and memory controls share one plan.
-- **Planning** · `shared/` holds the validation rules, local commands, scheduling, preferences and checks on AI proposals.
-- **Server** · Node and SQLite in `server/`. The server binds to loopback. The default `.taskify/` folder contains account data and local keys. Keep it private. Anyone who can read the database and its key may read the plans.
-- **Optional AI** · Local commands work immediately. A local Ollama model and Cloudflare Workers AI (GPT-OSS 120B) are optional. For Workers AI set server-only environment variables `CF_ACCOUNT`, `CF_TOKEN` and `CF_FREE_ONLY=yes` or use a paired Windows profile. Keep credentials out of browser code and Git. Verify the provider plan first. The flag records your choice and cannot enforce provider billing.
-- **Cloud privacy** · Sign in and enable the cloud model in Settings to send prompts and selected planning context to Cloudflare. Filters can miss sensitive information. Keep private details out of AI conversations.
+React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. Optional connections to Ollama or Cloudflare Workers AI can help with less structured requests.
 
-## Verify a change
+Cloud AI is opt-in. When enabled, it sends your prompt and selected context to the provider. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
+
+## Checks and results
 
 ```sh
 npm test
+npm run test:memory
 npm run build
 ```
 
-The default suite uses temporary data and simulated provider replies. The build runs TypeScript, Vite and standalone packaging. With a configured provider, `npm run test:live` sends a fictional conversation using the provider allowance. It is separate from the default suite.
+[GitHub Actions](https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml) runs the offline checks on Windows and Linux. Live model tests are separate.
 
-## Tasky's memory
+In one [reproducible memory test](docs/memory.md#a-reproducible-check) with 164 messages and 60 calendar entries, the model received **1,384 input tokens instead of 3,379**. It recovered both the corrected deadline and the priority. The 59% reduction applies to that example.
 
-The [memory guide](docs/memory.md) covers design research, upgrading an existing account database, approved notes, opt-in learning and the measured token comparison. Stop older servers and back up the private data folder before upgrading. Older versions cannot read a migrated notebook.
+[Architecture](docs/architecture.md) · [Memory](docs/memory.md) · [Roadmap](ROADMAP.md) · [Change history](CHANGELOG.md) · [Development guide](CONTRIBUTING.md)
 
-Run `npm run test:memory` to check the long conversation offline. The optional `npm run test:memory:live` compares provider-reported input tokens and answers using fictional plans only.
+## Rights
 
-## Development
+Copyright © 2025–2026 Andrzej Dul (DevDul). All rights reserved.
 
-Work in reviewable stages. Each pull request should explain the user-visible change, include the relevant checks and describe anything still unverified. Keep deployment separate from review. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Taskify is proprietary. The source is public for inspection. Please read the [licence terms](LICENSE) before using the code, artwork or documentation. The [third-party notices](THIRD_PARTY_NOTICES.txt) cover bundled dependencies.
