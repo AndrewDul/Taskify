@@ -4,7 +4,8 @@ import {nextAlerts,dateKey,shift,empty,blank,planSchema} from '../shared/planner
 import {review,progressCommand,progress} from '../shared/coach.ts'
 import {approve,modelInput,talk} from '../shared/tasky.ts'
 import {balance,dueCheck,logCheck,support} from '../shared/wellbeing.ts'
-import {memorySearchReply,searchMemory,sessionLength,remember} from '../shared/memory.ts'
+import {recallAnswer,lookup} from '../shared/recall.ts'
+import {searchMemory,sessionLength,remember} from '../shared/memory.ts'
 import {pace} from '../shared/day.ts'
 const today=dateKey(),tomorrow=shift(today,1)
 const study={...blank('Study',tomorrow,'University'),title:'Nauka ROS',time:'14:00',duration:90}
@@ -33,7 +34,7 @@ test('search is account scoped, bilingual and respects numbered project names',(
  const p={...empty(),memory:['Wolę naukę wieczorem','Decisions · ROS\nMap'],openTopics:['Nauka Pythona'],projects:[{title:'ROS 2',steps:[],due:today,kind:'Goal'}]}
  assert.deepEqual(searchMemory(p,'study evening'),[p.memory[0]])
  assert.deepEqual(searchMemory(p,'ROS 2'),['ROS 2'])
- assert.match(memorySearchReply('Znajdź w pamięci naukę',p).text,/Pythona/)
+ assert.match(recallAnswer(p,lookup('Znajdź w pamięci naukę')),/Pythona/)
  assert.deepEqual(searchMemory({...p,memory:[]},'evening'),[])
  assert.deepEqual(searchMemory(empty(),'ROS'),[])
 })

@@ -37,6 +37,10 @@ export async function api(route:string,body?:unknown){
  if(!r.ok)throw Error(value.error||'Try again later.')
  return value
 }
+export async function recallSimilar(query:string):Promise<string[]>{
+ if(standalone||session==='guest')return []
+ try{return (await api('recall',{query})).matches||[]}catch{return []}
+}
 export function download(file:string,type:string,text:string){
  const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a')
  a.href=url;a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)

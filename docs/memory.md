@@ -25,6 +25,14 @@ The local server keeps account notes and topics in SQLite pages of up to 32 entr
 
 Existing accounts are read in their original format until the next successful save. Before upgrading, stop all older launchers sharing the folder and back up the complete private data folder while the server is stopped. Keep the backup private. Older builds cannot read the new split format. Restore the matching backup to roll back. Never run old and new servers against the same database.
 
+## Local semantic search
+
+From the repository root run `py -3.11 scripts/setup-memory.py` on Windows or `python3.11 scripts/setup-memory.py` on Linux. Installation downloads a pinned [ONNX conversion](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2) of [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2), verifies both file digests and creates an isolated Python environment under the ignored private data directory. Model weights and dependencies stay outside Git and the portable archive. No provider account is needed.
+
+For a signed-in search the local server retrieves records for the session owner. The encoder sees at most the last 512 distinct eligible entries, excluding named decisions, session rules and flagged private text. Normalised mean-pooled vectors are kept in RAM for a single account revision. A save, logout or deletion clears them. The worker times out when idle. Taskify checks the session and revision again before returning candidates. Explicit decisions use exact names. Chat marks approximate answers and shows the saved text. Similarity is a hint, never authority to change the plan. No semantic search requests go to cloud AI.
+
+Guest, standalone, mobile and model-free installations retain local word search and a compact bilingual vocabulary. The optional integration test runs when the model is installed. Set TASKIFY_SEMANTIC_DIR to the absolute model folder when running the browser suite against its temporary server.
+
 ## Finding and correcting a plan
 
 Search memory or ask “Znajdź w pamięci ROS”. A temporary index maps whole words to approved notes, project titles and open topics for the current plan. It ignores accents and recognises a small set of English and Polish equivalents. Changing the plan rebuilds the index on demand. Exact decision titles take precedence when asking what was agreed. Search in chat returns up to eight matches. The model has a separate context budget of up to five selected notes.

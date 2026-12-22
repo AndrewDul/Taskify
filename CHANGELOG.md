@@ -4,6 +4,10 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Local semantic memory
+
+- Added multilingual search by meaning in chat and Memory. Account searches can use an optional local model. Exact project decisions stay separate.
+
 ### Reminders
 
 - Added private daily reminders in Polish and English chat. Tasky accepts time windows, asks before saving a schedule and keeps optional labels off the lock screen.

@@ -1,6 +1,7 @@
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
-import {memorySearchReply} from '../shared/memory'
+import {lookup,recallAnswer} from '../shared/recall'
+import {recallSimilar} from './device'
 import {guide,type Action,type Guide} from '../shared/control'
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
@@ -52,6 +53,8 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
+ const live=useRef(p)
+ live.current=p
  const [reviewState,setReview]=useState<Review>()
  const [helpOffer,setHelpOffer]=useState<Guide>()
  const [dialog,setDialog]=useState<Question>()
@@ -230,9 +233,15 @@ export function Assistant({onSessionResponse,feedback,checkRequest,control,focus
   }
   if(reviewState&&cancelled){setReview(undefined);suggest(undefined);add(input,true,true);add(reviewState.pl?'Zostawiam plan bez zmian.':'No changes made.',false,true);return}
   if(!confirm&&!cancel&&!editing&&!dialog&&!follow){
-   const search=memorySearchReply(q,p)
+   const search=!reviewState&&lookup(q)
    const response=review(q,p,reviewState)??progressCommand(q,p)
-   if(search){add(input,true,true);add(search.text,false,true);return}
+   if(search){
+    add(input,true,true);wait(true)
+    const hits=signed&&!sensitiveText(search.query)?await recallSimilar(search.query):[]
+    if(live.current===p)add(recallAnswer(p,search,hits),false,true)
+    else add(search.pl?'Pamięć się zmieniła. Zapytaj ponownie.':'Memory changed. Please ask again.',false,true)
+    wait(false);return
+   }
    if(response){
     add(input,true,true);setReview(response.next);present(response,response.pl);return
    }

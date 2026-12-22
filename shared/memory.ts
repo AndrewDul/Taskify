@@ -119,11 +119,24 @@ export function namedTopics(text:string,names:string[]){
  }
  return matches
 }
+// Compact offline vocabulary for common planner topics on devices without the encoder.
+function offlineWord(word:string){
+ for(const [tag,re] of concepts)if(re.test(word))return tag
+ return word
+}
+const concepts:[string,RegExp][]=[
+ ['bike',/^(?:rower\w*|cycle|cycling|bike|bicycle|biking)$/],
+ ['exercise',/^(?:silown\w*|trening\w*|cwicz\w*|gym|workout\w*|exercis\w*|fitness)$/],
+ ['trip',/^(?:podroz\w*|urlop\w*|wakacj\w*|wyjazd\w*|travel\w*|holidays?|trip|vacation)$/],
+ ['exam',/^(?:egzamin\w*|kolokwi\w*|zaliczeni\w*|exams?|assessments?)$/],
+ ['study',/^(?:nauk\w*|studying|study|learning|revision|powtork\w*|uczy\w*)$/],
+ ['car',/^(?:samoch\w*|autem|auto|car|vehicle)$/]
+]
 function keywords(s:string){
  return (clean(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!noise.has(w)).map(w=>
   /^(nauk\w*|study|learning)$/.test(w)?'study':/^(prac[ayąe]|work)$/.test(w)?'work':
   /^(sesj\w*|sessions?)$/.test(w)?'session':/^(wiecz\w*|evenings?)$/.test(w)?'evening':
-  /^(rano|rankiem|mornings?)$/.test(w)?'morning':w)
+  /^(rano|rankiem|mornings?)$/.test(w)?'morning':offlineWord(w))
 }
 // Only the current plan is indexed. An edit replaces that plan and invalidates its index.
 const indexes=new WeakMap<Plan,Map<string,Set<string>>>()
@@ -149,12 +162,6 @@ export function searchMemory(p:Plan,query:string){
   if(name&&name!==clean(query)&&name.startsWith(clean(query)+' ')&&/^\d/.test(name.slice(query.length+1)))return false
   return true
  })
-}
-export function memorySearchReply(q:string,p:Plan){
- const match=clean(q).match(/^(?:znajdz w pamieci|szukaj w pamieci|przeszukaj pamiec|search (?:my |your )?memory(?: for)?|find in memory)[ ,:]+(.+?)[?!\.]?$/)
- if(!match)return
- const hits=searchMemory(p,match[1])
- return {text:hits.slice(0,8).join('\n')||(/^(search|find)/.test(clean(q))?'No matches in saved memory.':'Nie widzę takiego wpisu w zapisanej pamięci.')}
 }
 // Only a small, relevant selection of previously approved notes reaches a model.
 export function relevantNotes(notes:string[],query:string,followUp=''){

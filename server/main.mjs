@@ -11,6 +11,7 @@ import {sensitiveText} from '../shared/tasky.ts'
 import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
+import {semanticIndex} from './semantic.mjs'
 import {planStore} from './plan-store.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
 mkdirSync(folder,{recursive:true,mode:0o700})
@@ -37,6 +38,7 @@ db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
  CREATE TABLE IF NOT EXISTS stats(uid INTEGER,day TEXT,messages INTEGER DEFAULT 0, replies INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, PRIMARY KEY(uid,day));`)
 const plans=planStore(db,seal,open)
+const vectors=semanticIndex(folder)
 const push=setupPush(folder,db)
 const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
 const test=process.env.TASKIFY_TEST==='yes'
@@ -131,6 +133,12 @@ export const server=createServer(async(req,res)=>{
  }
  if(!u)return fail(401,'Sign in to your local account.')
  const uid=u.id
+ if(path==='/api/recall'&&write){
+  if(typeof b.query!=='string'||!b.query.trim()||b.query.length>450||sensitiveText(b.query)||limit('recall'+uid,60))return ok({matches:[]})
+  const hits=await vectors.find(u,plans.read(u),b.query.trim())
+  const current=db.prepare('SELECT rev FROM users JOIN sessions ON users.id=sessions.uid WHERE sessions.sid=? AND users.id=? AND locked=0 AND expires>?').get(sid,uid,Date.now())
+  return ok({matches:current?.rev===u.rev?hits:[]})
+ }
  if(path==='/api/admin'&&owner&&u.email===owner){
   if(write){
    if(b.id===uid||typeof b.locked!=='boolean')return fail(400,'Invalid account')
@@ -159,6 +167,7 @@ export const server=createServer(async(req,res)=>{
    db.prepare('DELETE FROM devices WHERE sid=?').run(sid)
    db.prepare('DELETE FROM sessions WHERE sid=?').run(sid)
   }
+  vectors.clear()
   res.setHeader('Set-Cookie','taskify=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
   return ok({})
  }
@@ -176,6 +185,7 @@ export const server=createServer(async(req,res)=>{
   }
   if(!plans.write(uid,b.rev,p.data))return send(409,{code:'STALE_PLAN',error:'A newer plan is available. Reload before editing.'})
   db.prepare('UPDATE devices SET due=?,retries=0 WHERE uid=?').run(nextAlerts(p.data,now,1)[0]?.at||null,uid)
+  vectors.clear()
   track();return ok({rev:u.rev+1})
  }
  if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
@@ -201,6 +211,7 @@ export const server=createServer(async(req,res)=>{
  return fail(404,'Unknown endpoint')
  }catch{return fail(400,'Could not complete the request. No action confirmed.')}
 })
+server.on('close',()=>vectors.stop())
 server.on('error',e=>{if(e.code==='EADDRINUSE')console.error('Taskify may already be running at '+base);else console.error(e.message);process.exitCode=1})
 server.once('close',()=>db.close())
 if(!test)server.listen(port,'127.0.0.1',()=>{

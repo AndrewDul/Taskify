@@ -2,7 +2,9 @@ import {confirmAction} from './questions'
 import React,{useState} from 'react'
 import {ArrowUpRight,Check,Milestone,Pencil,Plane,Plus,Trash2,X} from 'lucide-react'
 import {dateKey,formatDay,type Plan,type Project} from '../shared/planner'
-import {searchMemory,lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
+import {matches} from '../shared/recall'
+import {recallSimilar} from './device'
+import {lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
 
 type OpenGroup=(group:string)=>void
 export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,forget?:(project:Project)=>void}){
@@ -24,7 +26,18 @@ export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,for
 type Props={p:Plan;signed:boolean;change:(p:Plan)=>Promise<boolean>;openGroup:OpenGroup}
 export function MemoryPanel({p,signed,change,openGroup}:Props){
  const [query,search]=useState('')
- const hits=new Set(searchMemory(p,query))
+ const [related,rank]=useState<{p:Plan,query:string,results:string[]}>()
+ React.useEffect(()=>{
+  if(!signed||query.trim().length<3||sensitiveText(query))return
+  let current=true
+  const timer=setTimeout(async()=>{
+   const results=await recallSimilar(query.trim())
+   if(current)rank({p,query,results})
+  },350)
+  return ()=>{current=false;clearTimeout(timer)}
+ },[query,signed,p])
+ const {exact,more}=matches(p,query,related?.query===query&&related.p===p?related.results:[])
+ const hits=new Set([...exact,...more])
  const show=(s:string)=>!query.trim()||hits.has(s)
  const recent=lastTasks(p)
  const stats=patterns(p)
@@ -43,6 +56,7 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
  return <div className="stack memoryPanel">
   <p className="hint">Clearing the chat keeps your approved notes, goals and tasks. {signed?'Saved with your account on the local server.':'Guest data stays in this browser, without encryption.'}</p>
   <input type="search" value={query} aria-label="Search memory" placeholder="Search notes, topics and projects" onChange={e=>search(e.target.value)}/>
+  {!!more.length&&<small>Includes {more.length} possible matches by meaning.</small>}
   {query.trim()&&!hits.size&&<small>No matching notes, topics or projects.</small>}
   <div className="line"><h3 className="grow">About you & preferences</h3>
    <button className="soft" disabled={editing!==null} onClick={()=>start(-1)}><Plus/> Note</button>
