@@ -140,7 +140,7 @@ function listening(s:string,state:Support,p:Plan):PersonalReply{
   subject==='progress'?t('Co z tego chcesz powtórzyć następnym razem?','What would you do again next time?'):
   turn%2?t('Co jest w tym dla Ciebie najważniejsze?','Which part matters to you most?'):t('Możesz opowiedzieć mi o tym więcej.','You can tell me more about that.')
  const quiet=/bez rad|nie chce rad|tylko posluchaj|nie pytaj|no advice|no questions|just listen/.test(s)
- return {pl,support:{pl,mode:'listen',subject,turn},reaction:'listening',
+ return {pl,support:{pl,mode:'listen',subject,turn},reaction:'listening',choices:[t('Nie teraz','Not now')],
   text:quiet||turn%3===0?t('Słucham.','I’m listening.'):(!follow&&chatStyle(p)==='warm'&&!hasRule(p.memory,'brief')?t('Jestem z Tobą. ','I’m here. '):'')+line}
 }
 

@@ -36,6 +36,12 @@ Open **Study**, choose **New study** and set **Start time** to 14:00. Choose **4
 
 The same controls work for tasks, events, habits and Tasky's drafts. With **Planning patterns** enabled, you can also record how long a completed one-off task or study session took. Clearing the actual duration leaves the planned length in place.
 
+## Carry on a conversation
+
+Try “Jutro muszę zrobić raport o 9 albo 10, potem pouczyć się ROS od 11 do 13, a potem przypomnij mi o spacerze”. Pick a start, supply the missing reminder time and adjust the draft with “Pierwsze na 8:30, drugie na 12:00”. Only the final approval changes the calendar.
+
+Ask “When am I free for 45 minutes?” and follow up with “What about tomorrow?”. For a new study plan, try “Plan 90 minutes study ROS tomorrow with breaks”. Say “Just listen” to talk without creating a plan or “Use a friendly tone” to review a communication preference.
+
 ## What Tasky remembers
 
 - **Your preferences.** Ask for shorter replies or one task at a time. Review the suggestion before saving it.

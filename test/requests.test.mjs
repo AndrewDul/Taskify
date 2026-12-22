@@ -34,6 +34,11 @@ test('a spoken list inherits its day and keeps each reminder and time range sepa
  const fewer=ask('Pomiń trzecie',edited).change
  assert.deepEqual(planSchema.parse(approve(p,fewer)).items.map(i=>i.time),['08:30','12:00','18:00'])
 })
+test('date and time can come before the verb in a spoken list',()=>{
+ const rows=ask('Jutro o 13 mam spotkanie z Adamem, potem trening o 15').change.items
+ assert.deepEqual(rows.map(i=>[i.title,i.time]),[['spotkanie z Adamem','13:00'],['trening','15:00']])
+ assert.ok(rows.every(i=>i.date==='2027-05-09'))
+})
 test('an alternative or incomplete reminder pauses the whole request, even across an invalid reply',()=>{
  const first=ask('Jutro muszę napisać raport o 13 albo 14, potem przypomnij mi o spacerze')
  assert.deepEqual(first.choices,['13','14'])

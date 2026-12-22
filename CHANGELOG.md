@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Conversation and long-term memory
+
+- Tasky can ask about missing times, carry a date across a spoken list and correct several entries in a single draft. Follow-up questions can change the day or find another gap.
+- Approved notes can be checked for age and contradictions. Ask where a fact came from or update it after signing in again.
+- Day plans allow for deadlines, effort and rest. New study or work blocks can include breaks.
+- Tasky can use a friendly, neutral or more direct tone and respond to progress using the existing bear animations.
+
 ### Local reminder delivery
 
 - Added optional account email reminders with address verification, a private notification body, bounded retries and a local SMTP test receiver.

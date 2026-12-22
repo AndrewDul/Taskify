@@ -16,11 +16,16 @@ function subject(s:string){
 
 export function knowledge(raw:string,p:Plan,previous?:string,today=dateKey()):Answer|undefined{
  const s=clean(raw.trim()).replace(/[?!.]+$/,'')
- const pl=!/^(?:actually|my |now |what|where|when|how |i |do |don.t |just |why |remember|review |only |forget )/.test(s)
+ const pl=!/^(?:no, |actually|my |now |what|where|when|how |i |do |don.t |just |why |remember|review |only |forget )/.test(s)
  const t=(a:string,b:string)=>pl?a:b
  const chatOnly={pl,text:t('Zostawiam to w tej rozmowie.','I’ll keep this in this conversation.')}
  if(/\b(?:nie zapamietuj|nie zapisuj|nie dodawaj do pamieci|do not (?:remember|save)|don.t (?:remember|save))\b/.test(s))return chatOnly
- const fact=raw.replace(/^(?:zapami[eę]taj(?:,? [żz]e)?|remember(?: that)?)\s+/i,'').replace(/^(?:(?:od teraz|teraz|jednak|aktualnie|now|actually)[, ]+)+/i,'').trim()
+ const fact=raw.replace(/^(?:nie, |no, )(?=teraz |od teraz |now )/i,'').replace(/^(?:zapami[eę]taj(?:,? [żz]e)?|remember(?: that)?)\s+/i,'').replace(/^(?:(?:od teraz|teraz|jednak|aktualnie|now|actually)[, ]+)+/i,'').trim()
+ if(/^(?:juz nie mieszkam w |i no longer live in |juz nie pracuje jako |i no longer work as )/.test(s)){
+  const old=p.memory.filter(n=>!sensitiveText(n)&&clean(n).replace(/[.!]+$/,'')===s.replace(/^(?:juz nie |i no longer )/,pl?'':'i '))
+  if(old.length!==1)return {pl,text:t('Którą notatkę mam usunąć?','Which note should I forget?')}
+  return {pl,text:t('Usunąć nieaktualną informację?','Forget the outdated fact?'),change:{forget:old[0]}}
+ }
  const key=subject(s)
  const review=/^(?:co (?:w pamieci )?wymaga (?:sprawdzenia|aktualizacji)|przejrzyj pamiec|review (?:my )?memory|what needs reviewing)$/.test(s)
  const source=/^(?:skad (?:to )?wiesz|od kiedy (?:to )?pamietasz|kiedy to zapisalem|why do you know that|how do you know(?: that)?|when did i tell you)$/.test(s)
@@ -44,9 +49,13 @@ export function knowledge(raw:string,p:Plan,previous?:string,today=dateKey()):An
   if(reviewReason(p,i,today)==='past')return {pl,text:t('Termin minął. Podaj nowy termin projektu.','The deadline has passed. Give the new project deadline.')+'\n'+note}
   return {pl,note,text:t('Ostatnie potwierdzenie','Last confirmed')+' · '+p.memoryDates?.[i]+'. '+t('Czy to nadal aktualne?','Is this still current?'),change:{memory:note}}
  }
+ if(/^(?:wole |i prefer |mieszkam w |i live in |pracuje jako |i work as |moj[ae]? ulubion|my favou?rite )/.test(clean(fact))){
+  if(/\b(?:dzis(?:iaj)?|jutro|tym razem|w tym tygodniu|today|tomorrow|this week|this once)\b/.test(s))return chatOnly
+  if(/\b(?:chyba|byc moze|moze|albo|lub|maybe|perhaps|or|not sure)\b/.test(s)||raw.includes('?'))
+   return {pl,text:t('Którą wersję mam zapamiętać?','Which version should I remember?')}
+ }
  if(!/^(?:mieszkam w |pracuje jako |moj[ae]? ulubion\w+ |my favou?rite |i live in |i work as |wole |najlepiej (?:pracuje|ucze)|i prefer |i (?:work|study) best)/.test(clean(fact)))return
  if(!topic(fact)||sensitiveText(fact)||briefKey(fact)||fact.length>300||/[\n\r?]/.test(fact))return
- if(/\b(?:tylko dzis(?:iaj)?|tylko jutro|tym razem|na dzis|just today|only today|this once|today only)\b/.test(s))return chatOnly
  if(/\b(?:i dodaj|i zaplanuj|and add|and schedule)\b/.test(s))return
  const same=p.memory.find(n=>clean(n)===clean(fact))
  const others=p.memory.filter(n=>topic(n)===topic(fact))

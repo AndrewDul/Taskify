@@ -88,6 +88,14 @@ The local account server can send generic reminders through Nodemailer with TLS 
 
 The worker checks every fifteen seconds. Simultaneous alerts share a single message without titles, amounts, dates or health details. A failed delivery has three short retries. The five-minute catch-up window limits stale alerts. Disabling, deleting or locking an account stops future deliveries. Sign-out leaves a verified subscription active. A provider may still deliver an in-flight message. The test transport only accepts loopback and fictional recipients.
 
+## Local conversations
+
+The chat routes supported Polish and English requests locally. A pending question holds the incomplete list in the current tab. A list can have up to five one-off entries and one recognised preference. No partial list is saved. “Tylko zadania” removes the proposed note. Calendar follow-ups store a date, mode, duration and cursor, then query the latest plan. Clearing the chat drops this context. The listening mode keeps a broad subject and turn count in the tab. These turns are excluded from model history. The optional model handles conversations outside local rules when enabled.
+
+“Zaplanuj dzień” prioritises project deadlines and uses a rough effort estimate from task length, kind and explicit wording. The scheduler checks the first 40 eligible untimed tasks and offers up to 15 whole entries before 21:00. The check-in can favour easier tasks or more demanding work. Gaps include time for rest. “Dlaczego tak?” explains the ordering while the draft is open. Explicit requests for a new session with breaks divide the requested work into blocks of up to 10, 25 or 45 minutes. Existing tasks keep their lengths. Today's energy is not projected onto tomorrow.
+
+The offline audit in `test/conversation-audit.test.mjs` combines synthetic wording, errors and planner conditions. These are regression cases with expected answers, not an accuracy estimate for open conversation. Run `npm test` and then `npm run build` and `npm run test:browser` for the account and mobile browser flows.
+
 ## Briefing, focus and conversation
 
 The welcome view shows outstanding work, project deadlines and free minutes from 08:00 to 21:00 local time. Its fold button remembers the setting in this browser. When Finance is visible, the count of unpaid bills covers today and the next six dates, including any in the following month. Opening that list is a local query. The same named bill can be retrieved with “Ile płacę za internet?” or “When is internet due?”.

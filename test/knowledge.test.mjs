@@ -39,6 +39,14 @@ test('ageing suppresses stale planning facts until confirmed and never reuses a 
  assert.ok(!planSchema.safeParse({...deleted,memoryDates:[today,old]}).success)
  assert.deepEqual(activeMemory(deleted),['ROS'])
 })
+test('a retraction must match one current fact and an uncertain preference is never saved',()=>{
+ const p=writeNote(empty(),'Mieszkam w Bath')
+ assert.equal(knowledge('Już nie mieszkam w Leeds',p).change,undefined)
+ assert.deepEqual(approve(p,knowledge('Już nie mieszkam w Bath',p).change).memory,[])
+ assert.equal(knowledge('Nie, teraz mieszkam w York',p).change.memory,'mieszkam w York')
+ for(const text of ['Wolę dziś pracować rano','Wolę uczyć się rano albo wieczorem','I prefer to work late this week','My favourite dessert is pie?'])
+  assert.equal(knowledge(text,p).change,undefined)
+})
 test('legacy conflicts require clarification and past project deadlines are not current facts',()=>{
  const p={...empty(),memory:['Mieszkam w Leeds','I live in Bath','Decisions · Compass\nThe deadline for project Compass is '+old]}
  assert.deepEqual(activeMemory(p),[])

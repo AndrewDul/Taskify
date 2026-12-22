@@ -22,6 +22,7 @@ test('listening retains the topic locally without saving text or treating minute
  const first=personal('W pracy utknąłem na 35 minut przy raporcie Atlas',p,start.support)
  assert.equal(first.support.subject,'work')
  assert.equal(first.reaction,'listening')
+ assert.ok(first.choices.includes('Nie teraz'))
  assert.doesNotMatch(JSON.stringify(first),/Atlas|35/)
  const second=personal('I nadal nie wiem, co z tym zrobić',p,first.support)
  assert.equal(second.support.subject,'work')

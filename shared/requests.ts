@@ -12,7 +12,7 @@ export function calendarTurn(raw:string,p:Plan,previous?:Thread,now=new Date()){
  const s=clean(raw.trim()).replace(/[?!.]+$/,'')
  const today=dateKey(now)
  const next=/^(?:co (?:jest dalej|dalej|mam teraz|jest nastepne)|what(?:'s| is) next)(?: dzis(?:iaj)?| today| jutro| tomorrow)?$/.test(s)
- const gap=/^(?:kiedy (?:mam|znajde) (?:czas|wolne|\d+ min)|znajdz (?:mi )?(?:okienko|wolne)|when (?:am i free|do i have)|find (?:me )?a gap)/.test(s)
+ const gap=/^(?:kiedy (?:mam|znajde) (?:czas|wolne|\d+ min)|znajdz (?:mi )?(?:okienko|wolne)|when (?:am i free|do i have (?:time|a gap|\d+ min))|find (?:me )?a gap)/.test(s)
  const agenda=/^(?:co mam (?:w planie |zaplanowane )?(?:na )?(?:dzis(?:iaj)?|jutro|pojutrze)|what (?:is on my agenda|do i have) (?:today|tomorrow))$/.test(s)
  const later=previous&&/^(?:a potem|co potem|a pozniej|cos pozniej|and then|what after that|later)$/.test(s)
  const another=previous&&/^(?:a |a moze |and |what about |how about )?(?:jutro|pojutrze|dzis(?:iaj)?|tomorrow|today|day after tomorrow|\d+ min\w*)$/.test(s)
@@ -48,11 +48,11 @@ export function calendarTurn(raw:string,p:Plan,previous?:Thread,now=new Date()){
 
 export type MissingTime={draft?:Change,parts:string[],index:number,pl:boolean,choices?:string[]}
 type Turn=Reply&{pl:boolean,missing?:MissingTime}
-const ordinals=[/^(?:pierwsz\w*|first)$/, /^(?:drug\w*|second)$/, /^(?:trzec\w*|third)$/, /^(?:czwart\w*|fourth)$/, /^(?:piat\w*|fifth)$/]
+const ordinals=[/^(?:pierwsz[yae]|first)$/, /^(?:drug(?:i|a|ie|iego)|second)$/, /^(?:trzec(?:i|ia|ie)|third)$/, /^(?:czwart[yae]|fourth)$/, /^(?:piat[yae]|fifth)$/]
 const ordinal=(s:string)=>ordinals.findIndex(re=>re.test(s))
 const day=/\b(?:dzis(?:iaj)?|jutro|pojutrze|today|tomorrow|day after tomorrow|\d{4}-\d\d-\d\d)\b/
 const command=/^(?:dodaj|ustaw|zaplanuj|przypomnij|add|set|schedule|remind|zapamietaj|remember)\b/
-const casual=/^(?:musze |mam jeszcze |potrzebuje |chcial(?:a)?bym |i (?:need|have|want) to |i.d like to )/
+const casual=/^(?:(?:o |at )?\d\d?(?::\d\d)? (?:mam |i have )|mam (?:spotkanie|wizyte|rozmowe|trening|wyklad|zajecia)\b|i have (?:a |an )?(?:meeting|appointment|lecture)\b|musze |mam jeszcze |potrzebuje |chcial(?:a)?bym |i (?:need|have|want) to |i.d like to )/
 const sequence=/\s*(?:[;,]?\s+(?:a potem|i potem|potem|a nast[eę]pnie|nast[eę]pnie|p[oó][zź]niej|do tego|i jeszcze|oraz jeszcze|and then|then|also|and also)\s+|[.;\n,]\s*(?=(?:i |a |and )?(?:dodaj|przypomnij|ustaw|zaplanuj|zapami[eę]taj,?|musz[eę]|add|set|schedule|remind|remember|i need) )|\s+(?:i|and)\s+(?=(?:dodaj|przypomnij|ustaw|zaplanuj|zapami[eę]taj,?|musz[eę]|add|set|schedule|remind|remember|i need) ))/iu
 
 export function spokenTime(input:string){
@@ -66,7 +66,8 @@ export function spokenTime(input:string){
 function normalise(part:string,pl:boolean){
  const when=part.match(/^(jutro|pojutrze|dzi[sś](?:iaj)?|tomorrow|today|day after tomorrow)[, ]+/i)
  const rest=part.slice(when?.[0].length||0)
- let text=repairInput(rest).replace(/^(?:musz[eę]|mam jeszcze|potrzebuj[eę]|chcia[łl](?:a)?bym|i (?:need|have|want) to|i.d like to) (?:zrobi[cć] |doda[cć] )?/iu,'')
+ let text=repairInput(rest).replace(/^((?:o |at )?\d\d?(?::\d\d)?) (?:mam|i have) (?:a |an )?(.+)$/i,(_,time:string,title:string)=>title+' '+(/^\d/.test(time)?pl?'o ':'at ':'')+time)
+  .replace(/^(?:mam (?=spotkanie|wizyt|rozmow|trening|wyk[łl]ad|zaj[eę]cia)|i have (?:a |an )?(?=meeting|appointment|lecture))/iu,'').replace(/^(?:musz[eę]|mam jeszcze|potrzebuj[eę]|chcia[łl](?:a)?bym|i (?:need|have|want) to|i.d like to) (?:zrobi[cć] |doda[cć] )?/iu,'')
   .replace(/^(?:si[eę] (?:po)?uczy[cć]|(?:po)?uczy[cć] si[eę]|pouczy[cć]) /iu,'naukę ')
   .replace(/^(?:zaplanowa[cć]|wpisa[cć]|dorzuci[cć]|schedule|add) /iu,pl?'Dodaj ':'Add ')
  if(!command.test(clean(text)))text=(pl?'Dodaj ':'Add ')+text
@@ -116,7 +117,7 @@ function draftEdit(raw:string,p:Plan,now:Date,draft:Change,pl:boolean):Turn|unde
 export function requestTurn(input:string,p:Plan,now=new Date(),draft?:Change,pending?:MissingTime):Turn|undefined{
  const raw=input.trim().replace(/[.!?]+$/,'').replace(/^(?:no dobra|dobra|kurcz[eę]|wiesz|mam sporo na g[łl]owie|mam kilka spraw|mam kilka rzeczy do zrobienia|mam troch[eę] chaosu|pom[oó][żz] mi to ogarn[aą][ćc]|well|i.ve got a lot on my plate)[,.:! ]+/iu,'')
  const s=clean(raw)
- const pl=pending?.pl??!/(?:^| )(?:please|then|tomorrow|today|add|schedule|remind|remember|i need|i have|i want|i.d like|set|also|actually|only|skip|remove|first|second|third|fourth|fifth|move|change|just the tasks|without the note)\b/.test(s)
+ const pl=pending?.pl??!/(?:^| )(?:please|then|tomorrow|today|add|schedule|remind|remember|i need|i have|i want|at \d|i.d like|set|also|actually|only|skip|remove|first|second|third|fourth|fifth|move|change|just the tasks|without the note)\b/.test(s)
  const t=(a:string,b:string)=>pl?a:b
  draft=pending?.draft??draft
  if(draft&&!simple(draft))return

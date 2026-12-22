@@ -192,13 +192,13 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  }
  useEffect(()=>{
   if(!advice)return
-  if(dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
+  if(missing||dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
   setSupport(undefined)
   void run(lang.code==='pl-PL'?'Sprawdź mój plan':'Check my plan',true)
  },[advice])
  useEffect(()=>{
   if(!feedback)return
-  if(dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
+  if(missing||dialog||proposal||follow||busy||routine||reviewState){notify('Finish or discard the current draft first.');return}
   setSupport(undefined)
   const result=askReview([feedback],lang.code==='pl-PL')
   setReview(result.next);present(result,result.pl)
@@ -249,10 +249,15 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   calendar.current=undefined
   const previous=previousNote.current
   previousNote.current=undefined
+  if(missing&&shortcut){notify(missing.pl?'Najpierw podaj godzinę lub anuluj.':'Choose a time or cancel first.');return}
   if(!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing&&!confirm&&!shortcut){
    if((proposal||missing)&&snapshot.current!==p){
     setMissing(undefined);suggest(undefined);offer(undefined)
     add(polish?'Plan się zmienił. Powtórz proszę prośbę.':'Your plan changed. Please ask again.',false,true,'warning');return
+   }
+   if(proposal?.memory&&proposal.memory===previous&&!proposal.items&&p.memory.includes(previous)){
+    const correction=knowledge(input,p,previous)??followMemory(q,p,previous)
+    if(correction){add(input,true,true);present(correction,correction.pl);return}
    }
    if(proposal?.items?.length&&explanation.current&&/^(dlaczego(?: tak)?|czemu(?: tak)?|why|why (?:this|that) plan)$/i.test(clean(q))){
     add(input,true,true)
@@ -270,7 +275,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    if(plan){add(input,true,true);present(plan,locale.code==='pl-PL'||/zaplanuj|uloz|rozloz|rozplanuj/.test(clean(q)));return}
    const answer=calendarTurn(q,p,thread)
    if(answer){calendar.current=answer.thread;add(input,true,true);present(answer,answer.pl);return}
-   const memory=knowledge(q,p,previous)??followMemory(q,p,previous)
+   const memory=knowledge(q+(input.endsWith('?')&&!q.endsWith('?')?'?':''),p,previous)??followMemory(q,p,previous)
    if(memory){if('note' in memory&&typeof memory.note==='string')previousNote.current=memory.note;add(input,true,true);present(memory,memory.pl);return}
   }
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)

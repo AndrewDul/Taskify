@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {dateKey} from '../shared/planner.ts'
 import {randomUUID} from 'node:crypto'
 
 export async function checkCoach(browser,url,errors,smtp){
@@ -105,6 +106,21 @@ export async function checkCoach(browser,url,errors,smtp){
  await field('Search memory').fill('sessions ROS')
  assert.equal(await page.locator('.memoryPanel .memoryRow').filter({hasText:'25 min'}).count(),1)
  await page.keyboard.press('Escape')
+ await ask('Mieszkam w York')
+ await click('Zapamiętaj')
+ await preview.waitFor({state:'hidden'})
+ await page.reload()
+ await ask('Where do I live?')
+ await page.locator('.taskyMessage').last().filter({hasText:'York'}).waitFor()
+ await ask('Skąd to wiesz?')
+ await page.locator('.taskyMessage').last().filter({hasText:dateKey()}).waitFor()
+ await ask('Już nie mieszkam w York')
+ await preview.getByText(/York/).waitFor()
+ await click('Zapisz')
+ await preview.waitFor({state:'hidden'})
+ await page.reload()
+ await ask('Gdzie mieszkam?')
+ await page.locator('.taskyMessage').last().filter({hasText:'Nie mam takiej informacji'}).waitFor()
  await click('Insights')
  await click('Year')
  await page.getByText('10/10 (1)',{exact:true}).waitFor()
@@ -112,7 +128,7 @@ export async function checkCoach(browser,url,errors,smtp){
  await click('Study')
  await page.getByRole('button',{name:/Feedback for .*ROS/i}).first().click()
  await page.locator('.taskyMessage').last().getByText(/what gets in the way|co Ci przeszkadza/i).waitFor()
- await click('Cancel')
+ await page.getByRole('button',{name:/^(Cancel|Anuluj)$/}).click()
  assert.deepEqual(requests,[])
  console.log('Optional sliders, account history, feedback, sign-out isolation and memory search passed')
  await ctx.close()
