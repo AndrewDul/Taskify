@@ -9,8 +9,8 @@ type Response=Reply&{pl:boolean,thread?:RecallThread}
 const roles='siostra|brat|mama|tata|partner|partnerka|przyjaciel|przyjaciolka|kolega|kolezanka|mentor|mentorka|sister|brother|mother|father|partner|friend|colleague|mentor'
 const family=new RegExp('^([a-z]+(?: [a-z]+)?) (?:to (?:moj|moja)|is my) ('+roles+')$')
 const aliases=[
- ['siostra','siostry','siostre','siostrze','sister'],['brat','brata','bratu','brother'],
- ['mama','mamy','mame','mamie','mother'],['tata','taty','tate','tacie','father'],
+ ['siostra','siostry','siostre','siostrze','sister'],['brat','brata','bratu','bratem','brother'],
+ ['mama','mamy','mame','mamie','mother','mum','mom'],['tata','taty','tate','tacie','father','dad'],
  ['przyjaciel','przyjaciela','przyjaciolka','przyjaciolki','friend'],
  ['kolega','kolegi','kolezanka','kolezanki','colleague'],['partner','partnera','partnerka','partnerki'],
  ['mentor','mentora','mentorka','mentorki']
@@ -47,7 +47,7 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
  const body=input.replace(/^(?:(?:hej|sluchaj|słuchaj|tasky|hey|please)[, !]+)+/iu,'')
   .replace(/^(?:zapami[eę]taj(?:,? [żz]e)?|remember(?: that)?)\s+/iu,'').replace(/[.?!]+$/,'')
  const s=clean(body).replace(/’/g,"'")
- const pl=!/^(?:my |i |i'm |what |who |when |how |tell |show |and |before |why |from |forget |do |these days )| is my /.test(s)
+ const pl=!/^(?:my |i |i'm |what |who |when |how |tell |show |and |before |why |from |whose |what's |forget |do |these days )| is my /.test(s)
  const t=(a:string,b:string)=>pl?a:b
  const goal=s.match(/^(?:(?:od teraz|teraz|now|these days) )?(?:moj (?:glowny|najwazniejszy|obecny) cel to |moim (?:glownym|najwazniejszym) celem jest |my (?:main|current|biggest) goal is (?:to )?)(.+)$/)
  const habit=s.match(/^(?:moj (?:glowny |codzienny |nowy )?nawyk to |my (?:main |daily |new )?habit is |od teraz codziennie |these days i always )(.+)$/)
@@ -61,6 +61,14 @@ export function lifeTurn(raw:string,p:Plan,last?:RecallThread,today=dateKey()):R
   return {pl,text:person?t('Zapamiętać, kim jest dla Ciebie ta osoba?','Remember this relationship?'):
    goal?t('Zapamiętać to jako Twój główny cel?','Remember this as your main goal?'):
    t('Zapamiętać to jako Twój główny nawyk?','Remember this as your main habit?'),change:{memory:note}}
+ }
+ const role=s.match(/^(?:kto jest (?:moim|moja) |jak (?:ma na imie|nazywa sie) (?:moj|moja) |who is my |what(?: is|'s) my )([a-z]+)(?:'s name)?$/)?.[1]
+ if(role&&aliases.some(group=>group.includes(role))){
+  const people=namedRelative(activeMemory(p,today),'my '+role)
+  if(!people.length)return {pl,text:t('Nie mam zapisanej takiej relacji.','I have no saved relationship like that.')}
+  const names=people.map(n=>n.split(' · ')[1]).join(', ')
+  if(people.length>1)return {pl,text:names+t('. O kogo pytasz?','. Who do you mean?')}
+  return {pl,text:names+'.',thread:{key:lifeKey(people[0]),index:0,pl}}
  }
  const more=last&&during.test(s)
  const source=last&&/^(?:skad (?:to )?wiesz|how do you know|when did i tell you|kiedy ci to mowil[ae]m)$/.test(s)

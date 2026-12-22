@@ -40,6 +40,12 @@ test('approved goals have a traceable history in both languages',()=>{
 test('personal roles and habits are selected explicitly, with no guessing or account crossover',()=>{
  const p=save(save(empty(),'Ola to moja siostra',dateKey()),'My daily habit is reading',dateKey())
  assert.match(ask(p,'Kim jest dla mnie Ola?').text,/siostra/)
+ const answer=ask(p,'Kto jest moją siostrą?')
+ assert.equal(answer.text,'Ola.')
+ assert.match(ask(p,'Skad to wiesz?',answer.thread).text,/Ola.*siostra/)
+ assert.equal(ask(p,"What's my sister's name?").text,'Ola.')
+ assert.match(ask(save(p,'Ewa to moja siostra',dateKey()),'Who is my sister?').text,/Ola, Ewa/)
+ assert.match(ask(empty(),'Who is my sister?').text,/no saved/)
  assert.match(ask(p,'What is my daily habit?').text,/reading/)
  assert.deepEqual(lifeContext(p,'Jak ma na imie moja siostra?'),[p.memory[0]])
  assert.deepEqual(lifeContext(save(p,'Ewa to moja siostra',dateKey()),'moja siostra'),[])
