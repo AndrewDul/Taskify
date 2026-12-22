@@ -15,7 +15,7 @@ const when=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-d
 const getGuest=():Plan=>{try{return planSchema.parse(JSON.parse(localStorage.guest))}catch{return localStorage.started?empty():sample()}}
 type Session={email?:string;admin?:boolean;pub?:string;rev?:number;ai?:boolean;plan?:Plan}
 const homeDay=(d:string)=>formatDay(d,{weekday:'long',day:'numeric',month:'long'})
-function App(){
+export function App(){
  const [p,load]=useState(getGuest),[user,setUser]=useState<Session>({}),[ready,setReady]=useState(standalone)
  const [demo,demoMode]=useState(!localStorage.started),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(false)
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
@@ -260,4 +260,4 @@ function App(){
  {dialogs()}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
-createRoot(document.getElementById('root')!).render(<App/>)
+if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render(<App/>)

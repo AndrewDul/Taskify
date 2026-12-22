@@ -50,7 +50,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow=''):Reply|null{
  const t=(polish:string,english:string)=>pl?polish:english
  const answer=(text:string,change?:Change,follow?:string)=>({text,change,follow})
  if(/^(cancel|anuluj|nie|no)$/i.test(s))return answer('OK.')
- if(/\b(?:lek|leki|leku|tabletk\w*|medication|pills?)\b/.test(s)&&/dawk|ile (?:mam|brac)|dosage|how many|dose/.test(s))return answer(t('Mogę zapisać ustalone godziny przypomnień. Dawkę potwierdź z lekarzem lub farmaceutą.','I can record reminder times. Check doses with your prescriber or pharmacist.'))
+ if(/\b(?:lek|leki|leku|tablet\w*|medication|pills?)\b/.test(s)&&/dawk|ile tablet|ile (?:mam|brac)|dosage|how many|dose/.test(s))return answer(t('Mogę zapisać ustalone godziny przypomnień. Dawkę potwierdź z lekarzem lub farmaceutą.','I can record reminder times. Check doses with your prescriber or pharmacist.'))
  if(/^(zapamietaj|remember )/.test(s)){
   if(/medic|lek[iu]|tablet|password|haslo/.test(s))return answer(t('Użyj prywatnych ustawień.','Use private settings for this.'))
   const memory=raw.replace(/^\S+\s+(?:że |ze |that )?/i,'').slice(0,300)

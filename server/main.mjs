@@ -35,6 +35,7 @@ db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS stats(uid INTEGER,day TEXT,messages INTEGER DEFAULT 0, replies INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, PRIMARY KEY(uid,day));`)
 const push=setupPush(folder,db)
 const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
+const test=process.env.TASKIFY_TEST==='yes'
 const owner=process.env.TASKIFY_OWNER?.trim().toLowerCase()
 const hasAI=!!(process.env.CF_TOKEN&&/^[a-f0-9]{32}$/i.test(process.env.CF_ACCOUNT||'')&&process.env.CF_FREE_ONLY==='yes')
 const today=()=>new Date().toISOString().slice(0,10)
@@ -51,7 +52,8 @@ export const server=createServer(async(req,res)=>{
  const fail=(status,error)=>send(status,{error})
  const ok=data=>send(200,data)
  const host=req.headers.host
- if(![`127.0.0.1:${port}`,`localhost:${port}`].includes(host))return fail(403,'Local access only')
+ const actual=test?server.address()?.port:port
+ if(![`127.0.0.1:${actual}`,`localhost:${actual}`].includes(host))return fail(403,'Local access only')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
@@ -180,7 +182,7 @@ export const server=createServer(async(req,res)=>{
 })
 server.on('error',e=>{if(e.code==='EADDRINUSE')console.error('Taskify may already be running at '+base);else console.error(e.message);process.exitCode=1})
 server.once('close',()=>db.close())
-if(process.env.TASKIFY_TEST!=='yes')server.listen(port,'127.0.0.1',()=>{
+if(!test)server.listen(port,'127.0.0.1',()=>{
  console.log('Taskify · '+base+' · local only · Cloud AI '+(hasAI?'configured':'off'))
  if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[base],{windowsHide:true,detached:true,stdio:'ignore'}).unref()
 })
