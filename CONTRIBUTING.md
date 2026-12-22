@@ -9,3 +9,7 @@ Start a branch for one user-facing change. If it depends on work under review, t
 5. Review the staged files. Exclude local profiles, private data, logs, credentials and build output. Push the branch and open a pull request with results and limitations.
 
 Keep the default branch and the published demo separate from work in progress. Review each change before merging. Use real contributions and give co-authors credit only for work they actually did.
+
+## Automated checks
+
+The planner workflow runs on pull requests and updates to the default branch. Windows and Linux jobs use Node.js 24, install from the lockfile, run the offline tests and synthetic memory comparison, then build the browser and standalone versions. The Windows profile test runs on Windows only. The workflow has read-only repository access and uses no provider credentials. Live AI tests remain manual.
