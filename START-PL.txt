@@ -180,4 +180,16 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
    jednego alertu. Zapis wymaga zgody. Wycofasz ją w Settings.
    W aplikacji na telefonie możesz zaznaczyć prośbę o dzwoniący alarm.
    Włącz alerty i sprawdź uprawnienia urządzenia. W przeglądarce ustaw
-   ważny budzik osobno w Zegarze. Wysyłka e-mail nie jest dostępna.
+   ważny budzik osobno w Zegarze. E-mail wymaga konfiguracji poniżej.
+
+10. Powiadomienia e-mail na koncie lokalnym
+
+   Serwer musi działać w chwili przypomnienia. Administrator ustawia
+   zmienne środowiskowe TASKIFY_SMTP_HOST, TASKIFY_SMTP_PORT (domyślnie
+   465), TASKIFY_SMTP_USER, TASKIFY_SMTP_PASSWORD i TASKIFY_SMTP_FROM
+   przed uruchomieniem serwera. Nie wpisuj haseł w czacie ani w repozytorium.
+   Po zalogowaniu wybierz Settings > Email reminders lub napisz
+   „Włącz przypomnienia e-mail”. Potwierdź wysyłkę kodu i wpisz go
+   w ciągu dziesięciu minut. Po włączeniu otrzymasz ogólne przypomnienie
+   bez treści zadania, także po wylogowaniu. Wyłącz je w tym samym miejscu.
+   Przy testach lokalnych aplikacja nie kontaktuje się z zewnętrzną pocztą.

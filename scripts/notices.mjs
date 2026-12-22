@@ -3,7 +3,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const read=path=>readFileSync(path,'utf8').replace(/\r\n/g,'\n').trimEnd()
-const names=['react','react-dom','scheduler','lucide-react','zod']
+const names=['react','react-dom','scheduler','lucide-react','zod','nodemailer']
 const noticeFile='THIRD_PARTY_NOTICES.txt'
 
 export function renderNotices(){

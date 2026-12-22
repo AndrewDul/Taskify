@@ -9,11 +9,14 @@ import {checkModules} from './check-modules.mjs'
 import {checkMemory} from './check-memory-browser.mjs'
 import {checkReminders} from './check-reminders.mjs'
 import {checkDialogue} from './check-dialogue.mjs'
+import {mailbox} from './test-mailbox.mjs'
 import {checkCoach} from './check-coach.mjs'
 import {checkPersonal} from './check-personal.mjs'
 
 const folder=mkdtempSync(join(tmpdir(),'taskify-browser-'))
 Object.assign(process.env,{TASKIFY_TEST:'yes',TASKIFY_DATA:folder,CF_FREE_ONLY:'no'})
+const smtp=await mailbox()
+process.env.TASKIFY_TEST_SMTP_PORT=smtp.port
 const {server}=await import('../server/main.mjs')
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
@@ -156,10 +159,11 @@ try{
  await checkMemory(browser,url,errors)
  await checkPersonal(browser,url,errors)
  await checkDialogue(browser,url,errors)
- await checkCoach(browser,url,errors)
+ await checkCoach(browser,url,errors,smtp)
  await checkReminders(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{
+ smtp.close()
  await browser?.close()
  await new Promise(resolve=>server.close(resolve))
  rmSync(folder,{recursive:true})

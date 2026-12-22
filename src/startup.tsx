@@ -6,7 +6,7 @@ import {Dialog} from './editor'
 import {confirmAction} from './questions'
 import {ReplyOrb} from './neural'
 
-type Session={session:string;email?:string;admin?:boolean;pub?:string;rev?:number;ai?:boolean;plan?:Plan}
+type Session={session:string;mailConfigured?:boolean;mailEnabled?:boolean;email?:string;admin?:boolean;pub?:string;rev?:number;ai?:boolean;plan?:Plan}
 export type Workspace={user:Session,initial:Plan,guest?:Guest}
 type Problem={message:string,damaged?:string}
 function loadWorkspace(user:Session):Workspace|Problem{

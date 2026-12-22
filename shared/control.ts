@@ -2,7 +2,7 @@ import {clean} from './memory.ts'
 import {findArea,layoutOf} from './workspace.ts'
 import {type Plan} from './planner.ts'
 
-export type Action={mode:'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
+export type Action={mode:'mail'|'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
 export type Guide={action:Action,text:string,pl:boolean,ask:boolean}
 const panels=[
  ['Privacy',/prywatnos|privacy/,'Settings → Privacy'],
@@ -28,6 +28,10 @@ export function guide(raw:string,p:Plan):Guide|undefined{
  const result=(mode:Action['mode'],target:string,path:string,done=''):Guide=>({
   pl,ask,action:{mode,target},text:ask?path+(pl?'. Mogę to zrobić teraz. Chcesz?':'. Shall I do that for you?'):done||(pl?'Otwieram ':'Opening ')+path+'.'
  })
+ if(/\b(?:e-?maile?m?|mailowo|e-?mails?)\b/.test(s)&&(ask||/^(wlacz|wylacz|enable|disable|turn on|turn off)/.test(s))){
+  const enable=!/wylacz|turn off|disable/.test(s)
+  return result('mail',enable?'enable':'disable','Settings → Device & reminders → Email reminders',pl?'Sprawdź ustawienia i potwierdź zmianę.':'Check the settings and confirm the change.')
+ }
  if((ask||/^(?:ustaw|wlacz|zmien|przelacz|change|set|switch|use) /.test(s))&&/motyw|theme|wyglad|tryb (?:jasny|ciemny)|dark mode|light mode/.test(s)){
   const light=/jasn|light|pearl/.test(s)
   if(!light&&!/ciemn|dark/.test(s))return result('panel','Settings','Settings → Pearl theme / Dark theme')

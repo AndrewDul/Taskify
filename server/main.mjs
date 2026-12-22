@@ -11,6 +11,7 @@ import {sensitiveText} from '../shared/tasky.ts'
 import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
+import {emailService} from './email.mjs'
 import {semanticIndex} from './semantic.mjs'
 import {planStore} from './plan-store.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
@@ -42,6 +43,8 @@ const vectors=semanticIndex(folder)
 const push=setupPush(folder,db)
 const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
 const test=process.env.TASKIFY_TEST==='yes'
+export const mail=emailService(db,plans)
+const mailTimer=!test&&mail.configured?setInterval(()=>mail.tick().catch(()=>console.warn('Email reminder service unavailable')),15000).unref():undefined
 const owner=process.env.TASKIFY_OWNER?.trim().toLowerCase()
 const cloud=getCloudConfig(folder)
 const hasAI=!!cloud
@@ -93,7 +96,7 @@ export const server=createServer(async(req,res)=>{
  const u=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.sid=? AND s.expires>? AND u.locked=0').get(sid,now)
  // The tab must identify the session it loaded. The cookie alone can change in another tab.
  const binding=hash=>digest('taskify/view/'+hash)
- const view=(user,hash=sid)=>({session:user?binding(hash):'guest',email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?plans.read(user):undefined,ai:hasAI,pub:push.pub})
+ const view=(user,hash=sid)=>({mailConfigured:mail.configured,mailEnabled:!!user&&mail.enabled(user.id),session:user?binding(hash):'guest',email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?plans.read(user):undefined,ai:hasAI,pub:push.pub})
  if(path==='/api/me')return ok(view(u))
  const expected=u?binding(sid):'guest'
  const supplied=req.headers['x-taskify-session']
@@ -142,6 +145,7 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/admin'&&owner&&u.email===owner){
   if(write){
    if(b.id===uid||typeof b.locked!=='boolean')return fail(400,'Invalid account')
+   if(b.locked)mail.disable(b.id)
    db.prepare('UPDATE users SET locked=? WHERE id=?').run(Number(b.locked),b.id)
    db.prepare('DELETE FROM sessions WHERE uid=?').run(b.id)
   }
@@ -168,6 +172,7 @@ export const server=createServer(async(req,res)=>{
    db.prepare('DELETE FROM sessions WHERE sid=?').run(sid)
   }
   vectors.clear()
+  mail.cancel(uid)
   res.setHeader('Set-Cookie','taskify=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
   return ok({})
  }
@@ -186,9 +191,20 @@ export const server=createServer(async(req,res)=>{
   if(!plans.write(uid,b.rev,p.data))return send(409,{code:'STALE_PLAN',error:'A newer plan is available. Reload before editing.'})
   db.prepare('UPDATE devices SET due=?,retries=0 WHERE uid=?').run(nextAlerts(p.data,now,1)[0]?.at||null,uid)
   vectors.clear()
+  mail.schedule(uid,p.data)
   track();return ok({rev:u.rev+1})
  }
  if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
+ if(path==='/api/email'){
+  if(b.action==='disable'){mail.disable(uid);return ok({enabled:false})}
+  if(!mail.configured)return fail(503,'Email delivery is not configured on the local server.')
+  if(b.action==='request'&&b.consent===true){
+   if(limit('mail'+uid,2)||limit('mail',6))return fail(429,'Please wait before requesting another code.')
+   return await mail.request(u,sid)?ok({sent:true}):fail(400,'Cannot send the verification code. Check email settings.')
+  }
+  if(b.action==='verify'&&mail.verify(u,sid,b.code))return ok({enabled:true})
+  return fail(400,'Invalid or expired code. Request a new one.')
+ }
  if(path==='/api/push'){
   if(!b.endpoint){db.prepare('DELETE FROM devices WHERE sid=?').run(sid);return ok({})}
   if(typeof b.endpoint!=='string'||b.endpoint.length>2200)return fail(400,'Invalid push subscription')
@@ -211,7 +227,7 @@ export const server=createServer(async(req,res)=>{
  return fail(404,'Unknown endpoint')
  }catch{return fail(400,'Could not complete the request. No action confirmed.')}
 })
-server.on('close',()=>vectors.stop())
+server.on('close',()=>{clearInterval(mailTimer);vectors.stop()})
 server.on('error',e=>{if(e.code==='EADDRINUSE')console.error('Taskify may already be running at '+base);else console.error(e.message);process.exitCode=1})
 server.once('close',()=>db.close())
 if(!test)server.listen(port,'127.0.0.1',()=>{

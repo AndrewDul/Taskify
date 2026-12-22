@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 
-export async function checkCoach(browser,url,errors){
+export async function checkCoach(browser,url,errors,smtp){
  const ctx=await browser.newContext({serviceWorkers:'block',locale:'en-GB'})
  const page=await ctx.newPage()
  page.setDefaultTimeout(6500)
@@ -32,6 +32,25 @@ export async function checkCoach(browser,url,errors){
  await page.getByText(/Możemy dziś zwolnić/).waitFor()
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.guest||'{}').checkins),undefined)
  await account(true)
+ if(smtp){
+  await ask('Włącz przypomnienia e-mail')
+  await click('Send code')
+  await page.locator('dialog.question input').waitFor()
+  const code=smtp.messages.at(-1).match(/Code: (\d{6})/)[1]
+  await page.locator('dialog.question input').fill(code)
+  await click('Enable emails')
+  await page.getByText('Email reminders enabled.',{exact:true}).waitFor()
+  await page.reload()
+  await click('Settings')
+  const checkbox=field('Email reminders')
+  assert.equal(await checkbox.isChecked(),true)
+  await checkbox.click()
+  await click('Stop emails')
+  await page.getByText('Email reminders disabled.',{exact:true}).waitFor()
+  assert.equal(await checkbox.isChecked(),false)
+  await page.keyboard.press('Escape')
+  console.log('Local SMTP verification, reload and opt-out passed')
+ }
  await click('Reminders')
  await page.locator('.shade').getByText('How are you feeling today?').click()
  assert.equal(await field('Energy').inputValue(),'-1')

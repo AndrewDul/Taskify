@@ -82,6 +82,12 @@ Customise lets you reorder sections, hide them, change the default type and colo
 
 Insights counts checked activities, logged focus time and completed study sessions over the selected period. Untimed study uses the planned duration unless the user recorded an actual duration. Private reminders are excluded.
 
+## Reminder delivery
+
+The local account server can send generic reminders through Nodemailer with TLS on port 465 or required STARTTLS on other ports. SMTP is opt-in. Set TASKIFY_SMTP_HOST, TASKIFY_SMTP_PORT, TASKIFY_SMTP_FROM, TASKIFY_SMTP_USER and TASKIFY_SMTP_PASSWORD in the launch environment. Only a signed-in user can request a code. The recipient comes from the account record. Verification is bound to that user and session for ten minutes with five guesses. The database retains the account reference and schedule, not an email copy or verification code.
+
+The worker checks every fifteen seconds. Simultaneous alerts share a single message without titles, amounts, dates or health details. A failed delivery has three short retries. The five-minute catch-up window limits stale alerts. Disabling, deleting or locking an account stops future deliveries. Sign-out leaves a verified subscription active. A provider may still deliver an in-flight message. The test transport only accepts loopback and fictional recipients.
+
 ## Briefing, focus and conversation
 
 The welcome view shows outstanding work, project deadlines and free minutes from 08:00 to 21:00 local time. Its fold button remembers the setting in this browser. When Finance is visible, the count of unpaid bills covers today and the next six dates, including any in the following month. Opening that list is a local query. The same named bill can be retrieved with “Ile płacę za internet?” or “When is internet due?”.

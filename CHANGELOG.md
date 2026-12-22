@@ -4,6 +4,11 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Local reminder delivery
+
+- Added optional account email reminders with address verification, a private notification body, bounded retries and a local SMTP test receiver.
+- Added task selection, corrections, multi-part requests, weekly comparisons and optional planning warnings in the briefing and reminder list.
+
 ### Local semantic memory
 
 - Added multilingual search by meaning in chat and Memory. Account searches can use an optional local model. Exact project decisions stay separate.

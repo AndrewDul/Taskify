@@ -97,7 +97,7 @@ export function deviceAlerts(p:Plan,now=Date.now()){
  return nextAlerts(p,now).map(a=>ringing.has(a.id.slice(0,36))?{...a,kind:'Alarm' as const}:a)
 }
 
-export function reminderHelp(items:Item[],pl:boolean,native:string,mobile:boolean,standalone:boolean,push:boolean){
+export function reminderHelp(items:Item[],pl:boolean,native:string,mobile:boolean,standalone:boolean,push:boolean,email:'off'|'available'|'enabled'='off'){
  const t=(a:string,b:string)=>pl?a:b
  const times=items.filter(i=>i.remind&&i.time).map(i=>i.time+' · '+i.date+' · '+i.repeat).join(', ')
  if(!times)return ''
@@ -106,6 +106,6 @@ export function reminderHelp(items:Item[],pl:boolean,native:string,mobile:boolea
   push?t('Push wymaga działającego serwera i uprawnień do powiadomień.','Push needs a running server and notification permission.'):
   t('Zostaw Taskify otwarte. W Settings możesz włączyć powiadomienia. Push w tle wymaga konta, zgody i działającego serwera.','Keep Taskify open. Enable notifications in Settings. Background push needs an account, permission and a running server.')
  return times+'. '+delivery+' '+(!native?t('Przeglądarka nie ustawia budzika systemowego. ','The browser cannot set a system alarm. '):'')+
-  t('E-mail jest niedostępny. ','Email is unavailable. ')+(mobile||native?t('Na telefonie','On your phone'):t('Dla ważnych terminów na telefonie','For important reminders on your phone'))+
+  (email==='enabled'?t('Włączono ogólne przypomnienia e-mail. ','Generic reminder emails are on. '):email==='available'?t('E-mail włączysz w Settings. ','Enable email in Settings. '):t('E-mail jest niedostępny. ','Email is unavailable. '))+(mobile||native?t('Na telefonie','On your phone'):t('Dla ważnych terminów na telefonie','For important reminders on your phone'))+
   t(' sprawdź Zegar → Budzik → +. Ustaw podane godziny i powtarzanie, zapisz i sprawdź, czy alarm jest włączony.',' check Clock → Alarm → +. Enter the times and repeat settings, save and verify the alarm is on.')
 }

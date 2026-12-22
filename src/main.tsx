@@ -48,6 +48,7 @@ function Planner({user,guest,initial}:Workspace){
  const [demo,demoMode]=useState(guest?.demo??false),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(localStorage.mobileSidebar==='open')
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
+ const [emailOn,setEmailOn]=useState(!!user.mailEnabled)
  const [settings,rerender]=useState(0),[saving,busy]=useState(false),[list,scope]=useState('Open'),[accountMode,signup]=useState(false),[accessError,fail]=useState(''),[users,admin]=useState<any[]>([])
  const [focus,focusFor]=useState(0),[remain,left]=useState(1500),[custom,rename]=useState(localStorage.person||'')
  const [focusLength,setLength]=useState(25),[focusItem,setFocusItem]=useState<string>()
@@ -92,6 +93,7 @@ function Planner({user,guest,initial}:Workspace){
   localStorage.compactNav=compact?'yes':'no'
  },[pearl,compact])
  function control({mode,target}:Action){
+  if(mode==='mail')void act(()=>emailAlerts(target==='enable'))
   if(mode==='theme')theme(target==='pearl')
   if(mode==='page')go(target)
   if(mode==='group')go('Tasks',target)
@@ -363,6 +365,22 @@ function Planner({user,guest,initial}:Workspace){
  }
  const switchLine=(text:string,checked:boolean,action:()=>void)=><label className="switch">{text}<input type="checkbox" checked={checked} onChange={action}/></label>
  async function act(fn:()=>Promise<any>){try{const result=await fn();if(typeof result==='string')flash(result);rerender(v=>v+1)}catch(e){flash((e as Error).message)}}
+ async function emailAlerts(enable:boolean){
+  if(!signed||!user.mailConfigured&&!emailOn){open('Settings');return 'Sign in and configure SMTP on the local server.'}
+  if(emailOn===enable)return enable?'Email reminders already enabled.':'Email reminders already disabled.'
+  if(!enable){
+   if(await confirmAction('Stop reminder emails for this account?','Stop emails')){
+    await api('email',{action:'disable'});setEmailOn(false);return 'Email reminders disabled.'
+   }
+   return
+  }
+  if(!await confirmAction('Send a code to your account email? After verification, Taskify will send generic reminders even when signed out. The server must stay on.','Send code'))return
+  await api('email',{action:'request',consent:true})
+  const code=await askText('Enter the six-digit code from your email within ten minutes.','','Enable emails')
+  if(!code)return
+  await api('email',{action:'verify',code:code.trim()});setEmailOn(true)
+  return 'Email reminders enabled.'
+ }
  function settingsPanel(){
   return <div className="stack">
    <div className="line"><span className="avatar">{first[0]}</span><div className="grow"><b>{user.email||'On this device'}</b><small>{signed?'Private account · local server':demo?'Explore with sample data':'Browser storage only'}</small></div>
@@ -379,6 +397,7 @@ function Planner({user,guest,initial}:Workspace){
     <button className="soft" onClick={async()=>{if(demo)return flash('Start an empty planner first to avoid copying demo data.');if(await confirmAction('Allow calendar access to keep timed entries updated? New entries will also sync.','Link calendar'))sendDevice('link',calendarItems(p))}}>Link calendar</button>
     <button className="soft" onClick={()=>sendDevice('unlink')}>Stop updates</button>
    </div></>}
+   {signed&&(user.mailConfigured||emailOn)&&switchLine('Email reminders',emailOn,()=>void act(()=>emailAlerts(!emailOn)))}
    {switchLine('Private medication reminders',p.health,async()=>{
     if(p.health&&items.some(i=>i.kind==='Medication')){if(!await confirmAction('Revoke consent and remove all medication reminders?','Remove reminders'))return}
     if(!p.health&&!await confirmAction('I explicitly agree to Taskify storing my private reminder schedule here. Guest data is unencrypted. I can withdraw this in Settings. Do not enter prescriptions in chat. Continue?','I agree'))return
@@ -475,7 +494,7 @@ function Planner({user,guest,initial}:Workspace){
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?'Collapse sidebar':'Expand sidebar'} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
   <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||area?.name||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
  </div>
- <Assistant editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}
