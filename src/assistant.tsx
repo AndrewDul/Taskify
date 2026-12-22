@@ -1,13 +1,14 @@
 import {constraints} from '../shared/constraints'
 import {outreachTurn,feedbackFor,offerAllowed} from '../shared/outreach'
 import {factTurn} from '../shared/facts'
+import {goalHistory,lifeChange} from '../shared/life-changes'
 import {dayReview} from '../shared/day'
 import {lifeTurn,type RecallThread} from '../shared/life'
 import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
 import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
 import {knowledge} from '../shared/knowledge'
-import {replacedNotes,withoutMemory} from '../shared/memory'
+import {replacedNotes,topic,withoutMemory} from '../shared/memory'
 import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
 import {initiative,guidance,personal,social,chatStyle,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
@@ -329,7 +330,8 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
-  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(outreachTurn(input,p)??dayReview(input,p,new Date(),pulse)??factTurn(input,p,recallThread.current)??lifeTurn(input,p,recallThread.current))
+  const lastRecall=recallThread.current
+  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(outreachTurn(input,p)??dayReview(input,p,new Date(),pulse)??factTurn(input,p,lastRecall)??lifeChange(input,p)??lifeTurn(input,p,lastRecall))
   recallThread.current=undefined
   const freeChat=local&&support?.mode==='listen'&&!support.private&&!sensitiveText(q)&&!/^(?:stop|nie teraz|not now|anuluj|cancel|nie|no)[.!]?$/i.test(q)
   const leaveSupport=support&&(freeChat||personalRecall||/^(?:zmienmy temat|nowy temat|new topic)/.test(clean(q))||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
@@ -356,6 +358,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    }
    if(personalRecall){
     recallThread.current='thread' in personalRecall?personalRecall.thread as RecallThread:undefined
+    if('person' in personalRecall&&typeof personalRecall.person==='string')entity.current={kind:'person',name:personalRecall.person}
     add(input,true,true);present(personalRecall,personalRecall.pl);return
    }
    if(!proposal&&!missing&&/^(?:zmienmy temat|porozmawiajmy o czyms innym|nowy temat|new topic|let.s (?:change the subject|talk about something else))[.?!]?$/.test(clean(q))){
@@ -386,7 +389,14 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     add(input,true,true);present(link,link.pl);return
    }
    const memory=knowledge(q+(input.endsWith('?')&&!q.endsWith('?')?'?':''),p,previous)??followMemory(q,p,previous)
-   if(memory){if('note' in memory&&typeof memory.note==='string')previousNote.current=memory.note;add(input,true,true);present(memory,memory.pl);return}
+   if(memory){
+    if('note' in memory&&typeof memory.note==='string'){
+     previousNote.current=memory.note
+     const key=topic(memory.note)
+     if(!memory.change&&(key==='home-city'||key==='occupation'))recallThread.current={key,index:0,pl:memory.pl}
+    }
+    add(input,true,true);present(memory,memory.pl);return
+   }
   }
   const cancelled=cancel||/^(anuluj|cancel|stop|nie|no)[.!]?$/i.test(q)
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&(!support||/^(?:focus|skupienie) /.test(clean(q)))){
@@ -507,7 +517,8 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    if(!r&&!shortcut&&!sensitive&&local){
     try{
      const skip=withoutMemory(q)
-     const result:Reply=await api('local',{prompt:q,history:skip?[]:localTurns.current,consent:true,model:local,rev:revision,
+     const context=skip?[]:goalHistory(p,lastRecall,q)??localTurns.current
+     const result:Reply=await api('local',{prompt:q,history:context,consent:true,model:local,rev:revision,
       plan:signed?undefined:guestContext(p,q)})
      if(live.current!==p||localStorage.ollama!==local){
       add(pl?'Plan lub model się zmienił. Zapytaj ponownie.':'The plan or model changed. Please ask again.',false,true,'warning')
@@ -519,7 +530,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
       return
      }
      r=result
-     if(!r.change&&!skip)localTurns.current=[...localTurns.current,'User: '+q,'Tasky: '+r.text].slice(-10)
+     if(!r.change&&!skip)localTurns.current=[...context,'User: '+q,'Tasky: '+r.text].slice(-10)
     }catch(error){
      if(error instanceof PlanConflict||live.current!==p||localStorage.ollama!==local){
       localTurns.current=[]

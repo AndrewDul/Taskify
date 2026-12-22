@@ -1,5 +1,13 @@
 # Local conversation, memory and planning
 
+## Latest local checks
+
+The same bilingual test that previously passed 94 cases now passed all 100 on this computer. All 200 turns selected the expected language. Of these, 120 used generation. Median response time was 292 ms and the 95th percentile was 1,221 ms, including direct replies. Mean input before instructions stayed at 317 bytes. These numbers describe a single local run.
+
+Short edits recognise a word inside a hyphenated name. When the prompt explicitly requests a capitalised word, the adapter can repair a single unambiguous spelling difference. Multiple close spellings are left to the model. A creative request to keep the recalled goal name can use the exact title above a short caption.
+
+Run `node scripts/check-long-chat.mjs` with Ollama for four additional six-turn dialogues. All 24 checks passed in this run, including language changes, personal references, edits and topic changes. The checks cover required words, unwanted references and unexpected plan changes. They do not measure how natural the full answer sounds. Results below from earlier runs are retained for comparison.
+
 ## Model choice
 
 In the browser served by Taskify, select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. Guests can use it. A previously selected Qwen model stays selected. Disconnect and reconnect to opt into both models after installing Bielik. Check that both names appear. The offline HTML file and native apps use local commands.

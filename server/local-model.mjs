@@ -130,7 +130,8 @@ export function correctedWording(prompt,recent){
  if(!match)return
  const from=match[1]||match[3],to=match[2]||match[4]
  let found=false
- const text=last.slice(7).replace(/[\p{L}\d-]+/gu,word=>{
+ const tokens=from.includes('-')?/[\p{L}\d-]+/gu:/[\p{L}\d]+/gu
+ const text=last.slice(7).replace(tokens,word=>{
   if(clean(word)!==clean(from))return word
   found=true
   return to
@@ -152,6 +153,29 @@ export function personalAnswer(plan,prompt){
 export function exactWord(prompt){
  const word=prompt.match(/(?:^|[.!?]\s+)(?:podaj tylko s[łl]owo|give me only the word|say only|odpisz tylko)\s+["„]?([\p{L}\d-]{1,50})["”]?[.!]?$/iu)?.[1]
  if(word&&!sensitiveText(word))return word
+}
+// Correct a single spelling drift only for a specifically requested capitalised name.
+// Never guess between several similar words or edit longer words containing it.
+export function preserveName(text,name){
+ if(!name||!/\p{Lu}/u.test(name[0])||name.length<4)return text
+ const words=text.match(/\p{L}+/gu)||[]
+ if(words.includes(name))return text
+ const close=words.filter(word=>{
+  if(!word.startsWith(name[0])||Math.abs(word.length-name.length)>1)return false
+  const a=clean(word),b=clean(name)
+  if(a===b)return true
+  if(a.length===b.length)return [...a].filter((letter,i)=>letter!==b[i]).length===1
+  const [long,short]=a.length>b.length?[a,b]:[b,a]
+  return [...long].some((_,i)=>long.slice(0,i)+long.slice(i+1)===short)
+ })
+ if(new Set(close).size!==1)return text
+ return text.replace(/\p{L}+/gu,word=>word===close[0]?name:word)
+}
+export function captionTitle(prompt,recent){
+ if(withoutMemory(prompt)||!/\b(?:motto|slogan|tagline|podpis)\b/.test(clean(prompt))||
+  !/\b(?:zachowaj nazwe|keep (?:the|its) name)\b/.test(clean(prompt)))return
+ const title=recent.at(-1)?.match(/^Tasky: (?:Twój główny cel|Your main goal) · ([^·\n]{1,100})$/u)?.[1]
+ if(title&&!sensitiveText(title))return title
 }
 let running=false
 export async function infer(p,prompt,history,related=[],selected){
@@ -178,6 +202,7 @@ export async function infer(p,prompt,history,related=[],selected){
   const nameFrom=text=>text?.match(/(?:^|\s)(?:u[żz]yj s[łl]owa|pod nazw[ąa]|include the word|called|use)\s+["„]?([\p{L}\d-]+)["”]?[.!]?$/iu)?.[1]
   const keepName=/\b(?:zachowaj nazw[eę]|keep (?:the|its) name)\b/i.test(clean(prompt))
   const previous=keepName?input.recent.findLast(x=>x.startsWith('User: ')):undefined
+  const title=captionTitle(prompt,input.recent)
   const literal=nameFrom(prompt)||nameFrom(previous)
   const preserve=literal?(polish?' Zachowaj dokładną pisownię. W odpowiedzi musi wystąpić osobne słowo „'+literal+'”. Bez odmiany i łączenia wyrazów.':' Include “'+literal+'” as a separate word with that exact spelling.'):''
   const system=drafting?rules+proposalRules:chat+' '+tone+preserve+(plain?'':' Return only the answer in the text field.')
@@ -215,15 +240,19 @@ export async function infer(p,prompt,history,related=[],selected){
     const parts=word.split(/(?<=\p{Ll})(?=\p{Lu})/u)
     return parts.includes(literal)?parts.join(' '):word
    })
-   if(!includes(reply.text))reply.text=separate(reply.text)
+   if(!includes(reply.text))reply.text=preserveName(separate(reply.text),literal)
    if(!includes(reply.text)){
     messages.push({role:'assistant',content:reply.text},{role:'user',content:polish?
      'Popraw odpowiedź. Zacznij od dokładnego słowa „'+literal+'”, potem spacja i reszta tekstu. Nie dodawaj wyjaśnień.':
      'Revise the answer. Start with the exact word “'+literal+'”, then a space and the remaining text. No explanation.'})
     const revised=await complete()
-    revised.text=separate(revised.text)
+    revised.text=preserveName(separate(revised.text),literal)
     if(includes(revised.text))reply=revised
    }
+  }
+  if(plain&&title&&!clean(reply.text).includes(clean(title))){
+   const caption=reply.text.replace(/^(?:motto|slogan|tagline)\s*[:·-]\s*/i,'').trim()
+   if(caption&&caption.length<=240&&!caption.includes('?'))reply.text=title+'\n'+caption
   }
   return {reply,tokens}
  }finally{running=false}
