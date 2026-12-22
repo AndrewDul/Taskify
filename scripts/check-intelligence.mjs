@@ -54,7 +54,7 @@ export async function checkIntelligence(browser,url,errors){
  if(process.env.TASKIFY_TEST_OLLAMA==='yes'){
   await click('Settings')
   await click('Connect local AI · Ollama')
-  await button('Disconnect qwen3:4b-instruct').waitFor()
+  await page.getByRole('button',{name:/^Disconnect qwen3:4b-instruct(?: \+ taskify-bielik:4\.5b)?$/}).waitFor()
   await page.keyboard.press('Escape')
   await page.locator('.modelStatus').filter({hasText:'qwen3:4b-instruct'}).waitFor()
   const model=async text=>{
@@ -64,7 +64,7 @@ export async function checkIntelligence(browser,url,errors){
    const result=await response
    assert.equal(result.status(),200)
    const body=await result.json()
-   console.log('Local Qwen response in',Date.now()-start,'ms')
+   console.log('Local Ollama response in',Date.now()-start,'ms')
    return body
   }
   const idea=await model('Ola potrzebuje pomysłu na prezentację. Połącz jej hobby z tematyką projektu i zaproponuj jeden konkretny tytuł. Bez zmian w planie.')
@@ -108,7 +108,7 @@ export async function checkIntelligence(browser,url,errors){
   const press=name=>tab.getByRole('button',{name,exact:true}).click()
   await press('Settings')
   await press('Connect local AI · Ollama')
-  await tab.getByRole('button',{name:'Disconnect qwen3:4b-instruct',exact:true}).waitFor()
+  await tab.getByRole('button',{name:/^Disconnect qwen3:4b-instruct(?: \+ taskify-bielik:4\.5b)?$/}).waitFor()
   await tab.keyboard.press('Escape')
   const lines=[]
   for(const prompt of ['Wymyśl krótką nazwę klubu astronomii, inspiracją jest Saturn.','Uzasadnij swój wybór w jednym zdaniu.']){
@@ -128,7 +128,7 @@ export async function checkIntelligence(browser,url,errors){
    lines.push('User: '+prompt,'Tasky: '+body.text)
   }
   await guest.close()
-  console.log('Guest conversation and follow-up with Qwen passed')
+  console.log('Guest conversation and follow-up with Ollama passed')
  }
  await ctx.close()
  console.log('Account relationships, follow-ups and forgetting passed')

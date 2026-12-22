@@ -99,7 +99,7 @@ export function guidance(p:Plan,now:Date,pl:boolean):Reply{
  return {text:info+t('Proponuję zacząć od tych zadań. Zachowam ich długość i zostawię spotkania na miejscu.','Let’s start with these tasks. I’ll keep their lengths and leave meetings in place.'),change:{items:changes}}
 }
 
-export type Support={pl:boolean,mode:'listen'|'offer',subject?:'work'|'study'|'time'|'people'|'progress',turn?:number}
+export type Support={private?:boolean,pl:boolean,mode:'listen'|'offer',subject?:'work'|'study'|'time'|'people'|'progress',turn?:number}
 export type PersonalReply=Reply&{pl:boolean,support?:Support,reaction?:'cheer'|'listening'|'puzzled',focus?:number}
 export function chatStyle(p:Plan){
  return hasRule(p.memory,'direct')?'direct':hasRule(p.memory,'warm')?'warm':'neutral'
@@ -141,7 +141,7 @@ function listening(s:string,state:Support,p:Plan):PersonalReply{
   subject==='progress'?t('Co z tego chcesz powtórzyć następnym razem?','What would you do again next time?'):
   turn%2?t('Co jest w tym dla Ciebie najważniejsze?','Which part matters to you most?'):t('Możesz opowiedzieć mi o tym więcej.','You can tell me more about that.')
  const quiet=/bez rad|nie chce rad|tylko posluchaj|nie pytaj|no advice|no questions|just listen/.test(s)
- return {pl,support:{pl,mode:'listen',subject,turn},reaction:'listening',choices:[t('Nie teraz','Not now')],
+ return {pl,support:{pl,mode:'listen',subject,turn,private:true},reaction:'listening',choices:[t('Nie teraz','Not now')],
   text:quiet||turn%3===0?t('Słucham.','I’m listening.'):(!follow&&chatStyle(p)==='warm'&&!hasRule(p.memory,'brief')?t('Jestem z Tobą. ','I’m here. '):'')+line}
 }
 
@@ -165,7 +165,7 @@ export function personal(q:string,p:Plan,state?:Support,now=new Date()):Personal
  if(!state&&/nie (?:jestem|czuje)|not (?:feeling |really )?(?:overwhelm|sad|upset|frustrat)/.test(s))return
  const minutesMatch=s.match(/\b(\d{1,3})\s*min/)
  if(state?.mode==='offer'&&/^(?:chce pogadac|pogadajmy|po prostu posluchaj|tylko pogadac|just listen|let.s talk|talk)$/.test(s)){
-  return {pl,support:{pl,mode:'listen'},text:t('Jestem tutaj. Co było dziś najtrudniejsze? Możesz opisać tylko tyle, ile chcesz.','I’m here. What was the hardest part of today? Share as much or as little as you want.')}
+  return {pl,support:{pl,mode:'listen',private:true},text:t('Jestem tutaj. Co było dziś najtrudniejsze? Możesz opisać tylko tyle, ile chcesz.','I’m here. What was the hardest part of today? Share as much or as little as you want.')}
  }
  if(state&&/^(?:uporzadkuj plan|pomoz mi z planem|plan|sort out my plan|help me plan)$/.test(s))return {pl,...guidance(p,now,pl)}
  if(state&&/^(?:maly krok|jeden maly krok|small step|one small step)$/.test(s)||state?.mode==='offer'&&/^(tak|yes|sprobujmy|dobra)$/.test(s)||minutesMatch&&state?.mode!=='listen'&&(state||distress)){

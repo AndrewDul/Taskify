@@ -73,3 +73,30 @@ test('Ollama uses only a selected local model and rejects an incomplete answer',
  assert.deepEqual(calls.at(-1).messages.slice(-3),[{role:'user',content:'Wybierz nazwę'},{role:'assistant',content:'Saturn'},{role:'user',content:'Uzasadnij wybór.'}])
  assert.doesNotMatch(JSON.stringify(calls.at(-1)),/schedule":\[|Hidden|900123/)
 })
+
+test('local Polish companion needs consent, tracks language switches and keeps conversation read-only',async t=>{
+ const primary='qwen3:4b-instruct',pl='taskify-bielik:4.5b'
+ const bodies=[]
+ const models=[{name:primary},{name:pl,remote_model:'cloud'}]
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  if(url.endsWith('tags'))return Response.json({models})
+  const body=JSON.parse(options.body)
+  bodies.push(body)
+  return Response.json({model:body.model,done:true,message:{content:body.format?JSON.stringify({text:'Which day?',items:[]}):'Saturn.'}})
+ })
+ assert.equal(await detect(),primary)
+ delete models[1].remote_model
+ const pair=await detect()
+ assert.equal(pair,primary+' + '+pl)
+ const chat=async(q,selected=pair)=>{
+  await infer(empty(),q,['User: Wymyśl nazwę','Tasky: Kosmos'],[],selected)
+  return bodies.at(-1)
+ }
+ assert.equal((await chat('Jeszcze krocej',primary)).model,primary)
+ assert.equal((await chat('Jeszcze krocej')).model,pl)
+ assert.equal((await chat('Say that in English')).model,primary)
+ for(const q of ['What if I schedule a trip?','How can I plan a trip?','Nie wpisuj nic, tylko doradz','Jak mam zaplanować tydzień?'])assert.equal((await chat(q)).format,undefined)
+ const draft=await chat('Wpisz spotkanie na jutro')
+ assert.equal(draft.model,primary)
+ assert.ok(draft.format.properties.items)
+})

@@ -63,7 +63,7 @@ export async function checkPolish(browser,url,errors){
  if(process.env.TASKIFY_TEST_OLLAMA==='yes'){
   await click('Settings')
   await click('Connect local AI · Ollama')
-  await button('Disconnect qwen3:4b-instruct').waitFor()
+  await page.getByRole('button',{name:/^Disconnect qwen3:4b-instruct(?: \+ taskify-bielik:4\.5b)?$/}).waitFor()
   await page.keyboard.press('Escape')
   const pending=page.waitForResponse(r=>r.url().endsWith('/api/local'),{timeout:165000})
   await ask('Potrzebuje pomyslu na tytul prezentacji o tym, jak roboty badaja Ksiezyc. Podaj jeden krotki tytul po polsku.')
@@ -73,7 +73,17 @@ export async function checkPolish(browser,url,errors){
   assert.equal(body.change,undefined)
   assert.match(body.text,/księży|srebrn.*glob/i)
   assert.match(body.text,/robot|maszyn|łazik/i)
-  assert.equal(calls.length,1)
+  for(const [question,expected] of [['Give me a two word name for a club about Saturn. Include Saturn.',/saturn/i],['Why does that name suit the club? Mention the planet by name.',/saturn/i]]){
+   const response=page.waitForResponse(r=>r.url().endsWith('/api/local'),{timeout:165000})
+   await ask(question)
+   const res=await response
+   assert.equal(res.status(),200)
+   const answer=await res.json()
+   assert.match(answer.text,expected)
+   assert.equal(answer.change,undefined)
+   assert.equal(await preview.count(),0)
+  }
+  assert.equal(calls.length,3)
   console.log('Local Polish answer to an unaccented creative request passed')
  }
  await ctx.close()
