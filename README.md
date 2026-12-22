@@ -1,37 +1,43 @@
-# Taskify - A Dynamic To-Do List Application
+# Taskify by DevDul
 
-**Live Demo**: [https://andrewdul.github.io/Taskify/](https://andrewdul.github.io/Taskify/)
+Taskify is a browser planner. Type a goal in English or Polish and Tasky helps turn it into a plan you can review. Tasks, recurring reminders, projects, calendar exports and spending are available without a language model.
 
-Taskify is a dynamic and user-friendly to-do list application that allows users to manage their tasks efficiently by creating, updating, and deleting categories and tasks. The app is fully responsive, ensuring a seamless user experience across all devices.
+**Development preview.** The account server runs on your own computer. The older GitHub Pages demo does not run this server. Public hosting, production access controls and full phone testing are still outstanding.
 
-## **Features**
-- **Category Management**: Add, rename, and delete categories to organize tasks better.
-- **Task Management**: Add tasks within categories, mark tasks as completed, and delete tasks as needed.
-- **Search Functionality**: Quickly find specific categories using the search bar.
-- **Smooth Navigation**: Scroll through categories with the carousel navigation buttons (`◄` and `►`).
-- **Responsive Design**: The app adjusts to both desktop and mobile devices, ensuring consistent layout and functionality.
-- **Interactive UI**: User-friendly interface with intuitive actions, like clicking to toggle task completion and drag-and-drop scrolling for categories.
+## Run locally
 
-## **How to Use**
-1. **Add a Category**: Click the `+` button to create a new category.
-2. **Search Categories**: Use the search bar to find specific categories by name.
-3. **Add a Task**: Inside a category, type a task in the input field and click the arrow button to save it.
-4. **Mark Tasks**: Click on a task to mark it as completed.
-5. **Delete Items**: Use the trash icons to delete tasks or categories.
-6. **Navigate Categories**: Use the left (`◄`) and right (`►`) buttons to scroll through the categories.
+Use Node.js 24 with npm. From the project folder run
 
-## **Technologies Used**
-- **React**: For building the user interface and managing state.
-- **Custom Hooks**: To encapsulate the logic for categories and tasks (`useCategories`).
-- **CSS**: For styling and creating a responsive layout.
-- **JavaScript**: For implementing functionality such as scrolling and search.
+```sh
+npm ci
+npm start
+```
 
-## **Future Enhancements**
-- **Persistent Storage**: Save tasks and categories to local storage or a database for long-term use.
-- **Collaborative Features**: Enable multiple users to share and collaborate on task lists.
-- **Drag-and-Drop**: Add functionality to rearrange tasks and categories easily.
+Open [Taskify on this computer](http://127.0.0.1:4173/). Keep the terminal running. Use `npm run serve` to serve a build again. Rebuild after changing the client.
 
-## **How to Run Locally**
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/AndrewDul/Taskify.git
+1. Try the sample day or create a local account in Settings. Guest data belongs to this browser and origin. It does not move into an account when you sign in.
+2. Try “My goal is to finish my portfolio” or “Zaplanuj naukę ROS do piątku”. Review the draft, change a time, then confirm or discard.
+3. Open Memory to edit preferences, review goals or enable planning patterns. Clear chat leaves approved plans and notes in place.
+
+See [START-PL.txt](START-PL.txt) for the Windows launchers, Polish examples and phone setup. The standalone HTML build works without the account server. Native phone experiments live in `mobile/`. Saving a wake-up reminder in the browser does not set a system alarm.
+
+## How it works
+
+- **Browser** · React and TypeScript in `src/`. The planner, conversation and memory controls share one plan.
+- **Planning** · `shared/` holds the validation rules, local commands, scheduling, preferences and checks on AI proposals.
+- **Server** · Node and SQLite in `server/`. The server binds to loopback. The default `.taskify/` folder contains account data and local keys. Keep it private. Anyone who can read the database and its key may read the plans.
+- **Optional AI** · Local commands work immediately. A local Ollama model and Cloudflare Workers AI (GPT-OSS 120B) are optional. For Workers AI set server-only environment variables `CF_ACCOUNT`, `CF_TOKEN` and `CF_FREE_ONLY=yes` or use a paired Windows profile. Keep credentials out of browser code and Git. Verify the provider plan first. The flag records your choice and cannot enforce provider billing.
+- **Cloud privacy** · Sign in and enable the cloud model in Settings to send prompts and selected planning context to Cloudflare. Filters can miss sensitive information. Keep private details out of AI conversations.
+
+## Verify a change
+
+```sh
+npm test
+npm run build
+```
+
+The default suite uses temporary data and simulated provider replies. The build runs TypeScript, Vite and standalone packaging. With a configured provider, `npm run test:live` sends a fictional conversation using the provider allowance. It is separate from the default suite.
+
+## Development
+
+Work in reviewable stages. Each pull request should explain the user-visible change, include the relevant checks and describe anything still unverified. Keep deployment separate from review. See [CONTRIBUTING.md](CONTRIBUTING.md).
