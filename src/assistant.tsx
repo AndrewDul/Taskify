@@ -1,3 +1,4 @@
+import {relationTurn,type Reference} from '../shared/relations'
 import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/requests'
 import {knowledge} from '../shared/knowledge'
 import {replacedNotes} from '../shared/memory'
@@ -62,6 +63,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  live.current=p
  const previousNote=useRef<string|undefined>(undefined)
  const explanation=useRef<string|undefined>(undefined)
+ const entity=useRef<Reference|undefined>(undefined)
  const calendar=useRef<Thread|undefined>(undefined)
  const [missing,setMissing]=useState<MissingTime>()
  const [pick,setPick]=useState<PickItem>()
@@ -245,6 +247,8 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  const lastEntity=entity.current
+  entity.current=undefined
   const thread=calendar.current
   calendar.current=undefined
   const previous=previousNote.current
@@ -275,6 +279,11 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    if(plan){add(input,true,true);present(plan,locale.code==='pl-PL'||/zaplanuj|uloz|rozloz|rozplanuj/.test(clean(q)));return}
    const answer=calendarTurn(q,p,thread)
    if(answer){calendar.current=answer.thread;add(input,true,true);present(answer,answer.pl);return}
+   const link=relationTurn(input,p,lastEntity)
+   if(link){
+    entity.current=link.reference;previousNote.current=link.note
+    add(input,true,true);present(link,link.pl);return
+   }
    const memory=knowledge(q+(input.endsWith('?')&&!q.endsWith('?')?'?':''),p,previous)??followMemory(q,p,previous)
    if(memory){if('note' in memory&&typeof memory.note==='string')previousNote.current=memory.note;add(input,true,true);present(memory,memory.pl);return}
   }
@@ -425,6 +434,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
+  entity.current=undefined
   calendar.current=undefined
   previousNote.current=undefined
   setMissing(undefined);setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)

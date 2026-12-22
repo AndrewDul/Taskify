@@ -79,6 +79,12 @@ In a local GPT-OSS 120B run, the provider reported 3,379 input tokens with the p
 
 The separate five-turn planning test initially lost the chosen priority when the assistant's earlier reply was dropped. Keeping short exchanges together fixed this case. Run `npm run test:live` to check it again. Live output varies. Neither test estimates typical savings across users, generation cost or performance at scale.
 
+## Connections
+
+In chat try “Ola pracuje nad projektem Atlas”, “Projekt Atlas dotyczy robotyki” and “Ola lubi astronomię”. Approve each statement. Ask “Co wiesz o Oli?”, “A jakie zadania?” or “Who works on project Atlas?”. “Zapomnij, że Ola pracuje nad projektem Atlas” removes the link after approval. The tasks and other facts remain.
+
+Each link is derived from an approved note. Account notes use the same encrypted notebook. The current plan provides project steps and matching future entries. A matching title is context, not evidence that someone will attend. Tasky follows at most one intermediate person or project. It asks for a full name when a first name matches several people. Name inflections and relation phrases are limited to common forms. Use full names for precise matching.
+
 ## Reviewing older notes
 
 Ask “Przejrzyj pamięć” or “Review my memory”. Tasky stores the date of the last approval with the plan. Older notes imported without a date keep an unknown date. A correction replaces the previous note after approval. Deleting a note also removes its date. No earlier text is archived.

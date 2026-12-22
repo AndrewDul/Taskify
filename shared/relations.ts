@@ -1,0 +1,100 @@
+import {activeMemory,briefKey,clean,linkKey,namedTopics,readLink,sensitiveText} from './memory.ts'
+import {dateKey,done,scheduled,type Plan} from './planner.ts'
+import type {Reply} from './tasky.ts'
+
+type Link=NonNullable<ReturnType<typeof readLink>>
+export type Reference={kind:'person'|'project'|'interest',name:string}
+type Result=Reply&{pl:boolean,reference?:Reference,note?:string}
+const same=(a:string,b:string)=>clean(a)===clean(b)
+const links=(notes:string[])=>notes.map(readLink).filter((r):r is Link=>!!r)
+const person=(r:Link)=>r.kind!=='subject'
+const projects=(rows:Link[])=>rows.flatMap(r=>r.kind==='member'?[r.to]:r.kind==='subject'?[r.from]:[])
+
+// Match a whole entity first. Expand only a person's projects or a project's
+// contributors. Sharing a hobby never proves that two people know each other.
+function neighbourhood(rows:Link[],ref:Reference){
+ const direct=rows.filter(r=>ref.kind==='person'?person(r)&&same(r.from,ref.name):
+  ref.kind==='project'?r.kind==='member'&&same(r.to,ref.name)||r.kind==='subject'&&same(r.from,ref.name):
+  r.kind!=='member'&&same(r.to,ref.name))
+ const names=ref.kind==='project'?[direct.find(r=>r.kind==='member')?.to||direct[0]?.from||ref.name]:projects(direct)
+ const via=rows.filter(r=>r.kind==='subject'&&names.some(n=>same(n,r.from))||
+  ref.kind==='project'&&r.kind==='interest'&&direct.some(d=>d.kind==='member'&&same(d.from,r.from)))
+ return {direct,names,notes:[...new Set([...direct,...via].map(r=>r.note))]}
+}
+function relatedPlan(p:Plan,names:string[],today:string,notes:string[]){
+ const ids=new Set(p.projects?.filter(x=>names.some(n=>same(n,x.title))).flatMap(x=>x.steps))
+ const all=[...new Set([...names,...p.projects?.map(x=>x.title)||[]])]
+ const tasks=p.items.filter(i=>!i.private&&i.kind!=='Medication'&&scheduled(i)&&i.repeat==='Once'&&i.date>=today&&!done(i,i.date)&&
+  !sensitiveText([i.title,i.notes,i.group].join(' '))&&(ids.has(i.id)||names.some(n=>same(n,i.group)||namedTopics(i.title,all).has(n))))
+  .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,5)
+ const briefs=notes.filter(n=>!sensitiveText(n)&&names.some(name=>clean(name)===briefKey(n)))
+ return [...briefs,...tasks.map(i=>[i.date,i.time,i.title].filter(Boolean).join(' · '))]
+}
+
+// Local model only. Resolve fresh edges against the current plan on every request.
+export function relationContext(p:Plan,query:string){
+ if(sensitiveText(query))return []
+ const rows=links(activeMemory(p))
+ const names=new Map<string,Reference>()
+ for(const r of rows){
+  for(const ref of [{kind:person(r)?'person':'project',name:r.from},{kind:r.kind==='member'?'project':'interest',name:r.to}] as Reference[]){
+   names.set(clean(ref.name),ref)
+  }
+ }
+ const hits=namedTopics(query,[...names.keys()])
+ return [...new Set([...hits].slice(0,3).flatMap(name=>neighbourhood(rows,names.get(name)!).notes))].slice(0,4)
+}
+export function relationTurn(raw:string,p:Plan,last?:Reference,today=dateKey()):Result|undefined{
+ const s=clean(raw.trim()).replace(/[?!.]+$/,'')
+ const pl=!/^(?:who|what|which|how |tell |remember|forget|and |show |does |is )/.test(s)&&!/\b(?:likes|works on|is interested in|is about)\b/.test(s)
+ const t=(a:string,b:string)=>pl?a:b
+ const written=raw.trim().replace(/^(?:zapami[eę]taj|zapomnij|remember|forget)(?:,? (?:[żz]e|that))? +/iu,'')
+ const target=readLink(written)
+ const deny=/\b(?:nie zapisuj|nie zapamietuj|don.t save|do not save|do not remember)\b/.test(s)
+ if(target&&!deny){
+  const old=p.memory.find(n=>{const r=readLink(n);return r&&linkKey(r)===linkKey(target)})
+  if(/^(?:zapomnij|forget) /.test(s)||/^(?:zapomnij|forget),/.test(s))
+   return old?{pl,text:t('Usunąć to powiązanie?','Forget this connection?'),change:{forget:old}}:{pl,text:t('Nie mam takiego powiązania.','I don’t have that connection.')}
+  if(old&&activeMemory(p,today).includes(old))return {pl,text:t('Już to pamiętam.','I already know that.'),note:old}
+  return {pl,text:t('Zapamiętać to powiązanie?','Remember this connection?'),change:{memory:written}}
+ }
+ if(deny||sensitiveText(raw))return
+ const member=s.match(/^(?:kto (?:pracuje|pomaga) (?:nad|przy) (?:projektem |projekcie )?|who (?:works|is working) on (?:the )?(?:project )?)(.+)$/)
+ const interest=s.match(/^(?:kto (?:lubi|interesuje sie)|who (?:likes|is interested in)) (.+)$/)
+ const likes=s.match(/^(?:co lubi|czym interesuje sie|what does) (.+?)(?: like)?$/)
+ const works=s.match(/^(?:nad czym pracuje |nad jakim projektem pracuje |what is )(.+?)(?: working on)?$/)
+ const personQuery=s.match(/^(?:co (?:wiesz|pamietasz) o|what do you (?:know|remember) about|tell me about) (.+)$/)
+ const connections=s.match(/^(?:pokaz powiazania|show connections (?:for|with)) (?:dla )?(.+)$/)
+ const follow=/^(?:a (?:co lubi|nad czym pracuje|jakie ma projekty|jakie zadania|kto nad nim pracuje|jakie terminy)|and (?:their interests|their projects|the tasks|the deadlines))$/.test(s)
+ if(!member&&!interest&&!likes&&!works&&!personQuery&&!connections&&!follow)return
+ if(works&&s.startsWith('what is ')&&!s.endsWith(' working on')||likes&&s.startsWith('what does ')&&!s.endsWith(' like'))return
+ const notes=activeMemory(p,today),rows=links(notes)
+ const projectNames=projects(rows)
+ const names=[...new Set(rows.filter(person).map(r=>r.from))]
+ const asked=member?.[1]||interest?.[1]||likes?.[1]||works?.[1]||connections?.[1]||personQuery?.[1]||''
+ const name=asked.replace(/^(?:projekcie |projektu |projekt |project )/,'')
+ const possible=names.filter(n=>{
+  const first=clean(n).split(' ')[0]
+  if(same(name,n)||first===name)return true
+  if(!pl||first.length<3)return false
+  const stem=first.replace(/a$/,'')
+  return first.endsWith('a')?[stem+'i',stem+'y',stem+'e',stem+'ie'].includes(name):
+   [stem+'ie',stem+'u',stem+'a',stem+'em'].includes(name)
+ })
+ const project=member||projectNames.some(n=>same(name,n))||name!==asked
+ if(personQuery&&name!==asked&&notes.some(n=>briefKey(n)===name))return
+ if(personQuery&&!possible.length&&!projectNames.some(n=>same(name,n)))return
+ if(last&&follow&&!rows.some(r=>same(r.from,last.name)||same(r.to,last.name)))return {pl,text:t('Nie widzę już tego powiązania.','I can no longer find that connection.')}
+ if(!follow&&!project&&!interest&&possible.length>1)return {pl,text:t('O którą osobę pytasz? ','Which person do you mean? ')+possible.join(', ')}
+ if(follow&&!last)return {pl,text:t('O kogo lub o który projekt pytasz?','Which person or project?')}
+ const ref:Reference=follow?last!:{kind:interest?'interest':project?'project':'person',name:project||interest?name:possible[0]||name}
+ const {direct,names:linked,notes:all}=neighbourhood(rows,ref)
+ const onlyLikes=likes||/co lubi|their interests/.test(s)
+ const onlyWork=works||/nad czym pracuje|jakie ma projekty|their projects/.test(s)
+ const onlyPlan=follow&&/zadania|terminy|tasks|deadlines/.test(s)
+ const plan=direct.length&&linked.length?relatedPlan(p,linked,today,notes):[]
+ const result=onlyPlan?plan:member||interest||onlyLikes||onlyWork||/kto nad nim/.test(s)?
+  direct.filter(r=>r.kind===(onlyLikes||interest?'interest':'member')).map(r=>r.note):[...all,...plan]
+ const note=result.length===1&&direct.some(r=>r.note===result[0])?result[0]:undefined
+ return {pl,reference:direct.length?ref:undefined,note,text:result.slice(0,10).join('\n')||t('Brak potwierdzonych powiązań dla tego pytania.','No confirmed connections for that question.')}
+}

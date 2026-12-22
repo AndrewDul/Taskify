@@ -10,12 +10,29 @@ export const requestsMemory=(s:string)=>/^(?:zapamietaj\b|remember\b)/.test(clea
 export function profileName(memory:string[]){
  return memory.map(m=>m.match(/^(?:mam na imi[ęe]|nazywam si[ęe]|my name is|call me|mów mi|mow mi)\s+([\p{L}'-]+)/iu)?.[1]).filter(Boolean).at(-1)
 }
+// The approved sentence is the only stored source for each link.
+export function readLink(note:string){
+ const text=note.trim().replace(/[.!]+$/,'')
+ if(text.length>300||/[\r\n?]/.test(text)||!/(?:pracuje nad|works on|lubi |likes |interesuje|interested in|dotyczy |is about )/i.test(text))return
+ const s=clean(text)
+ if(sensitiveText(s)||/\b(?:nie|maybe|perhaps|chyba|moze|not|jednak|dzis|today|tomorrow|jutro|albo|lub|or|i dodaj|and add)\b/.test(s))return
+ const match=text.match(/^([\p{L}\d][\p{L}\d '-]{0,49}?) (pracuje nad projektem|pracuje nad|works on (?:the )?project|works on|lubi|likes|interesuje si[eę]|is interested in|dotyczy|is about) ([\p{L}\d][\p{L}\d '+#-]{0,74})$/iu)
+ if(!match)return
+ const verb=clean(match[2])
+ const kind=/dotyczy|is about/.test(verb)?'subject':/pracuje nad|works on/.test(verb)?'member':'interest'
+ const from=match[1].replace(/^(projekt|project) /i,'').trim(),to=match[3].trim()
+ if(/^(?:i|ja|who|kto|co|czy|what|on|ona|he|she|zapamietaj|remember|dodaj|add|przypomnij|remind|zaplanuj|schedule|usun|forget|zapomnij)\b/.test(clean(from)))return
+ return {kind,from,to,note}
+}
+export function linkKey(link:NonNullable<ReturnType<typeof readLink>>){
+ return [link.kind,clean(link.from),clean(link.to)].join('/')
+}
 function preferenceDomain(text:string){
  const s=clean(text)
  return /nauk|ucz[eiy]|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
 }
 function timeOfDay(entry:string){
- if(briefKey(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
+ if(briefKey(entry)||readLink(entry)||/\b(?:nie|never|not|don.t|no longer)\b/.test(clean(entry)))return
  const s=clean(entry)
  if(/wieczor|evening|po poludniu|afternoon/.test(s))return 'evening'
  if(/\brano\b|porank|morning/.test(s))return 'morning'
@@ -60,6 +77,8 @@ export function topic(note:string){
  if(fav)return favourite(fav[1])
  if(/^(?:mieszkam w |i live in )/.test(s))return 'home-city'
  if(/^(?:pracuje jako |i work as )/.test(s))return 'occupation'
+ const link=readLink(note)
+ if(link)return 'link-'+linkKey(link)
  const rule=sessionRule(note)
  if(rule)return 'sessions-'+rule.subject
  const project=briefKey(note)
@@ -93,7 +112,7 @@ export function reviewReason(p:Plan,i:number,today=dateKey()){
  const deadline=briefKey(note)&&clean(note).match(/\b(?:termin|deadline)\b[^\n]*?(\d{4}-\d\d-\d\d)/)?.[1]
  if(deadline&&deadline<today)return 'past'
  const day=p.memoryDates?.[i]
- if(day&&/^(?:time-|home-city|occupation|favourite-)/.test(key)&&shift(day,90)<=today)return 'old'
+ if(day&&/^(?:time-|home-city|occupation|favourite-|link-)/.test(key)&&shift(day,90)<=today)return 'old'
 }
 // Multiple older records for the same fact need a decision, even on a legacy account.
 export function activeMemory(p:Plan,today=dateKey()){
@@ -209,7 +228,7 @@ export function relevantNotes(notes:string[],query:string,followUp=''){
  if(!matches.size&&!/\b(?:projekt\w*|project)\b/.test(clean(query)))matches=namedTopics(followUp,names)
  const focus=(query+' '+followUp).trim()
  const words=terms(focus)
- return notes.filter(note=>!sensitiveText(note)&&!profileName([note])).map((note,i)=>{
+ return notes.filter(note=>!sensitiveText(note)&&!profileName([note])&&!readLink(note)).map((note,i)=>{
   const key=briefKey(note),rule=sessionRule(note)
   if(rule&&!namedTopics(focus,[rule.subject]).size)return {note,i,score:0}
   const score=key?(matches.has(key)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)
