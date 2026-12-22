@@ -13,3 +13,5 @@ Keep the default branch and the published demo separate from work in progress. R
 ## Automated checks
 
 The planner workflow runs on pull requests and updates to the default branch. Windows and Linux jobs use Node.js 24, install from the lockfile, run the offline tests and synthetic memory comparison, then build the browser and standalone versions. The Windows profile test runs on Windows only. The workflow has read-only repository access and uses no provider credentials. Live AI tests remain manual.
+
+If the live conversation fails, the test reports whether the provider was reached and whether the response contained structured data. A successful HTTP status alone does not prove that a proposal passed local validation. Keep the fixture fictional and check both the language and the proposed calendar entries.
