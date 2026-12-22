@@ -89,7 +89,13 @@ Each link is derived from an approved note. Account notes use the same encrypted
 
 Ask “Przejrzyj pamięć” or “Review my memory”. Tasky stores the date of the last approval with the plan. Older notes imported without a date keep an unknown date. A correction replaces the previous note after approval. Deleting a note also removes its date. By default only the current version is retained.
 
-### Optional history
+### Several facts in one message
+
+“Ola to moja siostra i Ola lubi astronomię” offers two notes for a single review. Taskify recognises up to six supported statements about relationships, interests, work, home, preferences, a main goal or a habit. Clauses must each name their subject. A list of hobbies can stay together. If two statements replace the same fact, Taskify asks which is current. A message containing several new statements can also replace existing facts. The preview shows those replacements.
+
+“Czy pamiętasz, jaki mam główny cel?” reads the approved entry. Say “Nie, chodziło mi o robotykę” immediately after the answer to propose a correction. This operation on the current main goal or habit removes earlier versions on approval. Say “Teraz mój główny cel to robotyka” to record a change instead. That keeps the previous value when history is on.
+
+### Keeping previous versions
 
 “Włącz historię pamięci” or “Enable memory history” offers to retain up to 500 replaced versions of supported preferences, interests, occupations, home cities, project decisions, main goals, habits and named relationships. History begins with subsequent approved replacements. A manual correction or erasure through Memory also clears the earlier versions for that topic. “Wyłącz historię pamięci” erases the archive after approval. Current notes and dated events remain. The account archive is inside the encrypted plan. Guest data stays in browser storage.
 

@@ -4,6 +4,14 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Conversation and everyday organisation
+
+- Review several supported personal facts together. Resolve conflicting statements and correct a recently recalled goal or habit.
+- Check the day across tasks, study, goals and bills. Ask for a draft that accounts for the latest check-in and fixed commitments.
+- Handle unaccented Polish writing requests, short follow-ups, literal corrections and book titles more reliably in local chat.
+- Pause the bear and background signals behind open dialogs. Measure touch targets, spacing, coverage, scrolling and frame intervals in Chromium.
+- Validate linked entries during guest recovery and avoid filling storage with duplicate backups on repeated failed attempts.
+
 ### Everyday planning and personal context
 
 - Ask about an approved goal, habit or family relationship, then ask what came before it or where the answer came from. Exact word corrections preserve the rest of a short local reply.

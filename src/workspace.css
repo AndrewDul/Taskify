@@ -89,6 +89,10 @@ main.home {
   filter:drop-shadow(0 0 3px #fffc);animation:pulsePath linear infinite;
 }
 .neuralGlow {opacity:.23;filter:blur(2px);animation:nodeLight 3.7s ease-in-out infinite alternate}
+/* Keep the glass backdrop still while a dialog covers the conversation. */
+body:has(.shade,dialog[open]) .taskyStage :is(.neuralSignal,.neuralGlow,.replyPulse) {
+  animation-play-state:paused;
+}
 @keyframes pulsePath { from{stroke-dashoffset:100} to{stroke-dashoffset:0} }
 @keyframes nodeLight {0%,23%{opacity:.08} 68%{opacity:.51} 100%{opacity:.13}}
 @media(prefers-reduced-motion:reduce){

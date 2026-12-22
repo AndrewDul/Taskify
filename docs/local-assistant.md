@@ -31,6 +31,20 @@ We compared bilingual follow-ups using fictional data. Bielik produced a clearer
 
 ## What the local checks covered
 
+### Local bilingual check
+
+Run `node scripts/check-bilingual.mjs` with Qwen and Bielik installed. It uses ten fictional topics, five two-turn patterns per topic and two languages. Each conversation starts with a fresh history. The check requires a specified word or name on both turns, excludes an obsolete term on selected follow-ups and rejects any proposed change. It also checks language routing. The patterns cover renaming, shortening an invitation, a goal followed by a motto, a family question and a typo followed by a topic switch.
+
+The first exploratory run passed 62 of 100 cases. Ten Polish follow-ups used a word that also means password. We changed that prompt to ask for a motto, leaving the sensitive text filter in place. With the revised cases the three successive runs passed 88, 92 and 94. The original run is therefore only a diagnostic reference. The last run passed 44 of 50 Polish and all 50 English cases. All 200 turns were routed to the intended language. The six remaining misses involved a changed or omitted name in Polish. The script exits with a failure when any case misses its target.
+
+Of the 200 turns, 121 used generation and 79 used direct handling such as approved recall or literal edits. A missed explicit spelling constraint can trigger one additional generation within the same timeout. The median turn took 376 ms, including direct replies. The 95th percentile was 2,143 ms. Mean serialised input before instructions was 317 bytes, compared with 319 on the first run of the revised set. These figures are machine-specific. The check does not establish general conversation quality, factual accuracy or fluency. Review the actual wording before choosing a model.
+
+### Daily review
+
+“Co mam dziś na głowie?” or “What does my day look like?” gives a local summary. It counts pending one-off tasks through today, study minutes, linked goals and upcoming unpaid bills. It can use the latest check-in. It omits private entries and bill amounts. “Pomóż mi ogarnąć dzień” and “Help me organise my day” can also propose slots for today's flexible tasks. Existing calendar entries keep their times. Approval is required.
+
+### Other checks
+
 - Run `node scripts/check-local-chat.mjs` with the models installed in Ollama. Ten checks cover Polish and English turns on fictional data, including two exact word substitutions handled in the adapter. These checks cover specific constraints, without grading the full quality of the prose.
 - The touch tests also check history follow-ups, family questions, different journey times, invalid minutes, editing a draft, feedback pauses and idle tab refresh.
 - Android reuses an unchanged alert queue and restores the planned local time when the time zone changes. An isolated emulator test with exact scheduling allowed checked unchanged sync, a simulated time zone change and one background notification. Android queued it 121 ms after the target. The full chat-to-alert retest was interrupted when the emulator lost a Google font provider. Delivery on physical phones remains unverified.

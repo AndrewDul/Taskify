@@ -85,6 +85,8 @@ Cloud AI is opt-in. When enabled, it sends your prompt and selected context to t
 
 ## Checks and results
 
+After building, run `node scripts/audit-layout.mjs` to inspect layouts and motion in Chromium. The measurements go to `artifacts/layout-audit.json`. See the [interface review](docs/ux-audit.md). Run `node scripts/check-bilingual.mjs` separately with both local models installed. It reports the missed cases and exits with a failure if any phrase check fails.
+
 ```sh
 npm test
 npm run test:memory
