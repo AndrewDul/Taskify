@@ -15,7 +15,7 @@ test('older interests require opt-in, disappear on erasure and never become prom
  assert.deepEqual(p.past,[{note:first,from:'2026-03-01',until:today}])
  assert.match(ask('Jak zmienialy sie moje zainteresowania?',p).text,/03-01 → 2026-03-19.*fotografia\n.*robotyka/)
  assert.doesNotMatch(ask('What is my main interest?',p).text,/fotografia/)
- assert.doesNotMatch(modelInput(p,'fotografia',[],[first]),/fotografia.*fotografia/)
+ assert.doesNotMatch(JSON.stringify(JSON.parse(modelInput(p,'fotografia',[],[first])).data),/fotografia/)
  assert.deepEqual(writeNote(p,undefined,next).past,[])
  assert.deepEqual(writeNote(p,'My main interest is art',next).past,[])
  assert.equal(approve(p,ask('Wyłącz historię pamięci').change).past,undefined)
@@ -25,6 +25,8 @@ test('recorded time and event time are distinct and past events are not standing
  const note=ask('Zapamiętaj, że wczoraj zdałem egzamin ROS rano.').change.memory
  const p=writeNote(empty(),note,undefined,today)
  assert.equal(ask('Co sie wydarzylo wczoraj?',p).text,'2026-03-18 · zdałem egzamin ROS rano (zapisano 2026-03-19)')
+ assert.match(ask('What happened this week?',p).text,/egzamin/)
+ assert.doesNotMatch(ask('Co sie wydarzylo w zeszlym tygodniu?',p).text,/egzamin/)
  assert.match(ask('Show my timeline for ROS',p).text,/egzamin/)
  assert.equal(preferredTime(p.memory),undefined)
  assert.deepEqual(activeMemory(p),[])

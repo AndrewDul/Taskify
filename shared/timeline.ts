@@ -1,5 +1,5 @@
 import {briefKey,clean,isEpisode,sensitiveText,topic} from './memory.ts'
-import {dateKey,shift,type Plan} from './planner.ts'
+import {dateKey,monday,shift,type Plan} from './planner.ts'
 import type {Reply} from './tasky.ts'
 
 type Point={day:string,recorded:string,note:string,key:string,until?:string}
@@ -60,11 +60,17 @@ export function timelineTurn(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boole
  const project=s.match(/^(?:jak zmienialy sie ustalenia (?:o projekcie|projektu)|co (?:wczesniej |poprzednio )ustalilismy (?:o projekcie|w projekcie)|historia projektu|what did we (?:originally |previously )?agree about project|history of project) (.+)$/)?.[1]
  const interests=/^(?:jak zmienialy sie moje zainteresowania|co mnie (?:wczesniej|kiedys) interesowalo|what were my interests|how have my interests changed)$/.test(s)
  const current=/^(?:co mnie (?:teraz )?najbardziej interesuje|jakie jest moje (?:glowne )?zainteresowanie|what is my main interest)$/.test(s)
+ const preferences=/^(?:jak zmienialy sie moje preferencje|what were my preferences|how have my preferences changed)$/.test(s)
+ const week=s.match(/^(?:co (?:sie wydarzylo|wydarzylo sie|robilem|robilam)|what (?:happened|did i do)) (w tym tygodniu|w zeszlym tygodniu|w poprzednim tygodniu|this week|last week)$/)?.[1]
+ const start=week&&shift(monday(today),/tym|this/.test(week)?0:-7)
  const on=s.match(/^(?:co (?:sie wydarzylo|wydarzylo sie|robilem|robilam)|what (?:happened|did i do)) (?:on )?(wczoraj|dzis(?:iaj)?|przedwczoraj|today|yesterday|\d{4}-\d\d-\d\d)$/)?.[1]
  const history=s.match(/^(?:pokaz (?:moja )?(?:os czasu|historie pamieci)|show (?:my )?(?:timeline|memory history))(?: (?:dla|for) (.+))?$/)
- if(!project&&!interests&&!on&&!history&&!current)return
+ if(!project&&!interests&&!on&&!history&&!current&&!preferences&&!week)return
  const day=on&&date(on,today)
+ const end=start&&shift(start,6)
  const rows=timeline(p).filter(r=>project?briefKey(r.note)===project:interests||current?r.key==='main-interest'&&(!current||!r.until):
+  preferences?/^(?:time-|favourite-)/.test(r.key):
+  start&&end?isEpisode(r.note)&&r.day>=start&&r.day<=end:
   on?r.day===day&&isEpisode(r.note):!history?.[1]||clean(r.note).includes(history[1]))
  if(!rows.length)return {pl,text:t('Nie mam na ten temat zatwierdzonych wspomnień.','I have no approved memories for that request.')}
  const label=t('Data nieznana','Unknown date')

@@ -26,6 +26,20 @@ export async function checkPolish(browser,url,errors){
  await field('Password').fill(randomUUID())
  await click('Create account')
  await page.getByText('Local account',{exact:true}).waitFor({state:'attached'})
+ await ask('Wlacz historie pamieci')
+ await save()
+ for(const line of ['Moje glowne zainteresowanie to fotografia','Teraz najbardziej interesuje mnie robotyka','Zapamietaj, ze wczoraj zdalem egzamin z programowania']){
+  await ask(line)
+  await save('Zapamiętaj')
+ }
+ await page.reload()
+ await answer('Jak zmienialy sie moje zainteresowania?',/fotografia[\s\S]*robotyka/)
+ await answer('Co sie wydarzylo wczoraj?',/zdalem egzamin.*zapisano/)
+ await ask('Wyłącz historię pamięci')
+ await save()
+ await page.reload()
+ await answer('Jak zmieniały się moje zainteresowania?',/robotyka/)
+ assert.doesNotMatch(await page.locator('.taskyMessage').last().innerText(),/fotografia/)
  const subject='Projekt Atlas dotyczy robotyki'
  for(const note of ['Ola pracuje przy projekcie Atlas',subject,'Marek interesuje się robotyką']){
   await ask(note)
