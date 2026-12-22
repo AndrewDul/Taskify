@@ -1,0 +1,156 @@
+import {z} from 'zod'
+export const id=()=>{
+ if(crypto.randomUUID)return crypto.randomUUID() as string
+ const bytes=crypto.getRandomValues(new Uint8Array(16))
+ bytes[6]=bytes[6]&15|64;bytes[8]=bytes[8]&63|128
+ return Array.from(bytes,(b,j)=>([4,6,8,10].includes(j)?'-':'')+b.toString(16).padStart(2,'0')).join('')
+}
+export const pad=(n:number)=>String(n).padStart(2,'0')
+export const dateKey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+export const shift=(day:string,n:number)=>{const d=new Date(day+'T12:00'); d.setDate(d.getDate()+n);return dateKey(d)}
+export const monday=(d:string)=>shift(d,-((new Date(d+'T12:00').getDay()+6)%7))
+export const clock=(num:number)=>pad(Math.floor(num/60)%24)+':'+pad(num%60)
+export const minutes=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(-2))
+export const gbp=(p:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100)
+export const formatDay=(d:string,opts:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(d+'T12:00').toLocaleDateString('en-GB',opts)
+export const kinds=['Task','Event','Alarm','Medication','Study','Habit','Shopping','Expense','Goal'] as const
+const day=z.string().regex(/^\d{4}-\d\d-\d\d$/).refine(v=>dateKey(new Date(v+'T12:00'))===v)
+const money=z.number().int().min(0).max(10000000000)
+const group=z.string().trim().min(1).max(42)
+export const itemSchema=z.object({
+ id:z.string().uuid(),kind:z.enum(kinds),title:z.string().trim().min(1).max(160),date:day,time:z.union([z.literal(''),z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
+ duration:z.number().int().min(1).max(1440),group,priority:z.enum(['High','Medium','Low']),
+ repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:z.array(day).max(4000),
+ private:z.literal(true).optional(),remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200),
+ pattern:z.object({
+  moved:z.number().int().nonnegative().optional(),checked:z.enum(['morning','afternoon','evening','night']).optional(),
+  actual:z.number().int().min(1).max(1440).optional()
+ }).optional()
+}).refine(i=>!i.end||i.end>=i.date).refine(i=>!i.remind||!!i.time).refine(i=>!['Alarm','Medication'].includes(i.kind)||!!i.time)
+export type Item=z.infer<typeof itemSchema>
+export type Kind=Item['kind']
+const projectSchema=z.object({
+ kind:z.enum(['Trip','Goal']),title:z.string().trim().min(1).max(120),due:day,
+ steps:z.array(z.string().uuid()).min(1).max(15)
+})
+export type Project=z.infer<typeof projectSchema>
+export const planSchema=z.object({
+ lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),
+ items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),
+ reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),health:z.boolean(),
+ memory:z.array(z.string().max(300)),openTopics:z.array(z.string().trim().min(1).max(300)).optional(),
+ learnPatterns:z.boolean().optional()
+}).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
+export type Plan=z.infer<typeof planSchema>
+export function blank(kind:Kind='Task',when=dateKey(),group='Personal'):Item{
+ return {id:id(),kind,title:'',date:when,time:'',duration:30,group,priority:'Medium',repeat:kind==='Habit'?'Daily':'Once',end:'',checks:[],remind:false,value:0,saved:0,notes:''}
+}
+export const empty=():Plan=>({groups:['Personal','University','Work','Health','Home'],items:[],income:0,costs:0,reserve:0,focus:{},memory:[],health:false})
+export function sample(today=dateKey()){
+ const p=empty()
+ const add=(kind:Kind,title:string,group:string,time='',duration=30,priority:Item['priority']='Medium',extras:Partial<Item>={})=>p.items.push({...blank(kind,today,group),title,time,duration,priority,...extras})
+ add('Habit','Morning walk','Health','08:00',30,'Low',{checks:[today]})
+ add('Study','Robotics lab','University','09:30',90,'High',{notes:'Feedback control · Room 2.14'})
+ add('Event','Project catch-up','Work','12:00',45)
+ add('Study','Library study session','University','15:00',90)
+ add('Task','Pick up groceries','Home','18:00',30,'Low')
+ add('Task','Review the lab report','University','',45,'High')
+ add('Task','Send project notes','Work','',15,'High')
+ add('Task','Book a service','Personal','',20)
+ add('Task','Read the assessment brief','University','',25,'Medium',{checks:[today]})
+ add('Event','Design review','Work','10:00',45,'High',{date:shift(today,1)})
+ add('Study','English practice','University','14:00',60,'Medium',{date:shift(today,2),repeat:'Weekly'})
+ add('Event','Coffee with Alex','Personal','11:30',30,'Low',{date:shift(today,4)})
+ add('Shopping','Fresh vegetables','Home','',5,'Low',{value:450})
+ add('Shopping','Coffee beans','Home','',5,'Low',{value:880})
+ add('Expense','Groceries','Home','',1,'Low',{value:2480})
+ add('Goal','Motorcycle','Personal','',1,'Low',{value:540000,saved:90000})
+ p.income=120000;p.costs=90000;p.reserve=10000
+ return p
+}
+export const scheduled=(i:Item)=>!['Shopping','Expense','Goal'].includes(i.kind)
+export function occurs(i:Item,d:string){
+ if(i.date>d||(i.end&&d>i.end))return false
+ switch(i.repeat){
+ case 'Once':return d===i.date
+ case 'Daily':return true
+ case 'Weekly':return new Date(i.date+'T12:00').getDay()===new Date(d+'T12:00').getDay()
+ case 'Weekdays':return ![0,6].includes(new Date(d+'T12:00').getDay())
+ case 'Monthly':return d.slice(8)===i.date.slice(8)
+ }
+}
+export const done=(i:Item,d:string)=>i.checks.includes(i.repeat==='Once'?i.date:d)
+export function onDay(p:Plan,d:string){return p.items.filter(i=>scheduled(i)&&occurs(i,d)).sort((a,b)=>(a.time||'z').localeCompare(b.time||'z')||rank(a)-rank(b))}
+export const rank=(i:Item)=>['High','Medium','Low'].indexOf(i.priority)
+export function report(p:Plan,d=dateKey()){
+ const spent=p.items.filter(i=>i.kind==='Expense'&&i.date.startsWith(d.slice(0,7))).reduce((a,b)=>a+b.value,0)
+ const outgoings=Math.max(p.costs+spent,p.estimate||0)
+ const free=p.income-p.reserve-outgoings
+ return {spent,free,outgoings}
+}
+// Boundaries are inclusive for the start, exclusive for the end. The buffer
+// belongs to the appointment, so a session can finish exactly at its edge.
+export function freeSlots(p:Plan,day:string,start:number,end:number,duration:number,count:number,buffer:number){
+ if(start<0||end>1440||end<=start||duration<1||count<1||buffer<0)return []
+ const blocked=[-1,0,1].flatMap(offset=>{
+  const date=shift(day,offset)
+  return onDay(p,date).filter(i=>i.time&&!done(i,date)).map(i=>{
+   const at=offset*1440+minutes(i.time)
+   return {start:at-buffer,end:at+i.duration+buffer}
+  })
+ }).sort((a,b)=>a.start-b.start)
+ const slots:string[]=[]
+ let cursor=start
+ for(const stop of [...blocked,{start:end,end}]){
+  while(cursor+duration<=Math.min(stop.start,end)&&slots.length<count){
+   slots.push(clock(cursor))
+   cursor+=duration+buffer
+  }
+  cursor=Math.max(cursor,stop.end)
+  if(slots.length===count||cursor>=end)break
+ }
+ return slots
+}
+export function fit(p:Plan,d:string,start=540,finish=1260){
+ const items=onDay(p,d).filter(i=>!done(i,d)), fixed=items.filter(i=>i.time).map(i=>[minutes(i.time),minutes(i.time)+i.duration])
+ const result:Item[]=[]
+ for(const i of items.filter(i=>!i.time&&i.repeat==='Once').sort((a,b)=>rank(a)-rank(b))){
+  for(let m=start;m+i.duration<=finish;m+=5){
+   if(fixed.some(([a,b])=>m<b&&m+i.duration>a))continue
+   fixed.push([m,m+i.duration+10]);result.push({...i,time:clock(m)});break
+  }
+ }
+ return result
+}
+export function nextAlerts(p:Plan,now=Date.now(),limit=60){
+ const out:{id:string,at:number,kind:Kind,title:string}[]=[]
+ const active=p.items.filter(i=>i.remind&&scheduled(i)&&i.time)
+ if(!active.length)return out
+ const day=dateKey(new Date(now))
+ for(let n=0;n<=90&&out.length<limit;n++){
+  const d=shift(day,n)
+  for(const i of active){
+   if(!occurs(i,d)||done(i,d))continue
+   const at=new Date(d+'T'+i.time).getTime()
+   if(at>now)out.push({id:i.id+'-'+d,at,kind:i.kind,title:i.private||i.kind==='Medication'?'Private reminder':i.title})
+  }
+ }
+ return out.sort((a,b)=>a.at-b.at).slice(0,limit)
+}
+const compact=(v:string)=>v.replace(/[-:]/g,'')
+export function eventData(i:Item){
+ const start=i.date+'T'+(i.time||'09:00')+':00'
+ const end=new Date(new Date(start).getTime()+i.duration*60000)
+ const stop=dateKey(end)+'T'+pad(end.getHours())+':'+pad(end.getMinutes())+':00'
+ const rules={Once:'',Daily:'FREQ=DAILY',Weekly:'FREQ=WEEKLY',Weekdays:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',Monthly:'FREQ=MONTHLY'}
+ const rule=rules[i.repeat]
+ return {title:i.private||i.kind==='Medication'?'Private reminder':i.title,start,stop,rrule:rule&&'RRULE:'+rule+(i.end?';UNTIL='+compact(i.end)+'T235959':'')}
+}
+export function calendarItems(p:Plan){
+ return p.items.filter(i=>!i.private&&['Task','Habit','Study','Event'].includes(i.kind)&&i.time)
+  .map(i=>({id:i.id,...eventData(i)}))
+}
+export function ics(i:Item){
+ const {title,start,stop,rrule}=eventData(i)
+ return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Taskify//Planner//EN','BEGIN:VEVENT','UID:'+i.id+'@taskify.local','DTSTAMP:'+compact(new Date().toISOString().slice(0,19))+'Z','DTSTART:'+compact(start),'DTEND:'+compact(stop),rrule,'SUMMARY:'+title.replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/[,;]/g,'\\$&'),...(i.remind?['BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:Taskify reminder','END:VALARM']:[]),'END:VEVENT','END:VCALENDAR',''].filter((v,j,a)=>v||j===a.length-1).join('\r\n')
+}

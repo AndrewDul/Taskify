@@ -10,6 +10,22 @@
 
 # production
 /build
+/dist
+/.taskify
+/AGENTS.md
+/artifacts
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p8
+*.mobileprovision
+*.xcuserstate
+xcuserdata
+.cache
+*.tsbuildinfo
+*.log
 
 # misc
 .DS_Store

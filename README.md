@@ -1,37 +1,80 @@
-# Taskify - A Dynamic To-Do List Application
+<p align="center">
+  <img src="public/mark.svg" width="68" alt="Taskify logo">
+</p>
 
-**Live Demo**: [https://andrewdul.github.io/Taskify/](https://andrewdul.github.io/Taskify/)
+<h1 align="center">Taskify</h1>
 
-Taskify is a dynamic and user-friendly to-do list application that allows users to manage their tasks efficiently by creating, updating, and deleting categories and tasks. The app is fully responsive, ensuring a seamless user experience across all devices.
+<p align="center">
+  A personal planner for the browser, built by <a href="https://github.com/AndrewDul">Andrzej Dul</a> under <strong>DevDul</strong>.
+</p>
 
-## **Features**
-- **Category Management**: Add, rename, and delete categories to organize tasks better.
-- **Task Management**: Add tasks within categories, mark tasks as completed, and delete tasks as needed.
-- **Search Functionality**: Quickly find specific categories using the search bar.
-- **Smooth Navigation**: Scroll through categories with the carousel navigation buttons (`◄` and `►`).
-- **Responsive Design**: The app adjusts to both desktop and mobile devices, ensuring consistent layout and functionality.
-- **Interactive UI**: User-friendly interface with intuitive actions, like clicking to toggle task completion and drag-and-drop scrolling for categories.
+<p align="center">
+  <a href="https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml"><img src="https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml/badge.svg?branch=main" alt="Windows and Linux checks"></a>
+</p>
 
-## **How to Use**
-1. **Add a Category**: Click the `+` button to create a new category.
-2. **Search Categories**: Use the search bar to find specific categories by name.
-3. **Add a Task**: Inside a category, type a task in the input field and click the arrow button to save it.
-4. **Mark Tasks**: Click on a task to mark it as completed.
-5. **Delete Items**: Use the trash icons to delete tasks or categories.
-6. **Navigate Categories**: Use the left (`◄`) and right (`►`) buttons to scroll through the categories.
+<img align="right" src="public/tasky.png" width="128" alt="Tasky, the silver bear">
 
-## **Technologies Used**
-- **React**: For building the user interface and managing state.
-- **Custom Hooks**: To encapsulate the logic for categories and tasks (`useCategories`).
-- **CSS**: For styling and creating a responsive layout.
-- **JavaScript**: For implementing functionality such as scrolling and search.
+Tell **Tasky** what you need to get done in English or Polish. It can fit work around appointments, break a goal into steps and remember how you prefer to plan. You can change a draft or cancel it before anything goes into your calendar.
 
-## **Future Enhancements**
-- **Persistent Storage**: Save tasks and categories to local storage or a database for long-term use.
-- **Collaborative Features**: Enable multiple users to share and collaborate on task lists.
-- **Drag-and-Drop**: Add functionality to rearrange tasks and categories easily.
+**Local preview** · Taskify runs in your browser with a server on your computer. The built-in planner works without an AI account. The older GitHub Pages demo does not include this version.
 
-## **How to Run Locally**
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/AndrewDul/Taskify.git
+<br clear="right">
+
+## An evening with a deadline
+
+You have a team meeting from 18:00 to 19:00 and a report to finish. You want a short break before and after the meeting.
+
+> Tomorrow, schedule two 45-minute work blocks for the report from 17:00 to 20:00 with a 15-minute buffer.
+
+![Example plan with report sessions at 17:00 and 19:15, a fixed meeting at 18:00 and two fifteen-minute breaks](docs/evening-plan.svg)
+
+Tasky offers both slots. Try “Change the second block to high priority” before selecting **Save plan**. The meeting stays where it is.
+
+## What Tasky remembers
+
+- **Your preferences.** Ask for shorter replies or one task at a time. Review the suggestion before saving it.
+- **Project decisions.** Save a deadline, clear the chat and ask about that project later. You can edit or forget the note in **Memory**.
+- **Planning patterns.** If you opt in, Tasky can notice when you tend to finish study sessions or which task you keep postponing. Try “Help me start” to find ten minutes for a first step.
+
+The planner also has a calendar, recurring reminders, shopping lists and a spending tracker. A wake-up reminder in a browser does not set the phone's system alarm.
+
+## Run locally
+
+These instructions are for the owner and authorised users. Use Node.js 24 and npm. From the project folder, run
+
+```sh
+npm ci
+npm start
+```
+
+Open [Taskify on this computer](http://127.0.0.1:4173/) and keep the terminal open. Start with the sample day or create an account in **Settings**. Guest data stays in that browser and does not transfer to a new account.
+
+**Upgrading an existing installation?** Stop older servers and back up the entire private `.taskify/` folder before saving a plan. The new notebook format needs a matching version of the server. See [storage and upgrades](docs/memory.md#storage-and-upgrades).
+
+Windows users can also follow the [Polish setup guide](START-PL.txt).
+
+## How it works
+
+React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. Optional connections to Ollama or Cloudflare Workers AI can help with less structured requests.
+
+Cloud AI is opt-in. When enabled, it sends your prompt and selected context to the provider. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
+
+## Checks and results
+
+```sh
+npm test
+npm run test:memory
+npm run build
+```
+
+[GitHub Actions](https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml) runs the offline checks on Windows and Linux. Live model tests are separate.
+
+In one [reproducible memory test](docs/memory.md#a-reproducible-check) with 164 messages and 60 calendar entries, the model received **1,384 input tokens instead of 3,379**. It recovered both the corrected deadline and the priority. The 59% reduction applies to that example.
+
+[Architecture](docs/architecture.md) · [Memory](docs/memory.md) · [Roadmap](ROADMAP.md) · [Change history](CHANGELOG.md) · [Development guide](CONTRIBUTING.md)
+
+## Rights
+
+Copyright © 2025–2026 Andrzej Dul (DevDul). All rights reserved.
+
+Taskify is proprietary. The source is public for inspection. Please read the [licence terms](LICENSE) before using the code, artwork or documentation. The [third-party notices](THIRD_PARTY_NOTICES.txt) cover bundled dependencies.

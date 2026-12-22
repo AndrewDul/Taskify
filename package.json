@@ -1,40 +1,21 @@
 {
-  "name": "todo-app",
-  "version": "0.1.0",
-  "private": true,
-  "homepage": "https://AndrewDul.github.io/Taskify",
-  "dependencies": {
-    "cra-template": "1.2.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-scripts": "^3.0.1"
+  "name":"taskify",
+  "private":true,
+  "license":"UNLICENSED",
+  "version":"1.0.0",
+  "type":"module",
+  "engines":{"node":">=24"},
+  "scripts":{
+    "start":"npm run build && node server/main.mjs",
+    "serve":"node server/main.mjs",
+    "build":"tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "notices":"node scripts/notices.mjs",
+    "test":"node --test test/*.test.mjs",
+    "test:live":"node scripts/check-cloud.mjs",
+    "test:memory":"node scripts/check-memory.mjs",
+    "test:memory:live":"node scripts/check-memory.mjs --live",
+    "icons":"node scripts/icons.mjs"
   },
-  "scripts": {
-    "start": "set NODE_OPTIONS=--openssl-legacy-provider && react-scripts start",
-    "build": "set NODE_OPTIONS=--openssl-legacy-provider && react-scripts build",
-    "test": "set NODE_OPTIONS=--openssl-legacy-provider && react-scripts test",
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d build"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "devDependencies": {
-    "gh-pages": "^6.3.0"
-  }
+  "dependencies":{"lucide-react":"0.554.0","react":"19.2.7","react-dom":"19.2.7","zod":"4.1.13"},
+  "devDependencies":{"@types/react":"19.2.16","@types/react-dom":"19.2.3","typescript":"5.9.3","vite":"7.3.8","sharp":"0.34.5"}
 }
