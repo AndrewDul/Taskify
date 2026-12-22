@@ -1,4 +1,4 @@
-import {z} from 'zod'
+import * as z from 'zod/mini'
 export const id=()=>{
  if(crypto.randomUUID)return crypto.randomUUID() as string
  const bytes=crypto.getRandomValues(new Uint8Array(16))
@@ -14,59 +14,71 @@ export const minutes=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(-2))
 export const gbp=(p:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100)
 export const formatDay=(d:string,opts:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(d+'T12:00').toLocaleDateString('en-GB',opts)
 export const kinds=['Task','Event','Alarm','Medication','Study','Habit','Shopping','Expense','Goal'] as const
-const day=z.string().regex(/^\d{4}-\d\d-\d\d$/).refine(v=>dateKey(new Date(v+'T12:00'))===v)
-const money=z.number().int().min(0).max(10000000000)
-const group=z.string().trim().min(1).max(42)
+const day=z.string().check(z.regex(/^\d{4}-\d\d-\d\d$/),z.refine(v=>dateKey(new Date(v+'T12:00'))===v))
+const time=z.string().check(z.regex(/^([01]\d|2[0-3]):[0-5]\d$/))
+const integer=(min:number,max:number)=>z.int().check(z.gte(min),z.lte(max))
+const label=(max:number)=>z.string().check(z.trim(),z.minLength(1),z.maxLength(max))
+const money=integer(0,10000000000)
+const group=label(42)
+const flag=z.optional(z.literal(true))
+const days=z.array(day).check(z.maxLength(4000))
 export const itemSchema=z.object({
- id:z.string().uuid(),kind:z.enum(kinds),title:z.string().trim().min(1).max(160),date:day,time:z.union([z.literal(''),z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
- duration:z.number().int().min(1).max(1440),group,priority:z.enum(['High','Medium','Low']),
- repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:z.array(day).max(4000),
- private:z.literal(true).optional(),ring:z.literal(true).optional(),remind:z.boolean(),value:money,saved:money,notes:z.string().max(1200),
- bill:z.literal(true).optional(),purchase:z.string().uuid().optional(),
- billingDay:z.number().int().min(1).max(31).optional(),skipped:z.array(day).max(4000).optional(),
- objective:z.literal(true).optional(),links:z.array(z.string().uuid()).max(150).optional(),
- deposits:z.array(z.object({date:day,amount:z.number().int().min(-1e10).max(1e10).refine(n=>n!==0)})).max(4000).optional(),
- pattern:z.object({
-  moved:z.number().int().nonnegative().optional(),checked:z.enum(['morning','afternoon','evening','night']).optional(),
-  actual:z.number().int().min(1).max(1440).optional()
- }).optional()
-}).refine(i=>!i.end||i.end>=i.date).refine(i=>!i.remind||!!i.time).refine(i=>!['Alarm','Medication'].includes(i.kind)||!!i.time)
- .refine(i=>!i.bill||i.kind==='Expense'&&i.value>0&&['Once','Weekly','Monthly'].includes(i.repeat))
- .refine(i=>!i.skipped||i.bill&&i.skipped.every(d=>!i.checks.includes(d)))
- .refine(i=>i.kind==='Goal'?!i.deposits||!i.objective&&i.deposits.reduce((n,d)=>n+d.amount,0)<=i.saved:!i.deposits&&!i.links&&!i.objective)
+ id:z.uuid(),kind:z.enum(kinds),title:label(160),date:day,time:z.union([z.literal(''),time]),
+ duration:integer(1,1440),group,priority:z.enum(['High','Medium','Low']),
+ repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:days,
+ private:flag,ring:flag,remind:z.boolean(),value:money,saved:money,notes:z.string().check(z.maxLength(1200)),
+ bill:flag,purchase:z.optional(z.uuid()),billingDay:z.optional(integer(1,31)),skipped:z.optional(days),
+ objective:flag,links:z.optional(z.array(z.uuid()).check(z.maxLength(150))),
+ deposits:z.optional(z.array(z.object({date:day,amount:integer(-1e10,1e10).check(z.refine(n=>n!==0))})).check(z.maxLength(4000))),
+ pattern:z.optional(z.object({
+  moved:z.optional(z.int().check(z.gte(0))),checked:z.optional(z.enum(['morning','afternoon','evening','night'])),
+  actual:z.optional(integer(1,1440))
+ }))
+}).check(
+ z.refine(i=>!i.end||i.end>=i.date),
+ z.refine(i=>!i.remind||!!i.time),
+ z.refine(i=>!['Alarm','Medication'].includes(i.kind)||!!i.time),
+ z.refine(i=>!i.bill||i.kind==='Expense'&&i.value>0&&['Once','Weekly','Monthly'].includes(i.repeat)),
+ z.refine(i=>!i.skipped||i.bill&&i.skipped.every(d=>!i.checks.includes(d))),
+ z.refine(i=>i.kind==='Goal'?!i.deposits||!i.objective&&i.deposits.reduce((n,d)=>n+d.amount,0)<=i.saved:!i.deposits&&!i.links&&!i.objective)
+)
 export type Item=z.infer<typeof itemSchema>
 export type Kind=Item['kind']
 const projectSchema=z.object({
- kind:z.enum(['Trip','Goal']),title:z.string().trim().min(1).max(120),due:day,
- steps:z.array(z.string().uuid()).max(15)
+ kind:z.enum(['Trip','Goal']),title:label(120),due:day,
+ steps:z.array(z.uuid()).check(z.maxLength(15))
 })
 export type Project=z.infer<typeof projectSchema>
 export const sections=['Today','Calendar','Tasks','Study','Finance','Shopping','Goals','Routines','Insights'] as const
 export const spaceTypes=['Task','Event','Study','Habit','Shopping','Goal','Expense'] as const
 const layoutSchema=z.object({
- areas:z.array(z.object({key:group,name:group})).max(100).refine(a=>new Set(a.map(x=>x.key)).size===a.length).optional(),
- sections:z.array(z.enum(sections)).max(sections.length).refine(v=>new Set(v).size===v.length),
- spaces:z.array(z.object({area:z.union([group,z.literal('')]).optional(),name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:z.number().int().min(0).max(5)})).max(150)
+ areas:z.optional(z.array(z.object({key:group,name:group})).check(z.maxLength(100),z.refine(a=>new Set(a.map(x=>x.key)).size===a.length))),
+ sections:z.array(z.enum(sections)).check(z.maxLength(sections.length),z.refine(v=>new Set(v).size===v.length)),
+ spaces:z.array(z.object({area:z.optional(z.union([group,z.literal('')])),name:group,kind:z.enum(spaceTypes),visible:z.boolean(),colour:integer(0,5)})).check(z.maxLength(150))
 })
 export type Layout=z.infer<typeof layoutSchema>
 export const scales=['energy','mood','drive','sleep','rest','tired','happy','sad','neutral','irritated','angry','frustrated','calm'] as const
-const scores=z.partialRecord(z.enum(scales),z.number().int().min(1).max(10)).refine(v=>Object.keys(v).length>0)
+const scores=z.partialRecord(z.enum(scales),integer(1,10)).check(z.refine(v=>Object.keys(v).length>0))
 export type Pulse=z.infer<typeof scores>
 export const planSchema=z.object({
- checkins:z.array(z.object({id:z.string().uuid(),day,time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),scores})).max(10000).optional(),
- skipCheck:z.string().pipe(day).optional(),
- muteCheck:z.boolean().optional(),
- suggestions:z.enum(['on','off']).optional(),snoozeUntil:day.optional(),
- budgets:z.record(day.refine(d=>d.endsWith('-01')),z.object({income:money,costs:money,reserve:money,estimate:money})).optional(),
- layout:layoutSchema.optional(),
- lastTasks:z.array(z.string().uuid()).max(5).optional(),projects:z.array(projectSchema).max(150).optional(),
- items:z.array(itemSchema).max(5000),groups:z.array(group).max(150),income:money,costs:money,estimate:money.optional(),
- reserve:money,focus:z.record(day,z.number().min(0).max(1e7)),health:z.boolean(),
- memoryDates:z.array(z.union([day,z.literal('')])).optional(),
- memory:z.array(z.string().max(300)),openTopics:z.array(z.string().trim().min(1).max(300)).optional(),
- planChoices:z.array(z.object({day,kind:z.enum(['Study','Task']),period:z.enum(['morning','afternoon','evening']),accepted:z.boolean()})).max(40).optional(),
- learnPatterns:z.boolean().optional()
-}).refine(p=>p.learnPatterns||!p.planChoices).refine(p=>!p.memoryDates||p.memoryDates.length===p.memory.length).refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')).refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
+ checkins:z.optional(z.array(z.object({id:z.uuid(),day,time,scores})).check(z.maxLength(10000))),
+ skipCheck:z.optional(day),muteCheck:z.optional(z.boolean()),
+ suggestions:z.optional(z.enum(['on','off'])),snoozeUntil:z.optional(day),
+ budgets:z.optional(z.record(day.check(z.refine(d=>d.endsWith('-01'))),z.object({income:money,costs:money,reserve:money,estimate:money}))),
+ layout:z.optional(layoutSchema),
+ lastTasks:z.optional(z.array(z.uuid()).check(z.maxLength(5))),projects:z.optional(z.array(projectSchema).check(z.maxLength(150))),
+ items:z.array(itemSchema).check(z.maxLength(5000)),groups:z.array(group).check(z.maxLength(150)),income:money,costs:money,estimate:z.optional(money),
+ reserve:money,focus:z.record(day,z.number().check(z.gte(0),z.lte(1e7))),health:z.boolean(),
+ memoryDates:z.optional(z.array(z.union([day,z.literal('')]))),
+ memory:z.array(z.string().check(z.maxLength(300))),openTopics:z.optional(z.array(label(300))),
+ planChoices:z.optional(z.array(z.object({day,kind:z.enum(['Study','Task']),period:z.enum(['morning','afternoon','evening']),accepted:z.boolean()})).check(z.maxLength(40))),
+ learnPatterns:z.optional(z.boolean())
+}).check(
+ z.refine(p=>p.learnPatterns||!p.planChoices),
+ z.refine(p=>!p.memoryDates||p.memoryDates.length===p.memory.length),
+ z.refine(p=>p.health||!p.items.some(i=>i.kind==='Medication')),
+ z.refine(p=>new Set(p.items.map(i=>i.id)).size===p.items.length)
+)
 export type Plan=z.infer<typeof planSchema>
 // Keep a project or a recorded cost when its last linked task is removed.
 // A restored snapshot brings back both the task and its links.

@@ -2,7 +2,7 @@ import {conversationOnly} from './polish.ts'
 import {recordChoice} from './choices.ts'
 import {overlaps} from './schedule.ts'
 export {overlaps} from './schedule.ts'
-import {z} from 'zod'
+import * as z from 'zod/mini'
 import {budgetAt,setBudget,removeItem} from './planner.ts'
 import {blank,carried,clock,dateKey,done,empty,fit,freeSlots,formatDay,gbp,itemSchema,minutes,monday,moveMonth,occurs,onDay,report,scheduled,shift,type Item,type Plan,type Project} from './planner.ts'
 import {datePhrase,dueDate,organise,type Question} from './organiser.ts'
@@ -384,8 +384,8 @@ export function decode(text:string,prompt='',p?:Plan):Reply{
  // A direct request for exactly these words can elicit plain text. Only
  // accept an explicit abstention outside the structured proposal format.
  if(/^(?:nie wiem|i (?:don['’]t|do not) know)[.!]?$/i.test(text.trim()))return {text:text.trim()}
- const modelItem=z.object({title:z.string().min(1).max(160),group:z.string().min(1).max(42),kind:z.enum(['Task','Study','Event','Shopping','Habit','Alarm']),date:z.string(),time:z.string(),duration:z.number(),priority:z.enum(['High','Medium','Low']),repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),remind:z.boolean()})
- const result=z.object({adjustment:z.enum(Object.keys(adjustments) as [Adjustment,...Adjustment[]]).optional(),text:z.string().min(1).max(1700),groups:z.array(z.string().trim().min(1).max(42)).max(8).default([]),items:z.array(modelItem).max(15).default([])}).parse(JSON.parse(text.replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,'')))
+ const modelItem=z.object({title:z.string().check(z.minLength(1),z.maxLength(160)),group:z.string().check(z.minLength(1),z.maxLength(42)),kind:z.enum(['Task','Study','Event','Shopping','Habit','Alarm']),date:z.string(),time:z.string(),duration:z.number(),priority:z.enum(['High','Medium','Low']),repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),remind:z.boolean()})
+ const result=z.object({adjustment:z.optional(z.enum(Object.keys(adjustments) as [Adjustment,...Adjustment[]])),text:z.string().check(z.minLength(1),z.maxLength(1700)),groups:z._default(z.array(z.string().check(z.trim(),z.minLength(1),z.maxLength(42))).check(z.maxLength(8)),[]),items:z._default(z.array(modelItem).check(z.maxLength(15)),[])}).parse(JSON.parse(text.replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,'')))
  const items=result.items.map(v=>itemSchema.parse({...blank(),...v,remind:v.kind==='Alarm'||v.remind}))
  if(items.some(i=>i.date<dateKey()||i.remind&&i.repeat==='Once'&&new Date(i.date+'T'+i.time).getTime()<=Date.now()))throw Error('Past date')
  const statement=clean(result.text)

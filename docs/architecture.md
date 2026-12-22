@@ -68,6 +68,10 @@ Sign in and enable cloud AI in Settings to use the provider. Requests can includ
 
 ## Builds and verification
 
+The browser loads React separately so the server can cache unchanged hashed files across builds. It serves gzip when the browser accepts it. HTML and account responses stay outside the compressed cache. The standalone build inlines both modules into one script for offline and mobile use. Shared validation uses the functional Zod Mini interface.
+
+The service worker caches the browser shell. A reload without the server shows the session recovery message, preventing accidental access to another workspace. The standalone file can start offline.
+
 - `npm start` builds the client and starts the local server. `npm run serve` starts a previously built client. Run `npm run build` after client changes.
 - `dist/` contains the browser build. `artifacts/Taskify.html` is the standalone planner. The Windows packaging script also includes the account server. Build outputs and private profiles are excluded from Git.
 - `npm test` exercises planning, account separation, memory, model validation and rendering. `npm run test:memory` checks a fictional long conversation locally.

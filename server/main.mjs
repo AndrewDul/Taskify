@@ -1,3 +1,4 @@
+import {staticAsset} from './static.mjs'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createHash,timingSafeEqual,scrypt,createCipheriv,createDecipheriv} from 'node:crypto'
@@ -77,8 +78,9 @@ export const server=createServer(async(req,res)=>{
  if(!path.startsWith('/api/')){
   const target=resolve(root,'.'+(path==='/'?'/index.html':decodeURIComponent(path)))
   if(!target.startsWith(root+sep)||!types[extname(target)]||!existsSync(target))return fail(404,'File not found')
-  res.writeHead(200,{'Content-Type':types[extname(target)],'Cache-Control':'no-cache'})
-  return res.end(readFileSync(target))
+  const {headers,data}=staticAsset(target,types[extname(target)],req.headers['accept-encoding'])
+  res.writeHead(200,headers)
+  return res.end(data)
  }
  if(path==='/api/portfolio'&&req.method==='GET'){
   res.setHeader('Access-Control-Allow-Origin','*')

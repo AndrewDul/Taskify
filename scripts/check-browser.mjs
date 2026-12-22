@@ -11,6 +11,7 @@ import {checkReminders} from './check-reminders.mjs'
 import {checkConversation} from './check-conversation.mjs'
 import {checkDialogue} from './check-dialogue.mjs'
 import {mailbox} from './test-mailbox.mjs'
+import {checkBundle} from './check-bundle.mjs'
 import {checkPolish} from './check-polish.mjs'
 import {checkIntelligence} from './check-intelligence.mjs'
 import {checkCoach} from './check-coach.mjs'
@@ -166,6 +167,7 @@ try{
  await checkCoach(browser,url,errors,smtp)
  await checkIntelligence(browser,url,errors)
  await checkPolish(browser,url,errors)
+ await checkBundle(browser,url,errors)
  await checkReminders(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{
