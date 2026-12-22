@@ -10,6 +10,7 @@ declare global {
  }
 }
 export const native=window.TaskifyBridge?'Android':window.webkit?.messageHandlers?.taskify?'iOS':''
+export const standalone=!!native||location.protocol==='file:'
 export function sendDevice(action:string,value:unknown={}){
  const data=JSON.stringify({action,value})
  if(window.TaskifyBridge)window.TaskifyBridge.send(data)
@@ -44,9 +45,10 @@ export async function install(){
 }
 export async function enablePush(pub:string,test:boolean,p:Plan){
  if(native){sendDevice('enable',nextAlerts(p));return 'Follow the permission prompt on your phone.'}
+ if(standalone)throw Error('Open the Windows launcher to enable notifications.')
  if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Install Taskify on your Home Screen, then open it to enable alerts.')
  if(await Notification.requestPermission()!=='granted')throw Error('Permission not granted. Reminders stay in Taskify.')
- const reg=await navigator.serviceWorker.ready
+ const reg=await Promise.race([navigator.serviceWorker.ready,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error('Service worker unavailable. Reopen Taskify.')),7000))])
  if(!pub||!('PushManager' in window)){
   localStorage.foreground='yes'
   await reg.showNotification('Taskify',{body:'Foreground alerts are on. Keep this page open.',icon:'/icon192.png'})
@@ -61,13 +63,23 @@ export async function disablePush(signed:boolean){
  if(native){sendDevice('disable');return}
  localStorage.removeItem('pushOn');localStorage.removeItem('foreground')
  if(signed)await api('push',{})
- if('serviceWorker' in navigator)await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()
+ if(!standalone&&'serviceWorker' in navigator)await (await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription())?.unsubscribe()
 }
 export async function refresh(p:Plan,signed:boolean){
  if(native){sendDevice('sync',nextAlerts(p));return}
  if(!signed||!localStorage.pushOn||!('serviceWorker' in navigator))return
  const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
  if(sub)await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at})
+}
+export async function prepareBrowserAI(){
+ const model=window.LanguageModel
+ if(!model||await model.availability()==='unavailable')throw Error('Device AI unavailable. Use the local model on Windows.')
+ if(!confirm('Set up the browser model for English? This can download several GB.'))return
+ const session=await model.create()
+ session.destroy()
+ localStorage.builtinAI='yes'
+ window.dispatchEvent(new Event('modelchange'))
+ return 'Device AI is ready.'
 }
 export async function localAI(p:Plan,prompt:string,history:string[]){
  const model=window.LanguageModel

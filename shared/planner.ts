@@ -1,5 +1,10 @@
 import {z} from 'zod'
-export const id=()=>crypto.randomUUID() as string
+export const id=()=>{
+ if(crypto.randomUUID)return crypto.randomUUID() as string
+ const bytes=crypto.getRandomValues(new Uint8Array(16))
+ bytes[6]=bytes[6]&15|64;bytes[8]=bytes[8]&63|128
+ return Array.from(bytes,(b,j)=>([4,6,8,10].includes(j)?'-':'')+b.toString(16).padStart(2,'0')).join('')
+}
 export const pad=(n:number)=>String(n).padStart(2,'0')
 export const dateKey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
 export const shift=(day:string,n:number)=>{const d=new Date(day+'T12:00'); d.setDate(d.getDate()+n);return dateKey(d)}

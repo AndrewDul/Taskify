@@ -7,6 +7,7 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {extname,resolve,sep} from 'node:path'
 import {empty,planSchema} from '../shared/planner.ts'
 import {instructions,decode,context} from '../shared/tasky.ts'
+import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
 mkdirSync(folder,{recursive:true,mode:0o700})
@@ -45,7 +46,7 @@ function limit(k,n){
 }
 const replyHeaders={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'}
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json','.json':'application/json','.txt':'text/plain'}
-const server=createServer(async(req,res)=>{
+export const server=createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,replyHeaders);res.end(JSON.stringify(data))}
  const fail=(status,error)=>send(status,{error})
  const ok=data=>send(200,data)
@@ -99,6 +100,15 @@ const server=createServer(async(req,res)=>{
   db.prepare('UPDATE users SET logins=logins+1 WHERE id=?').run(row.id)
   res.setHeader('Set-Cookie','taskify='+raw+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000')
   return ok(view(row))
+ }
+ if(path==='/api/model'&&write)return ok({name:await detect()})
+ if(path==='/api/local'&&write){
+  if(!b.consent||typeof b.prompt!=='string'||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
+  const plan=u?open(u.id,u.box):planSchema.parse(b.plan)
+  const history=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,350)):[]
+  const {reply,tokens}=await infer(plan,b.prompt,history)
+  if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),tokens)
+  return ok(reply)
  }
  if(!u)return fail(401,'Sign in to your local account.')
  const uid=u.id
@@ -169,7 +179,8 @@ const server=createServer(async(req,res)=>{
  }catch{return fail(400,'Could not complete the request. No action confirmed.')}
 })
 server.on('error',e=>{if(e.code==='EADDRINUSE')console.error('Taskify may already be running at '+base);else console.error(e.message);process.exitCode=1})
-server.listen(port,'127.0.0.1',()=>{
+server.once('close',()=>db.close())
+if(process.env.TASKIFY_TEST!=='yes')server.listen(port,'127.0.0.1',()=>{
  console.log('Taskify · '+base+' · local only · Cloud AI '+(hasAI?'configured':'off'))
  if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[base],{windowsHide:true,detached:true,stdio:'ignore'}).unref()
 })

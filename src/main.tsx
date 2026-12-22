@@ -5,7 +5,7 @@ import {blank,clock,dateKey,done,empty,formatDay,gbp,Item,Kind,minutes,monday,ne
 import {merge} from '../shared/tasky'
 import {Assistant,Orb,Ribbon} from './assistant'
 import {Amount,Dialog,Editor} from './editor'
-import {api,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice} from './device'
+import {api,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
 import './styles.css'
 const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tasks',ListChecks],['Study',GraduationCap],['Finance',Wallet],['Shopping',ShoppingBag],['Goals',Target],['Routines',Activity]]
 const symbols:Record<Kind,LucideIcon>={Task:ListChecks,Event:CalendarDays,Study:BookOpen,Medication:Pill,Alarm:AlarmClock,Shopping:ShoppingCart,Expense:Wallet,Goal:Target,Habit:Activity}
@@ -16,7 +16,7 @@ const getGuest=():Plan=>{try{return planSchema.parse(JSON.parse(localStorage.gue
 type Session={email?:string;admin?:boolean;pub?:string;rev?:number;ai?:boolean;plan?:Plan}
 const homeDay=(d:string)=>formatDay(d,{weekday:'long',day:'numeric',month:'long'})
 function App(){
- const [p,load]=useState(getGuest),[user,setUser]=useState<Session>({}),[ready,setReady]=useState(!!native)
+ const [p,load]=useState(getGuest),[user,setUser]=useState<Session>({}),[ready,setReady]=useState(standalone)
  const [demo,demoMode]=useState(!localStorage.started),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(false)
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[chat,talk]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
@@ -37,23 +37,26 @@ function App(){
   if(s.email){refresh(state,true).catch(()=>{});api('activity',{}).catch(()=>{})}
  }
  useEffect(()=>{
-  if(!native)api('me').then(account).catch(()=>setReady(true))
+  if(native)void refresh(current.current,false)
+  if(!standalone)api('me').then(account).catch(()=>setReady(true))
   const handle=(e:KeyboardEvent)=>{
    if(e.key==='Escape'){close();talk(false);expand(false)}
    if(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();talk(false);setEdit(undefined);open('Search')}
   }
   const msg=(e:Event)=>flash((e as CustomEvent).detail)
   window.addEventListener('keydown',handle);window.addEventListener('taskify',msg)
+  const syncOnResume=()=>{if(native&&!document.hidden)void refresh(current.current,false)}
+  document.addEventListener('visibilitychange',syncOnResume)
   const timer=setInterval(()=>{
    setToday(dateKey());tick(when())
    const last=Number(sessionStorage.lastCheck)||Date.now()-10000,time=Date.now();sessionStorage.lastCheck=String(time)
    const upcoming=nextAlerts(current.current,Math.max(time-65000,last),10).filter(i=>i.at<=time)
-   if(!native&&upcoming.length)for(const a of upcoming){
+   if(upcoming.length)for(const a of upcoming){
     flash(a.title)
-    if(!localStorage.pushOn&&localStorage.foreground&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Taskify',{body:a.title,icon:'/icon192.png',tag:a.id}))
+    if(!standalone&&!localStorage.pushOn&&localStorage.foreground&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Taskify',{body:a.title,icon:'/icon192.png',tag:a.id}))
    }
   },12000)
-  return ()=>{clearInterval(timer);window.removeEventListener('keydown',handle);window.removeEventListener('taskify',msg)}
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',syncOnResume);window.removeEventListener('keydown',handle);window.removeEventListener('taskify',msg)}
  },[])
  useEffect(()=>{
   if(!focus)return
@@ -185,23 +188,34 @@ function App(){
  function settingsPanel(){
   return <div className="stack">
    <div className="line"><span className="avatar">{first[0]}</span><div className="grow"><b>{user.email||'On this device'}</b><small>{signed?'Private account · local server':demo?'Explore with sample data':'Browser storage only'}</small></div>
-    {!native&&<button className="soft" onClick={()=>signed?act(()=>signout()):open('Account')}>{signed?'Sign out':'Sign in'}</button>}
+    {!standalone&&<button className="soft" onClick={()=>signed?act(()=>signout()):open('Account')}>{signed?'Sign out':'Sign in'}</button>}
    </div>
    {!signed&&<div className="line wrap"><button className="soft" onClick={()=>{const val=prompt('First name',custom)?.trim().slice(0,30);if(val){localStorage.person=val;rename(val)}}}>Change name</button>{demo&&<button className="soft" onClick={newPlanner}>Start empty</button>}</div>}
    {user.admin&&<button className="soft" onClick={()=>act(async()=>{admin(await api('admin'));open('Usage')})}>Owner dashboard</button>}
    <hr/><b>Device & reminders</b>
-   <div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> Enable alerts</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return 'Alerts disabled here.'})}>Disable</button>
-   {native?<button className="soft" onClick={()=>sendDevice('alarms')}>Alarm permission</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> Install Taskify</button>}</div>
-   <div className="hint">{native?'Local notifications and alarms require separate permissions. Refresh the schedule by opening the app regularly.':localStorage.pushOn?'Push subscription saved on this browser.':localStorage.foreground?'Foreground notifications only.':'In-app reminders only. Sign in for background push. On iPhone install Taskify first.'}</div>
+   {standalone&&!native?<small>Open Launch-Taskify.cmd for device notifications, installation and account access.</small>:<div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> Enable alerts</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return 'Alerts disabled here.'})}>Disable</button>
+   {native?<button className="soft" onClick={()=>sendDevice('alarms')}>Alarm permission</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> Install Taskify</button>}</div>}
+   <div className="hint">{native?'Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.':localStorage.pushOn?'Push subscription saved on this browser.':localStorage.foreground?'Foreground notifications only.':'In-app reminders only. Sign in for background push. On iPhone install Taskify first.'}</div>
    {switchLine('Private medication reminders',p.health,async()=>{
     if(p.health&&items.some(i=>i.kind==='Medication')){if(!confirm('Revoke consent and remove all medication reminders?'))return}
-    if(!p.health&&!confirm('I explicitly agree to Taskify storing my private reminder schedule here. I can withdraw this in Settings. Do not enter prescriptions in chat. Continue?'))return
+    if(!p.health&&!confirm('I explicitly agree to Taskify storing my private reminder schedule here. Guest data is unencrypted. I can withdraw this in Settings. Do not enter prescriptions in chat. Continue?'))return
     await change({...p,health:!p.health,items:p.health?items.filter(i=>i.kind!=='Medication'):items})
    })}
    <hr/><b>Tasky · Intelligence</b>
    <div className="hint">Local commands are always available. Cloud reasoning requires a configured server and an account. No ChatGPT subscription is used. Do not send sensitive details to a model.</div>
-   {switchLine('Use installed browser AI when available',!!localStorage.builtinAI,()=>{if(localStorage.builtinAI)localStorage.removeItem('builtinAI');else localStorage.builtinAI='yes';rerender(settings+1)})}
-   {signed&&user.ai&&switchLine('Cloudflare GPT-OSS · optional',!!localStorage.useAI,()=>{if(localStorage.useAI)localStorage.removeItem('useAI');else if(confirm('Allow sending your prompt, group names, saved preferences and non-medication schedule to Cloudflare for planning?'))localStorage.useAI='yes';rerender(settings+1)})}
+   {!standalone&&<><button className="soft" onClick={()=>act(async()=>{
+     if(localStorage.ollama){localStorage.removeItem('ollama');return 'Local model off.'}
+     const result=await api('model',{})
+     if(!result.name)return 'No local Qwen model. Run Prepare-Local-AI.cmd first.'
+     localStorage.ollama=result.name
+     return 'Local AI ready · '+result.name
+   })}>{localStorage.ollama?'Disconnect '+localStorage.ollama:'Connect local AI · Ollama'}</button>
+   <small>Windows setup · Install Ollama, then run Prepare-Local-AI.cmd. A local model keeps your prompts on this computer.</small></>}
+   {!native&&<button className="soft" onClick={()=>act(async()=>{
+    if(localStorage.builtinAI){localStorage.removeItem('builtinAI');return 'Browser AI off.'}
+    return prepareBrowserAI()
+   })}>{localStorage.builtinAI?'Disable browser AI':'Set up browser AI · English'}</button>}
+   {signed&&user.ai&&switchLine('Cloudflare GPT-OSS · optional',!!localStorage.useAI,()=>{if(localStorage.useAI)localStorage.removeItem('useAI');else if(confirm('Allow sending your prompt, recent chat excerpts, group names, saved preferences and non-medication schedule to Cloudflare for planning?'))localStorage.useAI='yes';rerender(settings+1)})}
    {p.memory.map((m,i)=><div className="line" key={i}><span className="grow">{m}</span><button aria-label="Forget" className="icon" onClick={()=>change({...p,memory:p.memory.filter((_,k)=>k!==i)})}><Trash2/></button></div>)}
    <hr/><button className="link" onClick={()=>open('Privacy')}>Privacy & storage <ArrowRight/></button>
    {!native&&<button className="soft" onClick={()=>{if(confirm('Export your entire plan as a readable, unencrypted file?'))download('taskify-'+today+'.json','application/json',JSON.stringify(p,null,2))}}>Export my plan</button>}
@@ -245,5 +259,5 @@ function App(){
  <div className="mobile dock">{[...nav.slice(0,2),['Tasky',Sparkles] as [string,LucideIcon],nav[2],['More',Menu] as [string,LucideIcon]].map(([k,Icon])=><button key={k} onClick={()=>k==='Tasky'?talk(true):k==='More'?expand(true):go(k)} className={k===tab?'active':''}>{k==='Tasky'?<Orb/>:<Icon/>}{k}</button>)}</div>
  {dialogs()}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
-if(!native&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
+if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 createRoot(document.getElementById('root')!).render(<App/>)
