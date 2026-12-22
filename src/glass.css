@@ -31,7 +31,7 @@ aside {
   box-shadow:var(--glass-inset),0 12px 40px #0005;
 }
 .popup {box-shadow:var(--glass-inset),0 24px 78px #0008}
-.scrim,.shade,.question::backdrop {
+.shade,.question::backdrop {
   background:#0006;
   -webkit-backdrop-filter:blur(7px) grayscale(1);
   backdrop-filter:blur(7px) grayscale(1);
@@ -96,7 +96,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 }
 @media(max-width:940px) {
   .toolbar {height:50px;margin-block:6px 4px;padding-inline:12px 8px;border-radius:17px}
-  aside {border-width:0 0 0 1px}
+  aside.visible {background-color:#191919;-webkit-backdrop-filter:none;backdrop-filter:none}
   .toolbar .openMenu {margin:0;height:36px;width:36px}
   .toolbar .openMenu svg {width:20px;height:20px;color:white}
 }

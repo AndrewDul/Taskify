@@ -16,6 +16,8 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 ### Workspace and money
 
+- Moved the menu to the left on small screens. It stays open until you collapse it and remembers your choice. Only dialogues dim the planner.
+- Pressing Escape on a save conflict keeps the draft open.
 - Added configurable sections, group defaults, layout suggestions, a compact sidebar, a pearl theme and a single undo step.
 - Added named bills, payment status by date, separate spending lists for each month and a seven-day preview of unpaid bills.
 - Added activity charts, a daily briefing that can be hidden, and focus sessions linked to a task.

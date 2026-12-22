@@ -51,10 +51,12 @@ aside .caption span {margin-right:auto}
 @media(max-width:360px){.home .toolbar:has(.undo) .demo {display:none}}
 @media(prefers-reduced-motion:no-preference){
  .canvas>.stack,.canvas>section,.welcome,.popup {animation:panelEnter .24s ease-out}
- main,aside {transition:width .24s ease,margin-left .24s ease}
+ main {transition:margin-left .24s ease}
+ @media(min-width:941px){aside {transition:width .24s ease}}
  @keyframes panelEnter {from {opacity:0;translate:0 5px}}
 }
 :root.pearl {
+ --menu-header:#f2f5fa;
  color-scheme:light;--base:#e9ecf2;--muted:#546073;--line:#24334a1a;--border:1px solid #24334a20;
  --silver:#354055;--glass-edge:#52637838;--glass-pane:linear-gradient(138deg,#ffffffbd,#f4f6fa99);
  --glass-inset:inset 0 1px 1px #fffc;--glass-button:linear-gradient(150deg,#ffffffbd,#f3f6fc7d);
@@ -76,7 +78,7 @@ aside .caption span {margin-right:auto}
 .pearl .activityBar i {background:#46699a}
 .pearl :focus-visible {outline-color:#315d93}
 .pearl .taskyCheer,.pearl .thought {background:#263853;color:#fff}
-.pearl .scrim,.pearl .shade {background:#303b5540}
+.pearl .shade {background:#303b5540}
 .pearl .danger,.pearl .warn {color:#aa3232}
 .tapTeddy {pointer-events:auto;position:absolute;inset:0;display:block;background:none!important;border:0!important;box-shadow:none!important;border-radius:40%;cursor:pointer}
 .teddyHint {position:absolute;right:88%;top:0;font-size:13px;background:#262a31;color:#f5f6ff;border:1px solid #9eabb43b;padding:4px 8px;border-radius:12px 12px 3px 12px}

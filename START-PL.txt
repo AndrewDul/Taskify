@@ -57,8 +57,10 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
    Przy aktualizacji zamknij starsze serwery Taskify i wykonaj prywatną kopię
    całego folderu .taskify. Starsza wersja nie odczyta pamięci po nowym zapisie.
 
-   Na telefonie otwórz menu w prawym górnym rogu. Today pokazuje plan
-   dnia. Dotknij pola tekstowego, żeby wrócić do rozmowy.
+   Na telefonie otwórz menu w lewym górnym rogu. Panel pozostaje otwarty,
+   aż go zwiniesz. Na komputerze możesz zwinąć go do paska ikon.
+   Przeglądarka zapamięta Twój wybór. Today pokazuje plan dnia.
+   Dotknij pola tekstowego, żeby wrócić do rozmowy.
    W Memory możesz zmienić lub usunąć zatwierdzone ustalenia. Clear chat
    czyści widoczne wiadomości i zostawia zapisane dane. Niepotwierdzony
    szkic pozostaje w tej karcie do odrzucenia lub zamknięcia karty.

@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeft,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
+import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeftClose,PanelLeftOpen,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
 import {blank,calendarItems,dateKey,done,empty,finishAt,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,sample,scheduled,shift} from '../shared/planner'
 import {formatDuration} from './duration'
 import {merge} from '../shared/tasky'
@@ -37,7 +37,7 @@ function Planner({user,guest,initial}:Workspace){
   const timer=window.setTimeout(()=>celebrate(0),1900)
   return ()=>clearTimeout(timer)
  },[cheer])
- const [demo,demoMode]=useState(guest?.demo??false),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(false)
+ const [demo,demoMode]=useState(guest?.demo??false),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(localStorage.mobileSidebar==='open')
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
  const [settings,rerender]=useState(0),[saving,busy]=useState(false),[list,scope]=useState('Open'),[accountMode,signup]=useState(false),[accessError,fail]=useState(''),[users,admin]=useState<any[]>([])
@@ -51,17 +51,15 @@ function Planner({user,guest,initial}:Workspace){
  }
  const menu=useRef<HTMLElement>(null),menuTrigger=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
-  if(!side)return
-  const wide=window.matchMedia?.('(min-width: 941px)')
-  const collapse=()=>{if(wide?.matches)expand(false)}
-  const trigger=menuTrigger.current
-  menu.current?.querySelector<HTMLButtonElement>('[aria-label="Close menu"]')?.focus({preventScroll:true})
-  wide?.addEventListener('change',collapse)
-  return ()=>{
-   wide?.removeEventListener('change',collapse)
-   if(!document.querySelector('.shade')&&!wide?.matches)trigger?.focus({preventScroll:true})
+  localStorage.mobileSidebar=side?'open':'closed'
+  if(side&&window.matchMedia?.('(max-width: 940px)').matches){
+   menu.current?.querySelector<HTMLButtonElement>('[aria-label="Close menu"]')?.focus({preventScroll:true})
   }
  },[side])
+ function closeMenu(){
+  expand(false)
+  menuTrigger.current?.focus({preventScroll:true})
+ }
  const revision=useRef(user.rev??0),writing=useRef(false),to=useRef(0),current=useRef(p)
  const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
@@ -88,7 +86,7 @@ function Planner({user,guest,initial}:Workspace){
  function flash(msg:string){clearTimeout(to.current);notify(msg);to.current=window.setTimeout(()=>notify(''),5500)}
  function close(){open('');setEdit(undefined);fail('');query('')}
  function go(section:string,g=''){
-  close();expand(false);filter(g);scope('Open')
+  close();filter(g);scope('Open')
   setDayOpen(section==='Today')
   show(section==='Tasky'?'Today':section)
   window.scrollTo(0,0)
@@ -99,10 +97,12 @@ function Planner({user,guest,initial}:Workspace){
   const handle=(e:KeyboardEvent)=>{
    if(document.querySelector('dialog.question[open]'))return
    if(e.key==='Escape'){
-    if(!document.querySelector('.shade,aside.visible'))setDayOpen(false)
-    close();expand(false)
+    const dialogs=document.querySelectorAll<HTMLButtonElement>('.shade .popupTitle button[aria-label="Close"]')
+    if(dialogs.length){dialogs[dialogs.length-1].click();return}
+    if(window.matchMedia('(max-width: 940px)').matches&&menu.current?.classList.contains('visible')){closeMenu();return}
+    setDayOpen(false)
    }
-   if(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();expand(false);setEdit(undefined);open('Search')}
+   if(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();setEdit(undefined);open('Search')}
   }
   const msg=(e:Event)=>flash((e as CustomEvent).detail)
   window.addEventListener('keydown',handle);window.addEventListener('taskify',msg)
@@ -158,7 +158,7 @@ function Planner({user,guest,initial}:Workspace){
   }finally{writing.current=false;busy(false)}
  }
  function create(kind:Kind='Task',d=tab==='Calendar'?day:today){
-  close();expand(false)
+  close()
   if(tab==='Finance'&&kind==='Expense'&&financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7))d=financeMonth.slice(0,8)+'01'
   const i=blank(kind,d,group||(kind==='Study'?'University':kind==='Shopping'?'Home':'Personal'))
   if(kind==='Alarm'||kind==='Medication'){i.remind=true;i.time='07:00';i.duration=1}
@@ -364,17 +364,18 @@ function Planner({user,guest,initial}:Workspace){
  const ordered=layout.sections.flatMap(section=>nav.filter(([title])=>title===section))
  const currentTab=home&&!dayOpen?'Tasky':tab
  const newItemButton=<button className="white add" aria-label={'New '+addType.toLowerCase()} onClick={()=>create(addType)}><Plus/><span>New {addType.toLowerCase()}</span></button>
- return <>{side&&<div className="scrim" onClick={()=>expand(false)}/>}<aside id="plannerMenu" ref={menu} aria-label="Planner navigation" role={side?'dialog':undefined} aria-modal={side||undefined} className={side?'visible':''}>
- <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/><span>Taskify</span><button className="icon desk foldNav" aria-label={compact?'Expand sidebar':'Collapse sidebar'} onClick={()=>collapseNav(!compact)}><PanelLeft/></button><button className="icon mobile" aria-label="Close menu" onClick={()=>expand(false)}><X/></button></div>
- <button aria-label="Search" className="search" onClick={()=>{expand(false);open('Search')}}><Search/> <span>Search</span> <kbd>Ctrl K</kbd></button>
+ return <><aside id="plannerMenu" ref={menu} aria-label="Planner navigation" className={side?'visible':''}>
+ <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/><span>Taskify</span><button className="icon desk foldNav" aria-label={compact?'Expand sidebar':'Collapse sidebar'} title={compact?'Expand sidebar':'Collapse sidebar'} aria-expanded={!compact} aria-controls="plannerMenu" onClick={()=>collapseNav(!compact)}>{compact?<PanelLeftOpen/>:<PanelLeftClose/>}</button><button className="icon mobile" aria-label="Close menu" title="Collapse sidebar" onClick={closeMenu}><PanelLeftClose/></button></div>
+ <button aria-label="Search" className="search" onClick={()=>open('Search')}><Search/> <span>Search</span> <kbd>Ctrl K</kbd></button>
  <nav><button aria-label="Tasky" title="Tasky" className={currentTab==='Tasky'?'active':''} onClick={()=>go('Tasky')}><MessagesSquare/><b>Tasky</b></button>{ordered.map(([title,Icon])=><button key={title} title={title} aria-label={title} className={currentTab===title&&!group?'active':''} onClick={()=>go(title)}><Icon/><b>{title}</b>{title==='Today'&&<span>{incomplete}</span>}</button>)}</nav>
  <div className="caption"><span>Groups</span><button className="icon" title="Add group" aria-label="Add group" onClick={addGroup}><Plus/></button></div><nav className="groups">{layout.spaces.filter(s=>s.visible).map(({name:g})=><button key={g} title={g} aria-label={g} className={group===g?'active':''} onClick={()=>go('Tasks',g)}><i style={{background:groupColour(g)}}/><b>{g}</b><span>{items.filter(i=>i.group===g&&!done(i,today)).length||''}</span></button>)}</nav>
  <button className="link customiseButton" title="Customise workspace" aria-label="Customise workspace" onClick={customise}><SlidersHorizontal/><span>Customise</span></button>
- <div className="foot"><button onClick={()=>{expand(false);open('Settings')}}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||'My planner'}</b><small>{signed?'Local account':demo?'Demo workspace':'On this device'}</small></div><Settings/></button></div>
+ <div className="foot"><button onClick={()=>open('Settings')}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||'My planner'}</b><small>{signed?'Local account':demo?'Demo workspace':'On this device'}</small></div><Settings/></button></div>
  </aside>
- <main inert={side} className={home?'home':''}><div className="canvas">
- <div className="toolbar"><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
-  <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>expand(true)} aria-label="Menu" aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
+ <main className={home?'home':''}><div className="canvas">
+ <div className="toolbar">
+  <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?'Collapse sidebar':'Expand sidebar'} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
+  <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
  </div>
  <Assistant focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
@@ -389,7 +390,7 @@ function Planner({user,guest,initial}:Workspace){
   <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
  </>}
  </div></main>
- {dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{!side&&alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
+ {dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render(<App/>)

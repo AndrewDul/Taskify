@@ -58,6 +58,8 @@ Sign in and enable cloud AI in Settings to use the provider. Requests can includ
 The browser is the primary interface. The separate Android and iPhone experiments in [mobile](../mobile/) need physical device verification. Calendar export, a browser reminder and a system alarm are different actions.
 ## Workspace layouts
 
+The left sidebar stays open across section changes. The browser remembers desktop icon mode and the smaller screen menu separately. Tablets make room for the open menu and phones show it over the planner. Navigation leaves the workspace interactive. Escape dismisses the top dialogue before the menu, so a save conflict cannot close the editor underneath.
+
 Customise lets you reorder sections, hide them, change the default type and colour for a group, or start from School, University, Business or Personal. A hidden group keeps its entries and reminders. Its entries can still appear in the calendar and search. Layouts belong to the plan. Sidebar width and the pearl theme belong to this browser.
 
 “Prowadzę firmę”, “Hide Finance” and “Dodaj sekcję Warsztat na spotkania” prepare a reviewable layout. The last ordinary plan edit can be undone in this tab. A later edit or change of account invalidates that snapshot. Changes to permissions and memories are excluded. An undo does not recall notifications or separately exported calendar copies.
