@@ -30,6 +30,7 @@ import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
 import {guestContext} from '../shared/guest-context'
 import {PlanConflict} from './guest'
+import {multiDay} from '../shared/multiday'
 import {disruption} from '../shared/disruption'
 import {recordChoice} from '../shared/choices'
 import {timedRequest} from '../shared/timing'
@@ -276,7 +277,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
     add(input,true,true)
     add(explanation.current,false,true);return
    }
-   const interruption=!proposal&&!missing&&disruption(q,p)
+   const interruption=!proposal&&!missing&&(multiDay(q,p)??disruption(q,p))
    if(interruption){add(input,true,true);present(interruption,interruption.pl);return}
    const turn=requestTurn(q,p,new Date(),proposal,missing)
    if(turn){puzzle(!!turn.missing);setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
@@ -312,7 +313,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
    }
   }
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&!proposal){
-   const result=personal(input,p,support)
+   const result=personal(leaveSupport?q:input,p,leaveSupport?undefined:support)
    react(result?.reaction??(result?.support?'listening':undefined))
    setSupport(result?.support)
    if(result){add(input,true,true);present(result,result.pl);return}
@@ -369,7 +370,7 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
   if(confirm&&editing){add('Finish editing your draft first.',false,true);return}
   showStep(false);showSurvey(false)
   const direct=!dialog&&!follow&&!confirm&&!cancel?billCommand(q,p)??workspaceCommand(q,p)??dayCommand(q,p,new Date(),pulse)??languageCommand(q,locale,p):null
-  const privateTurn=!!support||!!proposal?.grantHealth||!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
+  const privateTurn=!!support&&!leaveSupport||!!proposal?.grantHealth||!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
   const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
