@@ -23,6 +23,7 @@ const group=label(42)
 const flag=z.optional(z.literal(true))
 const days=z.array(day).check(z.maxLength(4000))
 export const itemSchema=z.object({
+ journey:z.optional(z.object({out:z.array(integer(0,240)).check(z.maxLength(5)),back:z.array(integer(0,240)).check(z.maxLength(5))})),
  after:z.optional(z.uuid()),id:z.uuid(),kind:z.enum(kinds),title:label(160),date:day,time:z.union([z.literal(''),time]),
  duration:integer(1,1440),group,priority:z.enum(['High','Medium','Low']),
  repeat:z.enum(['Once','Daily','Weekdays','Weekly','Monthly']),end:z.union([z.literal(''),day]),checks:days,
@@ -220,6 +221,14 @@ export function report(p:Plan,d=dateKey()){
  const free=budget.income-budget.reserve-outgoings-transferred
  return {budget,transferred,spent,free,outgoings,billed,unpaid,recorded,bills}
 }
+// Median observed times absorb an occasional unusually slow trip.
+export function journeyTime(item:Item,side:'out'|'back',fallback=0){
+ if(item.kind!=='Event')return 0
+ const values=item.journey?.[side].slice().sort((a,b)=>a-b)
+ if(!values?.length)return fallback
+ const n=values.length
+ return Math.ceil((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2)
+}
 // Boundaries are inclusive for the start, exclusive for the end. The buffer
 // belongs to the appointment, so a session can finish exactly at its edge.
 export function busyIntervals(p:Plan,day:string,buffer=0){
@@ -227,8 +236,8 @@ export function busyIntervals(p:Plan,day:string,buffer=0){
   const date=shift(day,offset)
   return onDay(p,date).filter(i=>i.time&&!done(i,date)).map(i=>{
    const at=offset*1440+minutes(i.time)
-   const margin=buffer+(i.kind==='Event'?p.travel||0:0)
-   return {start:at-margin,end:at+i.duration+margin,item:i,date}
+   const before=journeyTime(i,'out',p.travel),after=journeyTime(i,'back',p.travel)
+   return {start:at-buffer-before,end:at+i.duration+buffer+after,item:i,date}
   })
  }).sort((a,b)=>a.start-b.start)
 }

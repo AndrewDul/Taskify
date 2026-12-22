@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
-import {dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
+import {windowFor,minutes,dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
 import {itemIssue,overlaps,horizon} from '../shared/schedule'
 import {primary,type Language} from '../shared/languages'
 import {DurationPicker,formatDuration} from './duration'
@@ -11,18 +11,31 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  const rest={...p,items:p.items.filter(a=>!items.some(b=>a.id===b.id))}
  function edit(i?:Item){set(i);onEditing(!!i);show('')}
  function commit(){
-  if(!draft?.duration)return
+  if(!draft)return
+  if(!draft.duration)return show(t('Sprawdź czas trwania.','Check the duration.'))
   const valid=itemSchema.safeParse(draft)
+  if(!valid.success)return show(t('Sprawdź pola i termin.','Check the fields and the date.'))
   const issue=itemIssue(draft,p.items.find(i=>i.id===draft.id),new Date(),pl)
   if(issue)return show(issue)
-  if(!valid.success)return show(t('Sprawdź pola i termin.','Check the fields and the date.'))
+  const next=rest.items.concat(items.filter(i=>i.id!==draft.id))
+  if(draft.time&&(draft.after||next.some(i=>i.after===draft.id))){
+   const bound=windowFor(next,draft,draft.date,p.rest||0)
+   if(!bound||minutes(draft.time)<bound.start||minutes(draft.time)+draft.duration>bound.end)
+    return show(t('Sprawdź kolejność zależnych zadań i przerwy.','Check task order and rest time.'))
+  }
   update(items.map(i=>i.id===draft.id?valid.data:i));edit()
  }
  function move(i:Item){
   const next={...rest,items:rest.items.concat(items.filter(a=>a.id!==i.id))}
-  for(let day=1;day<=7;day++){
-   const date=shift(i.date<dateKey()?dateKey():i.date,day)
-   const time=freeSlots(next,date,540,1260,i.duration,1,5)[0]
+  const base=i.date<dateKey()?dateKey():i.date
+  for(let day=i.date<base?0:1;day<=7;day++){
+   const date=shift(base,day)
+   if(i.end&&date>i.end||p.projects?.some(project=>project.steps.includes(i.id)&&date>project.due))break
+   const bounds=windowFor(next.items,i,date,Math.max(p.rest||0,5))
+   if(!bounds)continue
+   const now=new Date()
+   const from=date===dateKey(now)?now.getHours()*60+now.getMinutes()+1:0
+   const time=freeSlots(next,date,Math.max(540,bounds.start,from),Math.min(bounds.end,1260),i.duration,1,5)[0]
    if(time){edit({...i,date,time});return}
   }
   show(t('Brak wolnych terminów w ciągu tygodnia.','No free slot in the next seven days.'))

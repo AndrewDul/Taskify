@@ -9,30 +9,47 @@ const count=(value:string)=>Object.hasOwn(numbers,value)?numbers[value]:Number(v
 type Slot={date:string,start:number,end:number}
 type Pending={item:Item,by:string,from:string,preferred:number}
 
-function allocate(open:Slot[],tasks:Pending[],compact:boolean,fixed:Plan,today:string,light:boolean){
- const slots=open.map(gap=>({...gap})),items:Item[]=[]
- const load=new Map<string,number>()
- for(const {item,from,by,preferred} of tasks){
-  const placed=fixed.items.concat(items)
-  const candidates=slots.flatMap(slot=>{
+// Try the usual balanced plan first. If it fails, move previously placed
+// tasks between gaps. Bound the search so a crowded week stays responsive.
+function allocate(open:Slot[],tasks:Pending[],balanced:boolean,fixed:Plan,today:string,light:boolean){
+ const ids=new Set(tasks.map(t=>t.item.id))
+ const parents=new Set(tasks.map(t=>t.item.after))
+ const linked=fixed.items.filter(i=>parents.has(i.id)||i.after&&ids.has(i.after))
+ let budget=balanced?tasks.length:800
+ function place(slots:Slot[],items:Item[],load:Map<string,number>):Item[]|undefined{
+  if(items.length===tasks.length)return items
+  if(--budget<0)return
+  const {item,from,by,preferred}=tasks[items.length]
+  const placed=linked.concat(items)
+  const windows=new Map<string,ReturnType<typeof windowFor>>()
+  const candidates=slots.flatMap((slot,index)=>{
    if(slot.date<from||slot.date>by)return []
    const gap=Math.max(fixed.rest||0,light&&slot.date===today?15:5)
-   const window=windowFor(placed,item,slot.date,gap)
+   if(!windows.has(slot.date))windows.set(slot.date,windowFor(placed,item,slot.date,gap))
+   const window=windows.get(slot.date)
    if(!window)return []
    const start=Math.max(window.start,slot.start),end=Math.min(window.end,slot.end)
-   return end-start<item.duration?[]:[{...slot,start,end,original:slot,gap}]
+   if(end-start<item.duration)return []
+   const score=(load.get(slot.date)||0)+(end<preferred+item.duration?30:0)
+   return [{slot,start,end,index,gap,score}]
   })
-  const score=(slot:Slot)=>(load.get(slot.date)||0)+(slot.end<preferred+item.duration?30:0)
-  if(!compact)candidates.sort((a,b)=>score(a)-score(b))
-  const gap=candidates[0]
-  if(!gap)return
-  const at=compact||preferred+item.duration>gap.end?gap.start:Math.max(gap.start,preferred)
-  if(at-gap.original.start>gap.gap)slots.splice(slots.indexOf(gap.original),0,{...gap.original,end:at-gap.gap})
-  items.push({...item,date:gap.date,time:clock(at)})
-  load.set(gap.date,(load.get(gap.date)||0)+item.duration)
-  gap.original.start=at+item.duration+gap.gap
+  if(balanced)candidates.sort((a,b)=>a.score-b.score)
+  for(const {slot,start,end,index,gap} of candidates){
+   const latest=end-item.duration
+   const times=balanced?[Math.max(start,preferred<=latest?preferred:start)]:[...new Set([start,latest])]
+   for(const at of times){
+    const remaining=slots.slice()
+    const parts:Slot[]=[]
+    if(at-gap>slot.start)parts.push({...slot,end:at-gap})
+    if(at+item.duration+gap<slot.end)parts.push({...slot,start:at+item.duration+gap})
+    remaining.splice(index,1,...parts)
+    const updated=new Map(load).set(slot.date,(load.get(slot.date)||0)+item.duration)
+    const result=place(remaining,[...items,{...item,date:slot.date,time:clock(at)}],updated)
+    if(result||budget<=0||balanced)return result
+   }
+  }
  }
- return items
+ return place(open,[],new Map())
 }
 
 // A missed day shifts only that day's work. A general review fills untimed
@@ -86,10 +103,11 @@ export function multiDay(raw:string,p:Plan,now=new Date(),pulse?:Pulse):(Reply&{
   }
   if(start<1260)open.push({date,start,end:1260})
  }
- const items=allocate(open,queue,false,fixed,today,light)||allocate(open,queue,true,fixed,today,light)
+ const items=allocate(open,queue,true,fixed,today,light)||allocate(open,queue,false,fixed,today,light)
  if(!items||overlaps(p,items,today))return stop('Nie znalazłem miejsca na wszystkie zadania przed terminami. Spróbuj zmienić zakres dni lub sprawdź terminy projektów.','I could not fit every task before its deadline. Check the dates or project deadlines.')
  const text=t('Proponuję terminy od ','Suggested times from ')+begin+t(' do ',' to ')+last+'. '+t('Stałe wpisy zostają na miejscu. Zapisać cały plan?','Fixed entries stay put. Save the whole plan?')
- const explanation=(p.travel||p.rest||tasks.some(t=>t.item.after)||light?
-  t('Dojazd w każdą stronę','Travel each way')+' · '+(p.travel||0)+' min. '+t('Przerwa dzisiaj','Break today')+' · '+Math.max(p.rest||0,light?15:5)+' min. '+t('Zachowuję kolejność zależnych zadań. ','I keep dependent tasks in order. '):'')+t('Uwzględniam terminy projektów, priorytety i przerwy.','I use project deadlines, priorities and breaks.')
+ const measured=fixed.items.some(i=>i.kind==='Event'&&i.journey)
+ const explanation=(measured?t('Dla wydarzeń z pomiarami stosuję medianę czasów przejazdu. ','I use median journey times for measured events. '):'')+(p.travel||p.rest||tasks.some(t=>t.item.after)||light?
+  t('Domyślny dojazd w każdą stronę','Default travel each way')+' · '+(p.travel||0)+' min. '+t('Przerwa dzisiaj','Break today')+' · '+Math.max(p.rest||0,light?15:5)+' min. '+t('Zachowuję kolejność zależnych zadań. ','I keep dependent tasks in order. '):'')+t('Uwzględniam terminy projektów, priorytety i przerwy.','I use project deadlines, priorities and breaks.')
  return {pl,text,explanation,change:{items}}
 }

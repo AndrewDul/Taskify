@@ -1,11 +1,31 @@
-import {done,minutes,windowFor,validOrder,type Plan} from './planner.ts'
-import {clean,eligible} from './memory.ts'
+import {journeyTime,done,minutes,windowFor,validOrder,type Plan} from './planner.ts'
+import {sensitiveText,clean,eligible} from './memory.ts'
 import type {Reply} from './tasky.ts'
 
 export function constraints(raw:string,p:Plan):(Reply&{pl:boolean})|undefined{
- const s=clean(raw.trim()).replace(/[.!]$/,'')
- const pl=!/\b(?:travel|breaks?|depends on|first|remove dependency|planning rules)\b/.test(s)
+ const s=clean(raw.trim()).replace(/[.!?]+$/,'')
+ const pl=!/\b(?:travel|journey|return from|breaks?|depends on|first|remove dependency|planning rules)\b/.test(s)
  const t=(a:string,b:string)=>pl?a:b
+ const actual=s.match(/^(dojazd (?:na|do)|powrot z|travel to|return from) (.+?) (?:zajal(?: mi)?|trwal|took(?: me)?) (\d+) min\w*$/)
+ const show=s.match(/^(?:ile trwa dojazd (?:na|do)|show journey for) (.+)$/)
+ const clear=s.match(/^(?:usun pomiary dojazdu (?:na|do)|clear journey for) (.+)$/)
+ if(actual||show||clear){
+  const title=(actual?.[2]||show?.[1]||clear![1]).replace(/^["„]|["”]$/g,'')
+  const candidates=p.items.filter(i=>i.kind==='Event'&&!i.private&&!sensitiveText([i.title,i.notes,i.group].join(' '))&&clean(i.title)===title)
+  if(candidates.length!==1)return {pl,text:t('Podaj dokładny, unikalny tytuł wydarzenia.','Give the exact title of one event.')}
+  const event=candidates[0]
+  if(clear)return {pl,text:t('Usunąć pomiary dla ','Clear measured times for ')+event.title+'?',change:{journey:{id:event.id}}}
+  const samples=event.journey?{...event.journey}:{out:[],back:[]}
+  if(actual){
+   const minutes=Number(actual[3])
+   if(minutes>240)return {pl,text:t('Podaj czas od 0 do 240 minut.','Use 0 to 240 minutes.')}
+   const side=/^(?:powrot|return)/.test(actual[1])?'back':'out'
+   samples[side]=[...samples[side],minutes].slice(-5)
+  }
+  const item={...event,journey:samples}
+  const text=event.title+' · '+t('dojazd ','travel ')+journeyTime(item,'out',p.travel)+t(' min, powrót ',' min, return ')+journeyTime(item,'back',p.travel)+' min.'
+  return actual?{pl,text:text+t(' Zapisać pomiar?',' Save this measurement?'),change:{journey:{id:item.id,samples}}}:{pl,text}
+ }
  const trip=s.match(/^(?:(?:uwzglednij |ustaw )?(\d+) min\w* (?:na )?dojazdu na spotkania|dojazd na spotkania (?:zajmuje mi |to )?(\d+) min\w*|(?:allow )?(\d+) min\w* travel (?:to|for) meetings)$/)
  const pause=s.match(/^(?:ustaw |zostaw |allow )?(\d+) min\w* (?:przerwy miedzy zadaniami|breaks? between tasks)$/)
  if(trip||pause){

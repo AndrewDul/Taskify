@@ -54,3 +54,22 @@ test('an offer waits for permission and a free moment, with no names or automati
  for(const opt of [{suggestions:'off'},{suggestions:undefined},{snoozeUntil:shift(today,1)},{items:[{...late,private:true}]},{items:[{...late,checks:[late.date]}]}])
   assert.equal(initiative({...state,...opt},day,true),undefined)
 })
+test('measured outward and return times follow an event and reject outliers through the median',()=>{
+ let plan=rule(base,'Dojazd na spotkania zajmuje mi 10 minut')
+ for(const n of [20,22,95])plan=rule(plan,'Dojazd na Meeting zajął mi '+n+' minut')
+ plan=rule(plan,'Return from Meeting took 40 minutes')
+ assert.match(constraints('Ile trwa dojazd na Meeting?',plan).text,/22 min.*40 min/)
+ assert.deepEqual(freeSlots(plan,today,470,650,30,1,0),['09:30'])
+ const cleared=rule(plan,'Usun pomiary dojazdu na Meeting')
+ assert.deepEqual(freeSlots(cleared,today,470,650,30,1,0),['09:00'])
+ assert.equal(constraints('Travel to Meeting took 999 minutes',plan).change,undefined)
+ assert.equal(constraints('Travel to Meeting took 30 minutes',{...plan,items:[{...meeting,private:true}]}).change,undefined)
+})
+test('a short urgent task can yield the only long slot to another task',()=>{
+ const block=(date,time,duration)=>({...blank('Event',date),time,duration,title:'Booking'})
+ const tomorrow=shift(today,1)
+ const plan={...empty(),items:[{...last,duration:30},{...first,duration:90},block(today,'09:35',685),block(tomorrow,'08:35',745)]}
+ const result=multiDay('Replan the next two days',plan,now)
+ assert.deepEqual(result.change.items.map(i=>i.date),[tomorrow,today])
+ assert.equal(plan.items[0].time,'')
+})
