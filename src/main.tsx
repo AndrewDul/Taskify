@@ -542,6 +542,7 @@ function Planner({user,guest,initial}:Workspace){
  <div className="toolbar">
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?'Collapse sidebar':'Expand sidebar'} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
   <div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||area?.name||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
+  {!home&&<button className="floatAI desk" onClick={()=>go('Tasky')}><MessagesSquare/>Ask Tasky</button>}
  </div>
  <Assistant interrupted={!!(popup||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
@@ -553,7 +554,6 @@ function Planner({user,guest,initial}:Workspace){
   <div className="title"><div><p>{homeDay(today)}</p><h1>{group||areaTitle}</h1></div>{area&&!nav.some(([key])=>key===tab)&&!childrenOf(tab).length?<button className="white" onClick={()=>addGroup(tab)}>New group</button>:newItemButton}</div>
   {area&&<div className="line wrap">{childrenOf(area.key).map(s=><button className="soft" key={s.name} aria-label={'Open group '+s.name} onClick={()=>go('Tasks',s.name)}><Folder/>{s.name}</button>)}<button className="link" onClick={()=>addGroup(tab)}><Plus/>Add subgroup</button></div>}
   {content()}
-  <button className="floatAI desk" onClick={()=>go('Tasky')}><MessagesSquare/>Ask Tasky</button>
   <footer>Taskify by DevDul <span>·</span> {saving?'Saving…':signed?'Saved on local server':'Stored on this device'}</footer>
  </>}
  </div></main>

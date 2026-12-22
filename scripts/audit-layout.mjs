@@ -18,6 +18,19 @@ function measure(selector){
   return [r.left,r.top,r.right,r.bottom,r.width,r.height].map(n=>Math.round(n*10)/10)
  }
  const touch=el=>el.matches('input[type=checkbox],input[type=radio]')?el.closest('label')||el:el
+ // Keep the raw geometry for comparison. A scrolled-away row cannot cover the header.
+ const visible=new Map(),intersections=[]
+ for(const e of controls){
+  const el=touch(e)
+  let [l,t,r,b]=rect(el)
+  for(let parent=el.parentElement;parent;parent=parent.parentElement){
+   const style=getComputedStyle(parent)
+   const [x,y,right,bottom]=rect(parent)
+   if(style.overflowX!=='visible'){l=Math.max(l,x);r=Math.min(r,right)}
+   if(style.overflowY!=='visible'){t=Math.max(t,y);b=Math.min(b,bottom)}
+  }
+  visible.set(e,[Math.max(l,0),Math.max(t,0),Math.min(r,innerWidth),Math.min(b,innerHeight)])
+ }
  let gap=null
  for(const [i,e] of controls.entries()){
   const [x,y,right,bottom,w,h]=rect(touch(e))
@@ -30,7 +43,12 @@ function measure(selector){
    if(e.contains(other)||other.contains(e))continue
    const [a,b,c,d]=rect(touch(other))
    const dx=Math.max(x-c,a-right),dy=Math.max(y-d,b-bottom)
-   if(dx< -1&&dy< -1)overlap.push([name,id(other),-dx,-dy])
+   if(dx< -1&&dy< -1){
+    overlap.push([name,id(other),-dx,-dy])
+    const [l,t,r,bottomEdge]=visible.get(e),[left,top,end,base]=visible.get(other)
+    const width=Math.min(r,end)-Math.max(l,left),height=Math.min(bottomEdge,base)-Math.max(t,top)
+    if(width>1&&height>1)intersections.push([name,id(other),width,height])
+   }
    else if(dx<=0||dy<=0){
     const space=Math.max(dx,dy)
     if(space>=0&&(gap===null||gap>space))gap=space
@@ -57,7 +75,7 @@ function measure(selector){
   if(!hit||!e.contains(hit))blocked.push([id(e),hit?id(hit.closest('button')||hit):'outside'])
  }
  return {width:innerWidth,height:innerHeight,covered,blocked,overflow:Math.max(0,document.documentElement.scrollWidth-limits),
-  dimensions,gap,overlap,edges,cut,small,near}
+  dimensions,gap,overlap,intersections,edges,cut,small,near}
 }
 const rows=[],motion=[],errors=[]
 const motionOnly=process.argv.includes('--motion')
@@ -136,6 +154,10 @@ try{
   for(const [button,title] of [['Sign in','Account'],['Customise workspace','Workspace'],['Tasky memory','Memory'],['Privacy & storage','Privacy'],['Install Taskify','Install']]){
    await click(button,modal)
    await check(title,'.shade')
+   if(title==='Workspace'){
+    const footer=await modal.locator('.stickySave button').boundingBox()
+    assert.ok(footer.y>=0&&footer.y+footer.height<=height,'Save layout must stay visible')
+   }
    await close()
    await click('Settings')
   }
@@ -208,11 +230,16 @@ try{
   console.log('Checked',width,height,rows.length)
  }
  assert.deepEqual(errors,[])
+ for(const r of rows){
+  const context=r.width+' '+r.view
+  for(const key of ['small','blocked','cut','intersections'])assert.deepEqual(r[key],[],context+' '+key)
+  for(const d of r.dimensions.filter(d=>d.name==='New task'))assert.ok(Math.min(d.w,d.h)>=38,context+' add button')
+ }
  assert.equal(rows.filter(r=>r.overflow||r.edges.length).length,0,'Horizontal overflow')
 }finally{
  await browser?.close()
  if(server.listening)await new Promise(resolve=>server.close(resolve))
  mkdirSync('artifacts',{recursive:true})
  writeFileSync(motionOnly?'artifacts/motion-audit.json':'artifacts/layout-audit.json',JSON.stringify({rows,motion,errors},null,1))
- console.log('Views',rows.length,'issues',rows.filter(r=>r.edges.length||r.overlap.length||r.overflow||r.cut.length).length)
+ console.log('Views',rows.length,'issues',rows.filter(r=>r.edges.length||r.intersections.length||r.overflow||r.cut.length||r.small.length||r.blocked.length).length)
 }

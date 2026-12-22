@@ -56,6 +56,10 @@ body:has(.question[open]) {overflow:hidden}
   -webkit-backdrop-filter:blur(10px) grayscale(1);
   backdrop-filter:blur(10px) grayscale(1);
 }
+/* The dialog already sits over a frosted backdrop. Share that layer on entry. */
+.shade .popup,.shade .popup button,.shade .popup .segment {
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
 .search,.icon,.demo {color:#d5d5d5}
 .nextPlan {color:white}
 .empty {border-style:dashed}

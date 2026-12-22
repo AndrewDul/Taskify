@@ -22,11 +22,18 @@ aside .caption span {margin-right:auto}
 .customise .optionLine input {width:17px;height:17px;accent-color:#a9b7d5}
 .customise .optionLine button:disabled {cursor:default;opacity:.25}
 .newSpace,.groupOption {display:grid;align-items:center;gap:6px;grid-template-columns:minmax(0,1fr) 114px 34px}
-.groupOption {grid-template-columns:30px minmax(0,1fr) 34px minmax(90px,112px) 32px 32px;padding:6px 0}
+.groupOption {grid-template-columns:36px minmax(0,1fr) 36px minmax(90px,112px) 36px 36px;padding:6px 0}
 .groupOption b {font-weight:500;overflow-wrap:anywhere}
 .groupOption select,.newSpace select {padding:6px;height:36px}
 .groupOption i,.layoutSummary i {display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
-.stickySave {background:#1b1c20;padding:12px 6px;display:flex;justify-content:flex-end;align-items:center;gap:12px;position:sticky;bottom:-18px;border-radius:16px}
+.popup:has(.customise) {display:flex;flex-direction:column;overflow:hidden}
+.popup:has(.customise) .popupTitle {flex:none}
+.customise {min-height:0;gap:10px}
+.layoutOptions {overflow:auto;overscroll-behavior:contain;scroll-padding:10px;padding:3px 6px 6px 3px}
+.layoutOptions>* {flex:none}
+.stickySave {background:#1b1c20;padding:6px;display:flex;justify-content:flex-end;align-items:center;gap:12px;border-radius:16px;flex:none}
+.stickySave small {overflow:auto;max-height:12dvh}
+.stickySave button {flex:none}
 .layoutSummary {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .layoutSummary span,.layoutSummary b {display:inline-flex;align-items:center;gap:6px;border-radius:9px;background:#9fabc41b;font-size:12px;padding:6px 9px;overflow-wrap:anywhere}
 .activityBar {display:grid;align-items:center;grid-template-columns:64px 1fr 55px;margin:16px 0;font-variant-numeric:tabular-nums}
@@ -44,7 +51,7 @@ aside .caption span {margin-right:auto}
  .miniNav .groups i {width:12px;height:12px}
 }
 @media(max-width:470px){
- .groupOption {grid-template-columns:32px 1fr 34px 34px 34px}
+ .groupOption {grid-template-columns:34px 1fr 34px 34px 34px}
  .groupOption select {grid-column:2/6;grid-row:2}
  .home .toolbar:has(.undo) .crumb {display:none}
  .home .toolbar:has(.undo) .demo {margin-right:auto;font-size:10px;padding-inline:6px}
@@ -118,7 +125,54 @@ aside .caption span {margin-right:auto}
 .preview .draftMeta {font-size:13px;margin-block:6px}
 .draftFields {margin-top:14px;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .draftFields label,.draftFields select,.draftFields input {min-width:0}
-.draftFields input[type=checkbox] {width:18px;height:18px}
+.draftFields input[type=checkbox] {width:20px;height:20px}
+.draftFields label.line {flex-direction:row;align-items:center;min-height:40px;gap:10px}
+.row .check {flex:0 0 40px;width:40px;height:40px}
+.row {gap:8px}
+.row .rowBody {height:calc(100% - 5px)}
+.row+.stack,.popup>input+.row,.line.wrap+.stack {margin-top:6px}
+.briefing .link+.briefToggle {margin:6px 4px 0}
+aside nav,aside .groups,.gridDates,.segment {gap:4px}
+aside .caption {margin-bottom:-8px}
+.segment button {padding-inline:12px}
+.popup .switch,.customise .optionLine label,.switch:has(input[type=checkbox]) {min-height:36px;cursor:pointer}
+.customise .optionLine {min-height:48px;gap:8px}
+.customise .optionLine button.icon {width:36px;height:36px}
+.popup .hint .link {min-height:36px;padding-inline:7px}
+.toolbar .floatAI {position:static;flex:none;height:40px;gap:8px}
+.home .toolbar .add {height:39px}
+.toolbar .crumb {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolbar .add,.toolbar .icon {flex-shrink:0}
+.caption .icon {height:34px}
+.popup :is(button,input,select,textarea),.row button {scroll-margin-block:8px}
+.popup {scroll-padding-block:10px}
+@media(max-width:940px){
+ .toolbar .icon,.toolbar .openMenu,.home .toolbar .add {min-width:38px;min-height:38px}
+ .toolbar {gap:5px}
+ .toolbar .demo {margin:0;padding-inline:10px;min-height:34px}
+ .toolbar .grow {min-width:0}
+ .popup .popupTitle .icon {width:40px;height:40px}
+ .row .check {flex-basis:42px;width:42px;height:42px}
+ .customise .optionLine {gap:6px}
+ .customise .optionLine button.icon {width:34px;height:36px}
+}
+@media(max-width:420px){
+ .toolbar .demo {padding-inline:7px;font-size:11px}
+ .toolbar .add {margin-left:0}
+ .toolbar:has(.timerReturn):has(.undo) .demo {display:none}
+ .toolbar .crumb:empty {display:none}
+}
+@media(max-width:360px){
+ .toolbar:has(.timerReturn) .demo,.toolbar:has(.undo) .demo {display:none}
+ .toolbar {gap:4px;padding-inline:6px}
+ .toolbar .demo {padding-inline:5px;font-size:10px}
+}
+@media(max-height:480px){
+ .chatPane .pulseForm {max-height:none!important;overflow:visible!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .taskyStage .myMessage,.taskyStage .taskyMessage {animation:none}
+}
 .durationPicker {min-width:0;container-type:inline-size;display:grid;gap:9px;font-variant-numeric:tabular-nums}
 .durationHeading {display:flex;align-items:center;justify-content:space-between;font-size:13px}
 .durationGrid {display:grid;grid-template-columns:1.75fr 1fr 1fr 1fr;gap:10px}

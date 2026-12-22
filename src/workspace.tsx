@@ -47,6 +47,7 @@ export function WorkspaceEditor({p,change,close}:{p:Plan,change:(p:Plan)=>Promis
    <button className="icon" disabled={i===layout[key].length-1} aria-label={'Move down '+title} onClick={()=>move(1)}><ChevronDown/></button></>
  }
  return <div className="stack customise">
+  <div className="stack layoutOptions">
   <div><h3>Start with a layout</h3><small>Only the menu changes. Hidden groups keep their entries and reminders.</small></div>
   <div className="line wrap">{(Object.keys(templates) as Template[]).map(k=><button key={k} className="soft" onClick={()=>set(preset(initial,k).layout!)}>{k}</button>)}
    <button className="link" onClick={()=>set({...layout,sections:[...sections],spaces:layout.spaces.map(s=>({...s,visible:true}))})}>Show all</button></div>
@@ -82,6 +83,7 @@ export function WorkspaceEditor({p,change,close}:{p:Plan,change:(p:Plan)=>Promis
    <select aria-label={'Default for '+s.name} value={s.kind} onChange={e=>update(i,{kind:e.target.value as Space['kind']})}>{spaceTypes.map(k=><option key={k}>{k}</option>)}</select>
    {order('spaces',i,s.name)}
   </div>)}</div>
+  </div>
   <div className="stickySave">{error&&<small role="alert">{error}</small>}<button className="white" onClick={async()=>{
    if(p!==initial)return fail('Your plan changed. Reopen the layout to review it.')
    if(areaName.trim())return fail('Use Add area before saving.')

@@ -14,7 +14,7 @@ main.home {
 }
 .showDay .taskyTrack {transform:translateY(calc(var(--bar-height) - 100%))}
 .chatPane,.daySheet {min-width:0;transition:opacity .28s ease}
-.chatPane {position:relative}
+.chatPane {position:relative;min-height:0}
 .showDay .chatPane {opacity:0}
 .daySheet {
   position:absolute;inset:100% 0 auto;
@@ -28,12 +28,8 @@ main.home {
 .dayHeading span {color:var(--muted);font-size:14px}
 .daySheet .columns {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
 .welcome,.thread {height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-/* Messages pass behind the glass as they scroll. Leave the last one fully visible. */
-.thread {
-  height:calc(100% + var(--bar-height));
-  padding-bottom:var(--bar-height);scroll-padding-bottom:var(--bar-height);
-  mask-image:linear-gradient(to bottom,#000 calc(100% - var(--bar-height)),#0007 calc(100% - var(--bar-height) + 48px),transparent);
-}
+/* Keep focused fields within the visible part of the conversation. */
+.thread,.welcome {scroll-padding-block:12px calc(var(--corner) + 12px)}
 .welcome {
   display:flex;flex-direction:column;align-items:center;justify-content:safe center;
   text-align:center;padding:15px;
