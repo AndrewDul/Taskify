@@ -27,13 +27,19 @@ export function preset(p:Plan,key:Template):Change{
  return {groups:front.filter(s=>!p.groups.includes(s.name)).map(s=>s.name),
   layout:{sections:[...t.sections],spaces:[...front,...layout.spaces.filter(s=>!front.some(t=>t.name===s.name)).map(s=>({...s,visible:false}))]}}
 }
+function defaultKind(type:string):Space['kind']{
+ return /meeting|spotkan|wydarzen/.test(type)?'Event':/nauk|study|szkol/.test(type)?'Study':
+  /shopping|zakup/.test(type)?'Shopping':/habit|nawyk/.test(type)?'Habit':
+  /expense|wydatk/.test(type)?'Expense':/goal|cele/.test(type)?'Goal':'Task'
+}
 export function workspaceCommand(raw:string,p:Plan):Reply|null{
  const s=clean(raw.trim()).replace(/[.!?]+$/,'')
- const pl=/^(?:ukryj|schowaj|pokaz|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
+ const pl=/^(?:mam |moj|na co dzien|ukryj|schowaj|pokaz|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
  const text=pl?'Tak może wyglądać Twoje menu. Zapisać układ?':'Here is a possible sidebar. Save this layout?'
- const key=/^(?:i run a business|i manage a company|prowadze firme|prowadz[e]? biznes|business layout|uklad firmowy)/.test(s)?'Business':
-  /^(?:jestem (?:uczniem|uczennica)|chodze do szkoly|i am a pupil|school layout|i go to school)/.test(s)?'School':
-  /^(?:jestem student|studiuje na uczelni|i am a (?:university |college )?student|university layout|i study at university)/.test(s)?'University':undefined
+ const profile=s.replace(/^(?:(?:mam \d{1,2} lat|i am \d{1,2}(?: years old)?)[, ]+(?:(?:i|and) )?|na co dzien )/,'')
+ const key=/^(?:i (?:run|own) a (?:small )?(?:business|company)|i manage a company|prowadze (?:mala |wlasna )?(?:firme|dzialalnosc|biznes)|business layout|uklad firmowy)/.test(profile)?'Business':
+  /^(?:jestem (?:uczniem|uczennica)|chodze do szkoly|i am a pupil|school layout|i go to school|i'm at school|i am at school)/.test(profile)?'School':
+  /^(?:jestem student|studiuje na uczelni|i am a (?:university |college )?student|university layout|i study at university|i'm a (?:university |college )?student)/.test(profile)?'University':undefined
  if(key&&!/pamietaj|remember|(?:dodaj|zaplanuj|add |schedule )/.test(s))return {text,change:preset(p,key)}
  const layout=layoutOf(p)
  const hide=s.match(/^(ukryj|schowaj|pokaz|hide|show|restore) (?:zakladke |sekcje |modul |the |section )?(.+)$/)
@@ -60,10 +66,18 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
   }
   return {text:pl?'Sprawdź nazwę grupy i wybierz wolną nazwę.':'Check the existing group and choose an unused name.'}
  }
- const custom=raw.trim().match(/^(?:create|add|utw[oó]rz|stw[oó]rz|dodaj) (?:sekcj[ęe]|zak[lł]adk[ęe]|modu[lł]|section|space|workspace) (.{1,42}?)(?: (?:for|dla|na) (meetings|spotkania|wydarzenia|nauk[ęei]|study|shopping|zakupy|tasks|zadania|habits|nawyki))?[.!]?$/iu)
+ const update=s.match(/^(?:ustaw|zmien|set|change) (?:grupe|grupa|sekcje|group|space) (.+?) (?:na|dla|to|for) (spotkania|wydarzenia|meetings|nauke|study|zakupy|shopping|zadania|tasks|nawyki|habits|wydatki|expenses|cele|goals)$/)
+ if(update){
+  const found=layout.spaces.find(t=>clean(t.name)===update[1])
+  if(!found)return {text:pl?'Którą istniejącą grupę chcesz zmienić?':'Which existing group should I change?'}
+  const kind=defaultKind(update[2])
+  layout.spaces=layout.spaces.map(t=>t===found?{...t,kind}:t)
+  return {text,change:{layout}}
+ }
+ const custom=raw.trim().match(/^(?:create|add|utw[oó]rz|stw[oó]rz|dodaj) (?:sekcj[ęe]|zak[lł]adk[ęe]|modu[lł]|section|space|workspace) (.{1,42}?)(?: (?:for|dla|na) (meetings|spotkania|wydarzenia|nauk[ęei]|study|shopping|zakupy|tasks|zadania|habits|nawyki|expenses|wydatki|goals|cele))?[.!]?$/iu)
  if(!custom)return null
  const name=custom[1].trim(),type=clean(custom[2]||name)
- const kind:Space['kind']=/meeting|spotkan|wydarzen/.test(type)?'Event':/nauk|study|szkol/.test(type)?'Study':/shopping|zakup/.test(type)?'Shopping':/habit|nawyk/.test(type)?'Habit':'Task'
+ const kind=defaultKind(type)
  const found=layout.spaces.find(t=>clean(t.name)===clean(name))
  const space={name:found?.name||name,kind,visible:true,colour:found?.colour??layout.spaces.length%6}
  layout.spaces=[space,...layout.spaces.filter(t=>t!==found)]

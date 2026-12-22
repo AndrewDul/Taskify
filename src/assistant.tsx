@@ -3,10 +3,14 @@ import {PhoneAlarm} from './phone-alarm'
 import {LayoutPreview} from './workspace'
 import {workspaceCommand,layoutOf} from '../shared/workspace'
 import {billCommand} from '../shared/bills'
+import {dayCommand,pace,suggestTask,type Pulse} from '../shared/day'
+import {detectLanguage,exact,fatigue,help,language,languageCommand,languages,primary,repairInput} from '../shared/languages'
+import {Briefing,CheckIn,NextStep} from './briefing'
+import {Drafts} from './drafts'
 import {Teddy} from './mascot'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Eraser,BrainCircuit,Wallet} from 'lucide-react'
-import {formatDay,gbp,planSchema,type Plan} from '../shared/planner'
+import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
+import {formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
 import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
@@ -30,11 +34,12 @@ const waves=Array.from({length:86},(_,i)=>{
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
 type Props={
+ focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [dialog,setDialog]=useState<Question>()
@@ -43,13 +48,31 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
  const [polish,setPolish]=useState(false)
  const [alarms,setAlarms]=useState<string[]>([])
  const [tone,setTone]=useState<ReplyTone>('reply')
+ const [pulse,setPulse]=useState<Pulse>(),[survey,showSurvey]=useState(false),[step,showStep]=useState(false)
+ const [menu,showMenu]=useState(false),[editing,setEditing]=useState(false)
+ const [preferred,prefer]=useState<string>(localStorage.taskyLanguage||'')
+ const [lang,setLang]=useState(()=>language(preferred||navigator.language))
+ const [puzzled,puzzle]=useState(false)
+ function quickCheck(){showMenu(false);showSurvey(true);showStep(false)}
+ function forget(){setPulse(undefined);showSurvey(false);showStep(false);showMenu(false)}
+ useEffect(()=>{
+  if(!active||dayOpen)showMenu(false)
+  if(!menu)return
+  function outside(e:Event){if(!(e.target as Element).closest?.('.taskyMenu,.tapTeddy,.menuButton'))showMenu(false)}
+  function escape(e:KeyboardEvent){if(e.key==='Escape')showMenu(false)}
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape)
+  return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)}
+ },[menu,active,dayOpen])
  const last=messages.at(-1)
  const typing=useRecent(prompt,1150)
  // A local command and its answer can arrive together. Animate both without
  // delaying the reply or locking the composer. Slow calls stay pending until done.
  const sending=useRecent(messages.findLast(m=>m.me),520)
  const replying=useRecent(last?.me?undefined:last,2000)
- const mood=cheering?'cheer':sending?'send':busy?'thinking':listening||typing?'listening':replying?'reply':'idle'
+ const now=new Date(),minute=now.getHours()*60+now.getMinutes()
+ const upcoming=React.useMemo(()=>onDay(p,dateKey()).find(i=>!done(i,dateKey())&&i.kind==='Event'&&i.time&&minutes(i.time)>minute&&minutes(i.time)<=minute+5),[p,minute,date])
+ const clock=useRecent(active&&!dayOpen&&upcoming?.id,3500)
+ const mood=cheering?'cheer':sending?'send':busy?'thinking':listening||typing?'listening':replying?(puzzled?'puzzled':tone==='saved'?'cheer':'reply'):clock?'clock':'idle'
  const phase=busy||!replying?'idle':sending?'thinking':tone
  const memorySize=p.memory.length+(p.projects?.length||0)+(p.openTopics?.length||0)+(lastTasks(p).length?1:0)
  const nextPlan=React.useMemo(()=>{
@@ -89,7 +112,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
  useEffect(()=>{
   if(!active||!scroll.current)return
   scroll.current.scrollTop=scroll.current.scrollHeight
- },[messages,proposal,dialog,busy,active])
+ },[messages,proposal,dialog,busy,active,survey,step,editing])
  useEffect(()=>{
   if(!active||!window.visualViewport)return
   const viewport=window.visualViewport
@@ -117,7 +140,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
  }
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
  async function apply(){
-  if(!proposal||busy)return
+  if(!proposal||busy||editing)return
   if(snapshot.current!==p){offer(undefined);add('Your plan has changed. Please ask again so I can check the latest details.',false,false,'warning');return}
   wait(true)
   const ok=await change(approve(p,proposal))
@@ -126,38 +149,51 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    const saved=proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
-    (polish?'Plan zapisany w Taskify.':'Saved in Taskify.')
+    (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
    offer(undefined);question('');add(saved,false,true,'saved');count({reply:true})
   }
   wait(false)
  }
  async function run(value:string,shortcut=false){
-  const q=value.trim();if(!q||busy)return
+  const input=value.trim();if(!input||busy)return
+  const q=dialog||follow?input:repairInput(input)
   if(!shortcut){
    set('')
    area.current?.focus({preventScroll:true})
   }
   setDayOpen(false)
-  const bill=!dialog&&!follow?billCommand(q,p)??workspaceCommand(q,p):null
-  const privateTurn=!!bill||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
+  showMenu(false);puzzle(false)
+  const confirm=!!proposal&&(exact(q,lang.save)||/^(tak|ok|yes|save|zapisz|zatwierdz|zatwierdź|apply)[.!]?$/i.test(q))
+  const cancel=exact(q,lang.cancel)
+  const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
+  setLang(locale)
+  const state=fatigue(q,locale)
+  if(state==='low'){
+   add(input,true,true);add(locale.ask,false,true);quickCheck();return
+  }
+  if(state==='fine'){showSurvey(false);showStep(false);setPulse(undefined)}
+  if(confirm&&editing){add('Finish editing your draft first.',false,true);return}
+  showStep(false);showSurvey(false)
+  const direct=!dialog&&!follow&&!confirm&&!cancel?billCommand(q,p)??workspaceCommand(q,p)??dayCommand(q,p,new Date(),pulse)??languageCommand(q,locale,p):null
+  const privateTurn=!!direct||!!state||!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
-  const planned=bill??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
-  const pl=dialog?.pl??planned?.dialog?.pl??(!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
+  const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
+  const pl=dialog?.pl??planned?.dialog?.pl??(locale.code==='pl-PL'||!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
-  add(q,true,privateTurn||!!planned);count({message:true})
-  if(!messages.length&&proposal&&/^(tak|ok|yes|save|zapisz|zatwierdz|zatwierdź|apply)[.!]?$/i.test(q)){
+  add(input,true,privateTurn||!!planned);count({message:true})
+  if(!messages.length&&confirm){
    add(polish?'Najpierw sprawdź propozycję.':'Review the draft before confirming.',false,true);return
   }
-  if(proposal&&/^(tak|ok|yes|save|zapisz|zatwierdz|zatwierdź|apply)[.!]?$/i.test(q))return apply()
+  if(confirm)return apply()
   if(memoryRequest(q)&&planned&&(dialog||proposal||follow)){
    add(planned.text,false,true)
    if(dialog||follow)add(lastQuestion,false,true)
    return
   }
-  offer(undefined);setDialog(undefined);question('');suggest(undefined)
-  if(decline.test(clean(q))||/^(?:nie|no|cancel|anuluj|skip)[.!]?$/i.test(q)){
-   ask('');add(polish||/^(nie|anuluj)/i.test(q)?'Nic nie zostało zapisane.':'No changes made.',false,true);return
+  setEditing(false);offer(undefined);setDialog(undefined);question('');suggest(undefined)
+  if(cancel||decline.test(clean(q))||/^(?:nie|no|cancel|anuluj|skip)[.!]?$/i.test(q)){
+   ask('');add(polish||/^(nie|anuluj)/i.test(q)?'Nic nie zostało zapisane.':locale.code==='en-GB'?'No changes made.':'✓ '+primary(locale.cancel),false,true);return
   }
   setPolish(pl)
   if(proposal&&snapshot.current!==p&&!shortcut){
@@ -166,6 +202,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   wait(true);let r:Reply|null=planned??(proposal&&!shortcut?revise(q,proposal,new Date(),p):null)
   try{
    const sensitive=privateTurn
+   if(!r&&state==='fine')r={text:pl?'Dobrze, zostawmy obecne tempo.':locale.code==='en-GB'?'Let’s keep the current pace.':locale.intro,choices:help(locale).choices}
    const history=chatHistory(chat,q)
    const offline=()=>talk(q,p,new Date(),shortcut?'':follow)
    if(!r&&!follow&&!sensitive)r=studyWindow(q,p)
@@ -176,11 +213,12 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    if(!r&&!shortcut&&!sensitive&&!local&&cloud&&signed&&localStorage.useAI==='yes'){
     try{r=await api('ask',{prompt:q,history,consent:true})}catch{notify(pl?'Nie udało się sprawdzić odpowiedzi AI. Używam lokalnego planera.':'Cloud AI unavailable. Using local commands.')}
    }
-   if(!r&&!shortcut&&!sensitive&&!/[ąćęłóńśżź]|jutro|dodaj|ustaw|chce|zrob|zaplanuj|przypom/i.test(q)&&builtin&&localStorage.builtinAI==='yes'){
+   if(!r&&!shortcut&&!sensitive&&builtin&&localStorage.builtinAI==='yes'){
     try{r=await localAI(p,q,history)}catch{notify('Device model could not finish. Checking local commands.')}
    }
    r??=offline()
-   r??={text:'I need a more specific instruction. Try “Add a study session tomorrow at 14:00”, “Utwórz grupę DMU i dodaj raport, nauka ROS” or “Show this week”.'}
+   if(!r){r=help(locale);puzzle(true)}
+   if(r.dialog||r.follow)puzzle(true)
    if(r.change){planSchema.parse(merge(p,r.change));offer(r.change);snapshot.current=p}
    ask(r.follow||'');setDialog(r.dialog);suggest(r.dialog?undefined:r.choices)
    if(r.follow||r.dialog||r.change)question(r.text)
@@ -196,28 +234,56 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   const R=window.SpeechRecognition||window.webkitSpeechRecognition
   if(!R){notify('Voice input is unavailable in this browser. You can use keyboard dictation.');return}
   if(!await confirmAction('Voice recognition may send audio to your browser provider. Start dictation?','Start dictation'))return
-  const recognition=new R();recognition.lang=navigator.language;recognition.onresult=(e:any)=>set(e.results[0][0].transcript)
+  const recognition=new R();recognition.lang=preferred||navigator.language;recognition.onresult=(e:any)=>set(e.results[0][0].transcript)
   recognition.onend=()=>listen(false);recognition.onerror=()=>notify('Dictation unavailable. Check microphone permissions.')
   recognition.start();listen(true)
  }
  const layout=layoutOf(p)
- const presets=[['Plan my day',CalendarDays],['What’s next?',Clock3],['Review spending',Wallet]] as const
+ const pl=lang.code==='pl-PL'
+ const international=!pl&&lang.code!=='en-GB'
+ const presets:readonly (readonly [string,typeof CalendarDays])[]=international?
+  [[primary(lang.today),CalendarDays],[primary(lang.tomorrow),Clock3],[primary(lang.week),LayoutDashboard]]:
+  pl?[['Zaplanuj dzień',CalendarDays],['Co dalej?',Clock3],['Moje finanse',Wallet]]:
+  [['Plan my day',CalendarDays],['What’s next?',Clock3],['Review spending',Wallet]]
+ function focusNext(){
+  const next=suggestTask(p,new Date(),pulse)
+  showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
+ }
  function clearChat(){
-  log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
+  showMenu(false);showSurvey(false);showStep(false);setEditing(false);log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){
-  setDialog(undefined);question('');ask('');offer(undefined)
+  setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
  const openDraft=!!(dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
+ const checkIn=survey?<CheckIn lang={lang} initial={pulse} apply={v=>{setPulse(v);showSurvey(false);showStep(true)}} skip={()=>showSurvey(false)}/>:
+  step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
+ const toggleMenu=()=>{setDayOpen(false);showMenu(!menu)}
  return <section ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
-    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen}/></div>
+    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen}/>
+     <button type="button" title="Tasky options" className="tapTeddy" aria-label="Tasky shortcuts" aria-expanded={menu} onClick={toggleMenu}/>
+    </div>
+    {menu&&<div className="taskyMenu" role="group" aria-label="Tasky options">
+     <button onClick={focusNext}><Timer/>{pl?'Skupienie':'Focus'}</button>
+     <button onClick={quickCheck}><Heart/>{pl?'Samopoczucie':'Check in'}</button>
+     {pulse&&<button onClick={forget}>{pl?'Usuń odpowiedzi':'Forget scores'}</button>}
+     <button disabled={busy} onClick={()=>run(pl?'Przeplanuj dzień':'Reschedule my day',true)}><RefreshCw/>{pl?'Zmień plan dnia':'Reschedule my day'}</button>
+     <button onClick={()=>{showMenu(false);customise()}}><SlidersHorizontal/>{pl?'Dostosuj menu':'Customise workspace'}</button>
+     <label>{pl?'Język Tasky’ego':'Tasky language'}
+      <select aria-label="Tasky language" value={preferred} onChange={e=>{const code=e.target.value;localStorage.taskyLanguage=code;prefer(code);setLang(language(code||navigator.language))}}>
+       <option value="">Auto</option>{languages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}
+      </select>
+     </label>
+     {messages.length>0&&<button className="newChat" disabled={busy} onClick={clearChat}><Eraser/>{pl?'Wyczyść rozmowę':'Clear chat'}</button>}
+    </div>}
     {!messages.length&&<div className="welcome">
-     <h1>{greeting}</h1>
-     {openDraft?<div className="resume">
+     {!checkIn&&<h1 dir="auto">{pl?'Cześć!':international?primary(lang.hello):greeting}</h1>}
+     {checkIn||(!openDraft&&<Briefing p={p} run={v=>run(v,true)} focus={focus} pulse={pulse} check={quickCheck} pl={pl}/>)}
+     {!checkIn&&(openDraft?<div className="resume">
       <button className="soft" onClick={()=>add(lastQuestion||'Review your draft.',false,true)}>
        {polish?'Wróć do planowania':'Continue planning'}
       </button>
@@ -225,13 +291,14 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
      </div>:nextPlan?<button className="nextPlan" onClick={()=>openGroup(nextPlan.task.group)}>
        <small>{nextPlan.title} · {formatDay(nextPlan.task.date)}</small>
        <span>{nextPlan.task.title}</span>
-      </button>:<p>How can I help today?</p>}
+      </button>:null)}
     </div>}
     {messages.length>0&&<div className="thread" ref={scroll} role="log" aria-label="Tasky conversation" aria-live="polite">
      <div className="transcript">
       {messages.map((m,i)=>m.me
-       ?<div className="myMessage" key={i}>{m.text}</div>
-       :<div className="taskyMessage" key={i}><ReplyOrb phase={m===last?phase:'idle'}/><div>{m.text}</div></div>)}
+       ?<div dir="auto" className="myMessage" key={i}>{m.text}</div>
+       :<div className="taskyMessage" key={i}><ReplyOrb phase={m===last?phase:'idle'}/><div dir="auto">{m.text}</div></div>)}
+      {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{proposal?'Saving your plan…':'Checking your plan…'}</div>}
       {(dialog||suggestions)&&!busy&&<div className="replyOptions">
@@ -239,20 +306,17 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
        {dialog&&dialog.stage!=='offer'&&<button className="link" onClick={()=>run(dialog.pl?'Anuluj':'Cancel',true)}>{dialog.pl?'Anuluj':'Cancel'}</button>}
       </div>}
       {proposal&&<div className="preview">
-       <b>{proposal.memory||proposal.topic?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':'Review changes')}</b>
+       <b>{proposal.memory||proposal.topic?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}
        {proposal.items?.some(i=>i.private)&&<small>{polish?'Prywatna rutyna. Bez udostępniania w kalendarzu i kontekście AI.':'Private routine. Excluded from calendar sharing and AI context.'}</small>}
        {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>Group · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{k} · {gbp(v)}</p>)}
-       {proposal.items?.map(i=><p key={i.id}>{i.title}<small>
-        {[i.kind,i.group,i.priority,formatDay(i.date),i.time,i.time&&i.duration>1?i.duration+' min':'',
-         i.repeat!=='Once'?i.repeat:'',i.end?'until '+formatDay(i.end):'',i.remind?'Reminder':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}
-       </small></p>)}
+       {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
-        <button className="white" disabled={busy} onClick={apply}><Check/> {proposal.memory||proposal.topic?(polish?'Zapamiętaj':'Remember'):'Save plan'}</button>
-        <button className="soft" disabled={busy} onClick={()=>run('Cancel',true)}>Cancel</button>
+        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {proposal.memory||proposal.topic?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>
+        <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{primary(lang.cancel)}</button>
        </div>
       </div>}
      </div>
@@ -273,9 +337,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
        <button className="memoryButton" type="button" aria-label="Tasky memory" title="View and edit Tasky memory" onClick={openMemory}>
         <BrainCircuit/><span>Memory</span>{!!memorySize&&<b>{memorySize}</b>}
        </button>
-       {messages.length>0&&<button type="button" className="newChat" title="Clear chat and keep saved plans" disabled={busy} aria-label="Clear chat" onClick={clearChat}>
-        <Eraser/><span>Clear chat</span>
-       </button>}
+       <button type="button" className="menuButton" title="Tasky options" aria-label="Tasky options" aria-expanded={menu} onClick={toggleMenu}><Ellipsis/></button>
       </div>
      </div>
      <form className="ask" onSubmit={e=>{e.preventDefault();void run(prompt)}}>
@@ -287,13 +349,13 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
          e.preventDefault();void run(prompt)
         }
        }}
-       placeholder="Ask Tasky to plan, remind or organise…" />
+       placeholder={pl?'Zaplanuj coś z Taskym…':international?primary(lang.add)+' '+primary(lang.event)+' '+primary(lang.tomorrow)+' 14:00':'Ask Tasky to plan, remind or organise…'} />
      <div className="quickActions">
       <button type="button" className="toggleDay" aria-expanded={dayOpen} aria-controls="dayOverview"
        aria-label={dayOpen?'Back to chat':'Show today’s plan'} onClick={()=>setDayOpen(!dayOpen)}>
        <LayoutDashboard/><span>{dayOpen?'Chat':'Today'}</span><ChevronUp className="direction"/>
       </button>
-      <div className="presets">{presets.filter(([label])=>label!=='Review spending'||layout.sections.includes('Finance')).map(([label,Icon])=>
+      <div className="presets">{presets.filter(([,Icon])=>Icon!==Wallet||layout.sections.includes('Finance')).map(([label,Icon])=>
        <button type="button" key={label} title={label} disabled={busy} onClick={()=>run(label,true)}><Icon/><span>{label}</span></button>
       )}</div>
       <div className="voiceSend">

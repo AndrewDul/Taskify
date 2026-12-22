@@ -78,3 +78,66 @@ aside .caption span {margin-right:auto}
 .pearl .taskyCheer,.pearl .thought {background:#263853;color:#fff}
 .pearl .scrim,.pearl .shade {background:#303b5540}
 .pearl .danger,.pearl .warn {color:#aa3232}
+.tapTeddy {pointer-events:auto;position:absolute;inset:0;display:block;background:none!important;border:0!important;box-shadow:none!important;border-radius:40%;cursor:pointer}
+.teddyHint {position:absolute;right:88%;top:0;font-size:13px;background:#262a31;color:#f5f6ff;border:1px solid #9eabb43b;padding:4px 8px;border-radius:12px 12px 3px 12px}
+.teddyHint svg {display:block;width:16px;height:16px}
+.taskyMenu,.briefing,.pulseForm {background:linear-gradient(122deg,#98a8c20e,#8a98a907);border:1px solid #9aa7c126;box-shadow:0 6px 22px #0000000a,inset 0 1px 0 #ffffff06;border-radius:21px}
+.taskyMenu {position:absolute;z-index:7;bottom:10px;right:calc(var(--corner) + 31px);background:#1e2026ee;backdrop-filter:blur(24px);max-height:calc(100% - 15px);width:min(252px,100% - var(--corner) - 36px);overflow:auto;overscroll-behavior:contain;padding:8px}
+.taskyMenu button,.taskyMenu label {display:flex;gap:10px;align-items:center;font-size:14px;min-height:40px;width:100%;padding:9px 11px;border-radius:13px;justify-content:flex-start;text-align:left}
+.taskyMenu label {align-items:stretch;flex-direction:column;font-size:12px}
+.taskyMenu select {padding:8px;font-size:14px}
+.taskyMenu button:hover,.briefToggle:hover {background:#98a8ca21}
+.taskyMenu .newChat {border-top:var(--border)}
+.welcome>* {flex:none}
+.welcome {padding-bottom:calc(var(--corner) + 6px)}
+.briefing,.pulseForm {width:min(100%,530px);padding:15px 18px;text-align:start;overflow-wrap:anywhere}
+.briefing {margin:18px auto 6px;text-align:center}
+.briefing:has([aria-expanded="false"]) {border-color:transparent;background:none;box-shadow:none;padding:0;margin-top:10px}
+.briefToggle {font-weight:500;font-size:14px;padding:7px 13px;margin:auto;border-radius:20px;gap:9px}
+.briefNumbers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}
+.briefNumbers>div {display:flex;flex-direction:column;align-items:center;gap:5px}
+.briefNumbers>div+div {border-left:var(--border)}
+.briefNumbers b {font-size:clamp(16px,2vw,23px);font-weight:520;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.briefNumbers svg {color:#b6c7e3}
+.briefActions {margin-top:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.briefActions button {font-size:13px;min-height:36px;padding:7px 13px}
+.nextLine {display:block;margin:5px 0}
+.pulseForm {display:grid;gap:12px;margin-inline:auto;font-size:14px;white-space:normal}
+.pulseForm h3 {font-weight:540;font-size:18px}
+.pulseForm label {display:block}
+.pulseForm label span {display:flex;justify-content:space-between;align-items:center}
+.pulseForm label b {font-weight:500;font-variant-numeric:tabular-nums}
+.pulseForm input[type=range] {display:block;width:100%;margin:0;padding:0;accent-color:#a6bddf;background:transparent;cursor:pointer;min-height:32px;height:32px;box-shadow:none;border:none;touch-action:pan-y}
+.preview .drafts {display:grid;gap:8px;margin-top:10px;white-space:normal}
+.draftCard {padding:10px 12px;background:#97aacf10;border:1px solid #879ab431;border-radius:14px;min-width:0}
+.preview .draftCard .line {margin-top:0;gap:7px}
+.preview .draftCard .grow {min-width:0;flex:1;overflow-wrap:anywhere}
+.preview .draftMeta {font-size:13px;margin-block:6px}
+.draftFields {margin-top:14px;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.draftFields label,.draftFields select,.draftFields input {min-width:0}
+.draftFields input[type=checkbox] {width:18px;height:18px}
+.focusPanel {align-items:center;text-align:center}
+.focusDial {width:min(218px,60vw);aspect-ratio:1;padding:6px;border-radius:50%;margin-block:20px}
+.focusDial strong {display:grid;place-items:center;background:#191b20;border-radius:50%;width:100%;height:100%;font-size:clamp(34px,9vw,52px);font-weight:480;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.timerReturn {outline:1px solid #97bdd7}
+.pearl :is(.taskyMenu,.focusDial strong,.teddyHint) {background:#f4f7fb;color:#1c3046}
+.pearl :is(.briefing,.pulseForm,.draftCard) {border-color:#33415d21;background-color:#f9fbff85}
+.pearl .briefNumbers svg {color:#43689a}
+.pearl .pulseForm input[type=range] {accent-color:#365d90}
+@media(max-width:560px){
+ .briefing,.pulseForm {padding:12px}
+ .briefActions {gap:4px}
+ .briefActions button {font-size:12px;padding:7px 9px}
+ .briefActions svg,.briefNumbers svg {display:none}
+ .briefNumbers small {font-size:11px}
+ .taskyMenu {right:calc(var(--corner) + 19px);width:min(248px,100% - var(--corner) - 24px)}
+ .draftFields {grid-template-columns:minmax(0,1fr)}
+ .draftFields .wide {grid-column:1}
+ .draftFields input,.draftFields select {font-size:16px}
+}
+@media(max-height:560px){.welcome h1:has(+.briefing),.briefNumbers svg {display:none}.briefing {margin-top:0}.welcome {padding-bottom:48px}}
+.home.typing .welcome .briefing {display:none}
+@media(prefers-reduced-motion:no-preference){.taskyMenu,.pulseForm,.draftFields,.teddyHint {animation:panelEnter .18s ease-out}}
+.briefing .billPrompt {margin:8px auto 0;font-size:13px}
+.taskyMenu button:focus-visible,.tapTeddy:focus-visible,.briefToggle:focus-visible {outline:2px solid #a6bfe6;outline-offset:1px}
+@media(prefers-reduced-transparency:reduce){.taskyMenu {background:#1e2026;backdrop-filter:none}}

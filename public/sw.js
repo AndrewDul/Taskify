@@ -1,4 +1,4 @@
-const CACHE='taskify-shell-teddy'
+const CACHE='taskify-shell-workspace'
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const shell=await caches.open(CACHE)
  const page=await fetch('/',{cache:'reload'})

@@ -40,6 +40,13 @@ export function App(){
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
  const [settings,rerender]=useState(0),[saving,busy]=useState(false),[list,scope]=useState('Open'),[accountMode,signup]=useState(false),[accessError,fail]=useState(''),[users,admin]=useState<any[]>([])
  const [focus,focusFor]=useState(0),[remain,left]=useState(1500),[custom,rename]=useState(localStorage.person||'')
+ const [focusLength,setLength]=useState(25),[focusItem,setFocusItem]=useState<string>()
+ function startFocus(n:number,item?:Item){
+  if(!focus&&remain===focusLength*60){
+   setLength(n);left(n*60);setFocusItem(item?.id);focusFor(Date.now()+n*60000)
+  }
+  open('Focus')
+ }
  const menu=useRef<HTMLElement>(null),menuTrigger=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
   if(!side)return
@@ -85,7 +92,7 @@ export function App(){
   window.scrollTo(0,0)
  }
  function account(s:Session){
-  setUndo(undefined);setUser(s);revision.current=s.rev||0;const state=s.plan||getGuest();current.current=state;load(state);setReady(true);demoMode(!s.email&&!localStorage.started)
+  setUndo(undefined);focusFor(0);left(1500);setLength(25);setFocusItem(undefined);setUser(s);revision.current=s.rev||0;const state=s.plan||getGuest();current.current=state;load(state);setReady(true);demoMode(!s.email&&!localStorage.started)
   if(s.email){refresh(state,true).catch(()=>{});api('activity',{}).catch(()=>{})}
  }
  useEffect(()=>{
@@ -118,10 +125,14 @@ export function App(){
   if(!focus)return
   const t=setInterval(()=>{
    const sec=Math.max(0,Math.ceil((focus-Date.now())/1000));left(sec)
-   if(sec===0){focusFor(0);left(1500);flash('Focus complete · 25 minutes logged.');void change({...current.current,focus:{...current.current.focus,[today]:(current.current.focus[today]||0)+25}},current.current)}
+   if(sec===0){
+    focusFor(0);left(focusLength*60)
+    const base=current.current,key=dateKey()
+    void change({...base,focus:{...base.focus,[key]:(base.focus[key]||0)+focusLength}},base).then(ok=>{if(ok)flash('Focus complete · '+focusLength+' minutes logged.')})
+   }
   },500)
   return ()=>clearInterval(t)
- },[focus])
+ },[focus,focusLength])
  async function change(next:Plan,base=p,undoing=false){
   if(base!==current.current){flash('Your plan changed. Please review it and try again.');return false}
   if(writing.current){flash('Finishing the previous change. Try again.');return false}
@@ -158,7 +169,9 @@ export function App(){
   if(i.kind==='Medication'&&!exists&&!await confirmAction('Mark this reminder as taken? This records your confirmation only.','Mark as taken'))return
   const next=merge(p,{items:[{...i,checks:exists?i.checks.filter(x=>x!==k):[...i.checks,k]}]})
   if(i.kind==='Shopping'&&!exists&&i.value&&!items.some(n=>n.purchase===i.id)&&await confirmAction('Add '+gbp(i.value)+' to your expenses?','Add expense'))next.items.push({...blank('Expense',today,i.group),title:i.title,value:i.value,purchase:i.id})
-  if(await change(next)&&!exists&&i.kind!=='Medication'&&!i.bill)celebrate(t=>t+1)
+  const ok=await change(next)
+  if(ok&&!exists&&i.kind!=='Medication'&&!i.bill)celebrate(t=>t+1)
+  return ok
  }
  async function addGroup(){
   const g=(await askText('Name your group','','Create group'))?.trim()
@@ -242,7 +255,7 @@ export function App(){
    <button className="soft" onClick={()=>open('Tasky memory')}>Manage</button></div>
    <ProjectList p={p} openGroup={g=>go('Tasks',g)}/>
   </section>}
-  {tab==='Study'&&<section className="panel clockface"><Ribbon/><div><small>Focus session · {p.focus[today]||0} min logged today</small><h1>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</h1></div><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Focus'}</button><button className="icon" aria-label="Reset timer" onClick={()=>{left(1500);focusFor(0)}}><RotateCcw/></button></section>}
+  {tab==='Study'&&<section className="panel clockface"><Ribbon/><div><small>Focus session · {p.focus[today]||0} min logged today</small><h1>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</h1></div><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Focus'}</button><button className="icon" aria-label="Reset timer" onClick={()=>{left(focusLength*60);focusFor(0);setFocusItem(undefined)}}><RotateCcw/></button></section>}
 
   {tab==='Shopping'&&<section className="panel full"><small>Estimated amount left to buy</small><h1>{gbp(sum)}</h1></section>}
   {tab==='Routines'&&<div className="line wrap">{(['Alarm','Medication','Habit'] as Kind[]).map(k=><button key={k} className="soft" onClick={()=>create(k)}><Plus/>{k}</button>)}<button className="link" onClick={()=>open('Settings')}>Permissions <ArrowRight/></button></div>}
@@ -306,12 +319,24 @@ export function App(){
  }
  async function newPlanner(){
   if(!await confirmAction('Start an empty planner? This removes the example plan and all changes to it from this device.','Start empty'))return
-  if(await change(empty())){setUndo(undefined);localStorage.started='yes';demoMode(false);go('Tasky')}
+  if(await change(empty())){setUndo(undefined);focusFor(0);setLength(25);left(1500);setFocusItem(undefined);localStorage.started='yes';demoMode(false);go('Tasky')}
  }
  function dialogs(){
   if(edit)return <Editor initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>{close();open('Settings')}}/>
   if(!popup)return null
   return <Dialog title={popup} close={close}>
+   {popup==='Focus'&&<div className="focusPanel stack">
+    <small>{focus?'Focus in progress':remain===focusLength*60?'Ready':'Paused'}</small>
+    <h3>{focusTask?.title||'One thing at a time'}</h3>
+    {focusTask&&!done(focusTask,focusTask.date)&&<button className="link" disabled={saving} onClick={async()=>{
+     if(await toggle(focusTask,focusTask.date)){focusFor(0);left(focusLength*60);setFocusItem(undefined);close()}
+    }}><CheckCircle2/>Mark task complete</button>}
+    <div className="focusDial" style={{background:'conic-gradient(#88aac8 '+(1-remain/(60*focusLength))*100+'%,#8d98b530 0)'}}><strong>{Math.floor(remain/60)}:{String(remain%60).padStart(2,'0')}</strong></div>
+    <div className="line wrap">{[10,15,25,45].map(n=><button key={n} className="soft" disabled={!!focus} onClick={()=>{setLength(n);left(n*60)}}>{n} min</button>)}</div>
+    <div className="line"><button className="white" onClick={()=>focusFor(focus?0:Date.now()+remain*1000)}>{focus?<Pause/>:<Play/>}{focus?'Pause':'Start'}</button>
+     <button className="soft" onClick={()=>{focusFor(0);left(focusLength*60);setFocusItem(undefined)}}>Reset</button></div>
+    <small>Close to keep the timer running in this tab. Only completed sessions are logged.</small>
+   </div>}
    {popup==='Search'&&<><input aria-label="Search your planner" autoFocus placeholder="Search tasks, groups and notes" value={search} onChange={e=>query(e.target.value)}/>{items.filter(i=>(i.title+' '+i.group+' '+i.notes).toLowerCase().includes(search.toLowerCase())).map(i=>row(i))}</>}
    {popup==='Reminders'&&<div className="stack"><div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> Alarm</button><button className="soft" onClick={()=>create('Medication')}><Plus/> Medication</button></div>{due.length?due.map(x=><div key={x.id}>{x.title}<small>{new Date(x.at).toLocaleString('en-GB')}</small></div>):<p className="hint">No reminders scheduled for the next 90 days.</p>}<button className="link" onClick={()=>open('Settings')}>Permissions & notifications <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
@@ -324,6 +349,7 @@ export function App(){
    {popup==='Monthly budget'&&<form className="stack" onSubmit={async e=>{e.preventDefault();if(await change({...p,...amounts}))close()}}><p className="hint">Exclude named bills from other fixed costs. The budget applies to every month. Expected spending is a minimum for total costs.</p>{(['income','costs','estimate','reserve'] as const).map(k=><Amount key={k} label={{income:'Take-home income',costs:'Other fixed costs',estimate:'Expected spending (total)',reserve:'Reserve'}[k]} v={amounts[k]} set={v=>setAmounts(a=>({...a,[k]:v}))}/>)}<button className="white">Save budget</button></form>}
   </Dialog>
  }
+ const focusTask=items.find(i=>i.id===focusItem)
  const home=tab==='Today'
  const ordered=layout.sections.flatMap(section=>nav.filter(([title])=>title===section))
  const currentTab=home&&!dayOpen?'Tasky':tab
@@ -338,10 +364,10 @@ export function App(){
  <div className="foot"><button onClick={()=>{expand(false);open('Settings')}}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||'My planner'}</b><small>{signed?'Local account':demo?'Demo workspace':'On this device'}</small></div><Settings/></button></div>
  </aside>
  <main inert={side} className={home?'home':''}><div className="canvas">
- <div className="toolbar"><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
+ <div className="toolbar"><div className="crumb"><span className="desk">Workspace</span><ChevronRight className="desk"/>{group||currentTab}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>Demo · Start empty</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label="Open focus timer" onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title="Undo last change" aria-label="Undo last change" disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label="Reminders" onClick={()=>open('Reminders')}><Bell/>{!!due.length&&<i/>}</button><button aria-label="Settings" className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>expand(true)} aria-label="Menu" aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
  </div>
- <Assistant key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+', '+first} date={homeDay(today)}>
   {home&&content()}

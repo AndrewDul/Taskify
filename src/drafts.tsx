@@ -1,0 +1,64 @@
+import React,{useState} from 'react'
+import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
+import {dateKey,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
+import {overlaps} from '../shared/tasky'
+import {primary,type Language} from '../shared/languages'
+type Props={p:Plan,items:Item[],update:(items:Item[])=>void,lang:Language,busy:boolean,onEditing:(b:boolean)=>void}
+export function Drafts({p,items,update,lang,busy,onEditing}:Props){
+ const [draft,set]=useState<Item>(),[message,show]=useState('')
+ const pl=lang.code==='pl-PL',t=(a:string,b:string)=>pl?a:b
+ const rest={...p,items:p.items.filter(a=>!items.some(b=>a.id===b.id))}
+ function edit(i?:Item){set(i);onEditing(!!i);show('')}
+ function commit(){
+  if(!draft)return
+  const valid=itemSchema.safeParse(draft)
+  if(!valid.success||draft.kind==='Alarm'&&new Date(draft.date+'T'+draft.time)<=new Date())return show(t('Sprawdź pola i termin.','Check the fields and the date.'))
+  update(items.map(i=>i.id===draft.id?valid.data:i));edit()
+ }
+ function move(i:Item){
+  const next={...rest,items:rest.items.concat(items.filter(a=>a.id!==i.id))}
+  for(let day=1;day<=7;day++){
+   const date=shift(i.date<dateKey()?dateKey():i.date,day)
+   const time=freeSlots(next,date,540,1260,i.duration,1,5)[0]
+   if(time){edit({...i,date,time});return}
+  }
+  show(t('Brak wolnych terminów w ciągu tygodnia.','No free slot in the next seven days.'))
+ }
+ return <div className="drafts">
+  {items.map(i=>{
+   const timed=scheduled(i)
+   const when=new Date(i.date+'T12:00').toLocaleDateString(lang.code,{weekday:'short',day:'numeric',month:'short',year:'numeric'})
+   const patch=(a:Partial<Item>)=>set(old=>old&&({...old,...a}))
+   return <div className="draftCard" key={i.id}>
+    <div className="line"><b className="grow" dir="auto">{i.title}</b>
+     <button className="icon" disabled={busy||!!draft} aria-label={'Edit '+i.title} title={t('Edytuj','Edit')} onClick={()=>edit(i)}><Pencil/></button>
+     {timed&&i.repeat==='Once'&&!i.private&&['Task','Study','Event'].includes(i.kind)&&<button className="icon" disabled={!!draft||busy} title={t('Inny termin','Find another time')} aria-label={'Reschedule '+i.title} onClick={()=>move(i)}><RefreshCw/></button>}
+    </div>
+    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}</>}{timed&&i.duration>1&&' · '+i.duration+' min'}</div>
+    <small>{[i.bill?t('Rachunek','Bill'):i.kind,i.group,timed?i.priority:'',i.repeat!=='Once'?i.repeat:'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
+    {draft?.id===i.id&&<div className="fields draftFields">
+     <label className="wide">{t('Tytuł','Title')}<input value={draft.title} maxLength={160} onChange={e=>patch({title:e.target.value})}/></label>
+     <label>{t('Data','Date')}<input type="date" value={draft.date} onChange={e=>patch({date:e.target.value})}/></label>
+     {(timed||i.bill)&&<label>{t('Godzina','Time')}<input type="time" value={draft.time} onChange={e=>patch({time:e.target.value})}/></label>}
+     {timed&&<><label>{t('Czas (min)','Duration (min)')}<input type="number" min="1" max="1440" value={draft.duration||''} onChange={e=>patch({duration:+e.target.value})}/></label>
+      <label>{t('Priorytet','Priority')}<select value={draft.priority} onChange={e=>patch({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v}>{v}</option>)}</select></label></>}
+     {!timed&&<label>GBP<input type="number" step=".01" min="0" defaultValue={draft.value/100} onChange={e=>patch({value:Math.round(+e.target.value*100)})}/></label>}
+     <label>{t('Grupa','Group')}<select value={draft.group} onChange={e=>patch({group:e.target.value})}>{[...new Set([...p.groups,i.group])].map(g=><option key={g}>{g}</option>)}</select></label>
+     {i.bill&&<>
+      <label>{t('Częstotliwość','Frequency')}<select value={draft.repeat} onChange={e=>patch({repeat:e.target.value as Item['repeat'],end:''})}>
+       <option value="Once">{t('Jednorazowo','Once')}</option>
+       <option value="Weekly">{t('Co tydzień','Weekly')}</option>
+       <option value="Monthly">{t('Co miesiąc','Monthly')}</option>
+      </select></label>
+      {draft.repeat!=='Once'&&<label>{t('Ostatni termin','Last due date')}<input type="date" value={draft.end} min={draft.date} onChange={e=>patch({end:e.target.value})}/></label>}
+     </>}
+     {(timed||i.bill)&&<label className="line"><input type="checkbox" checked={draft.remind} onChange={e=>patch({remind:e.target.checked})}/>{t('Przypomnienie','Reminder')}</label>}
+     <div className="line wide wrap"><button className="soft" onClick={commit}><Check/>{t('Zmień szkic','Update draft')}</button>
+      <button className="link" onClick={()=>edit()}><X/>{primary(lang.cancel)}</button></div>
+    </div>}
+   </div>
+  })}
+  {overlaps(p,items)&&<small className="late">{t('Terminy się nakładają. Sprawdź godziny przed zapisem.','Times overlap. Check the schedule before saving.')}</small>}
+  {message&&<small role="alert">{message}</small>}
+ </div>
+}

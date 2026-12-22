@@ -37,3 +37,13 @@ test('short months, weekly charges, end dates, invalid dates and currencies',()=
  p.items=[{...bill,date:'2027-02-01',repeat:'Weekly',value:500}]
  assert.equal(report(p,'2027-02-01').billed,2000)
 })
+test('one glance shows unpaid bills across a month boundary without leaking into the next week',()=>{
+ const p=empty()
+ for(const [date,title,paid] of [['2027-01-31','Mobile',false],['2027-02-01','Rent',false],['2027-02-02','Paid',true],['2027-02-05','Later',false]]){
+  p.items.push({...blank('Expense',date),title,bill:true,value:1500,checks:paid?[date]:[]})
+ }
+ const lines=billCommand('Pokaż rachunki na 7 dni',p,new Date('2027-01-29T10:00')).text
+ assert.match(lines,/Mobile/)
+ assert.match(lines,/Rent/)
+ assert.doesNotMatch(lines,/Paid|Later/)
+})

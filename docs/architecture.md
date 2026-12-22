@@ -55,3 +55,15 @@ Customise lets you reorder sections, hide them, change the default type and colo
 “Prowadzę firmę”, “Hide Finance” and “Dodaj sekcję Warsztat na spotkania” prepare a reviewable layout. The last ordinary plan edit can be undone in this tab. A later edit or change of account invalidates that snapshot. Changes to permissions and memories are excluded. An undo does not recall notifications or separately exported calendar copies.
 
 Insights counts checked activities, logged focus time and completed study sessions over the selected period. Untimed study uses the planned duration unless the user recorded an actual duration. Private reminders are excluded.
+
+## Briefing, focus and conversation
+
+The welcome view shows outstanding work, project deadlines and free minutes from 08:00 to 21:00 local time. Its fold button remembers the setting in this browser. When Finance is visible, the count of unpaid bills covers today and the next six dates, including any in the following month. Opening that list is a local query. The same named bill can be retrieved with “Ile płacę za internet?” or “When is internet due?”.
+
+Click the seated Tasky or the options button for a check-in, focus, rescheduling, customisation, language selection and chat controls. Mouse movement can steer the eyes. Tasky rests after two minutes without activity. The animation stops in a hidden tab and respects reduced motion.
+
+An explicit statement of tiredness or a short night can offer an optional check-in. The four scores stay in the mounted assistant. They are excluded from the plan, analytics, saved notes and model input. Forget scores clears them. Reloading the page or changing accounts clears them too. A focus timer can use the suggested session length. Completing a full timer logs minutes, while marking a task complete is a separate action.
+
+“Spóźnię się 30 minut” and “Reschedule my day” offer new times for eligible one-off tasks and study entries due today. Fixed events, recurring entries and private reminders stay in place. The draft shows conflicts and allows edits before approval. Changing the underlying plan invalidates a pending draft.
+
+Language selection guides speech input and breaks ties in command detection. Local vocabulary covers greetings, day and week views, basic dated entries, check-ins and confirmation. English and Polish have wider planning, workspace and finance commands. Free-form replies depend on the optional model and its language support. The general app interface is mostly English. Dates follow the device calendar and budget amounts use GBP.
