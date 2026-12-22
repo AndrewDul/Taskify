@@ -4,6 +4,14 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Local conversation, personal history and planning
+
+- Optional Bielik handles Polish conversation alongside Qwen. See the [local guide](docs/local-assistant.md).
+- Dated memories separate event dates from approval dates. Earlier preferences and project decisions require opt-in.
+- Tasky can offer help with overdue work in a quiet moment and wait for confirmation.
+- Suggested schedules allow for travel, rest, energy and task order.
+- Mobile drafts dismiss the keyboard. Foreground reminders catch up after brief interruptions and Android discards superseded alarms.
+
 ### Everyday Polish and planning across days
 
 - Tasky understands common Polish commands with missing accents, spoken hours and fractional durations. Switching from a chat to a request now opens the draft.

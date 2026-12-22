@@ -79,7 +79,7 @@ Windows users can also follow the [Polish setup guide](START-PL.txt).
 
 React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. Optional connections to Ollama or Cloudflare Workers AI can help with less structured requests.
 
-To use a local model, start Ollama with a supported Qwen model and select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. The local server accepts guests. A signed-in account adds encrypted storage and optional semantic recall. See the [local readiness review](docs/local-readiness.md) for the scope of the checks and remaining limits.
+To use a local model, start Ollama with a supported Qwen model and select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. The local server accepts guests. See [local conversation and planning](docs/local-assistant.md) for Polish Bielik support, memory history, proactive help, travel and task order. A signed-in account adds encrypted storage and optional semantic recall. See the [local readiness review](docs/local-readiness.md) for the scope of the checks and remaining limits.
 
 Cloud AI is opt-in. When enabled, it sends your prompt and selected context to the provider. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
 

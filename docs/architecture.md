@@ -61,7 +61,7 @@ The local server listens on the loopback interface. A second device cannot reach
 ## Optional AI connections
 
 - **Local commands** work immediately. They use the shared rules without contacting a model.
-- **Ollama** can run a supported Qwen model on the same computer. The [local adapter](../server/local-model.mjs) checks the installed model list. Select the local AI option in Settings once the model is available.
+- **Ollama** can run [Qwen and an optional Polish Bielik model](local-assistant.md) on the same computer. The [local adapter](../server/local-model.mjs) checks the installed model list. Select the local AI option in Settings once the model is available.
 - **Workers AI** uses GPT-OSS 120B through the [server adapter](../server/cloud.mjs). Use a paired Windows profile or configure the server environment with `CF_ACCOUNT`, `CF_TOKEN` and `CF_FREE_ONLY=yes`. The flag records operator intent. Check the provider plan and usage separately. Keep the token out of browser code, commits, screenshots and logs.
 
 Sign in and enable cloud AI in Settings to use the provider. Requests can include selected notes, project titles, appointment details and conversation excerpts. Filters may miss private information. Voice dictation can also use a service supplied by the browser.
@@ -98,7 +98,7 @@ The worker checks every fifteen seconds. Simultaneous alerts share a single mess
 
 ## Local generation
 
-The local adapter restricts requests to a selected Qwen model on the loopback interface. On Windows, if no service is running, it can launch the verified portable Ollama executable from the private data folder on connection. An existing Ollama service takes precedence. A local failure returns control to the built-in planner. It never retries the request with a cloud provider.
+The local adapter restricts requests to the selected local models on the loopback interface. On Windows, if no service is running, it can launch the verified portable Ollama executable from the private data folder on connection. An existing Ollama service takes precedence. A local failure returns control to the built-in planner. It never retries the request with a cloud provider.
 
 The response schema for conversation permits only text. Explicit scheduling requests can return up to five new entries for local checks and review. Taskify rejects incomplete replies, unavailable models, conflicting drafts, sensitive fields and obsolete account revisions. The local thread uses up to ten recent lines in the tab and resets after a plan change. Only the local model can receive the additional context of up to four approved connections. This does not make generated advice authoritative. The user reviews all proposed writes.
 

@@ -78,6 +78,10 @@ wcześniejszy eksport JSON. Pobrane pliki nie są szyfrowane. Chroń je jak plan
    Local commands oznacza reguły bez modelu. Po polsku i angielsku działają
    m.in. plan, grupy, wydatki i przypomnienia. Do swobodniejszych rozmów
    wybierz Settings > Tasky · Intelligence > Connect local AI · Ollama.
+   Jeśli masz zainstalowane oba modele, rozłącz i ponownie podłącz Ollamę,
+   aby korzystać z Bielika po polsku i Qwena do rozmów po angielsku oraz szkiców.
+   Wpisz „Włącz historię pamięci” lub „Włącz sugestie” i zatwierdź wybraną opcję.
+   Przykłady znajdziesz w docs/local-assistant.md.
    Jeśli masz już lokalny model Qwen, nie musisz go pobierać ponownie.
    Na tym komputerze serwer może uruchomić przygotowaną wersję przenośną
    z modelem qwen3:4b-instruct. Poczekaj na nazwę modelu przy polu rozmowy.
