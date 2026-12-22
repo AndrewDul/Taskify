@@ -50,6 +50,10 @@ Ask “When am I free for 45 minutes?” and follow up with “What about tomorr
 
 The planner also has a calendar, recurring reminders, shopping lists and a spending tracker. A wake-up reminder in a browser does not set the phone's system alarm.
 
+## Everyday Polish
+
+Try “Chcialbym jutro pouczyc sie ROS od czternastej do osiemnastej”. The draft should start at 14:00 and last four hours. If tomorrow becomes unavailable, ask “Nie mam czasu jutro, rozloz zadania na kolejne trzy dni”. Review all changes before saving.
+
 ## Try a change of plan
 
 Tell Tasky “Ola pracuje nad projektem Atlas” and “Projekt Atlas dotyczy robotyki”. Confirm each fact. After a reload ask “Co wiesz o Oli?”. You can review, correct or remove the original notes in Memory.

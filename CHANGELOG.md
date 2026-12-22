@@ -4,6 +4,14 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Everyday Polish and planning across days
+
+- Tasky understands common Polish commands with missing accents, spoken hours and fractional durations. Switching from a chat to a request now opens the draft.
+- Ask how people and projects are connected and review the approved notes behind an answer.
+- A lost day can be rescheduled across several days with one confirmation.
+- The browser caches unchanged scripts and receives smaller, compressed files. The standalone edition still works offline.
+- A delayed email failure no longer invalidates a more recent verification request.
+
 ### Local conversations and changes of plan
 
 - Tasky can use a selected local Qwen model for conversation and check proposed entries before showing a draft. A plan change or sign-out invalidates a pending account reply.

@@ -49,3 +49,29 @@ test('local SMTP requires verification, masks titles, groups simultaneous alerts
  time+=601000
  assert.equal(service.verify(u,'view',receiver.messages.at(-1).match(/Code: (\d{6})/)[1]),false)
 })
+
+test('an older failed delivery cannot cancel a newer verification on another tab',async t=>{
+ const receiver=await mailbox()
+ t.after(()=>receiver.close())
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,locked INTEGER); INSERT INTO users VALUES (1,'test@example.invalid',0)")
+ const user=db.prepare('SELECT * FROM users').get()
+ const send=transport({TASKIFY_TEST:'yes',TASKIFY_TEST_SMTP_PORT:receiver.port})
+ const slow=Promise.withResolvers()
+ let first=true
+ const service=emailService(db,{read:()=>empty()},(...args)=>{
+  if(first){first=false;return slow.promise}
+  return send(...args)
+ })
+ const earlier=service.request(user,'earlier')
+ assert.ok(await service.request(user,'latest'))
+ slow.reject(new Error('Earlier request timed out'))
+ assert.equal(await earlier,false)
+ const code=receiver.messages[0].match(/Code: (\d{6})/)[1]
+ assert.equal(service.verify(user,'earlier',code),false)
+ assert.equal(service.verify(user,'latest',code),true)
+ assert.equal(service.enabled(user.id),true)
+ service.disable(user.id)
+ assert.equal(service.enabled(user.id),false)
+})

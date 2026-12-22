@@ -11,6 +11,9 @@ The local planner is ready for supervised everyday trials on this computer. Test
 - Say “Włącz analizę zadań” and approve. Accept two timed morning study drafts and decline an evening one. Ask “Czego się nauczyłeś?”. Check the proposed preference before approving. Disabling the analysis clears its observations.
 - Schedule study tomorrow from 14:00 to 15:00. Say “Wypadło mi spotkanie jutro od 14:00 do 15:00”. Check the replacement time, cancel, repeat and approve. A second fixed booking over the same interval should require clarification. During a single editable meeting, try “Spotkanie się przedłużyło o 30 minut”.
 
+- Try “Chcialbym jutro pouczyc sie ROS od czternastej do osiemnastej”. After approving, try “Nie mam czasu jutro, rozloz zadania na kolejne trzy dni”. Cancel once and check that the original session is still there.
+- Add “Marek interesuje się robotyką” alongside the Atlas notes. Ask “Co laczy Ole z Markiem?” and “Skad to wiesz?”. Remove the project subject and try again. A common topic alone does not prove the two people know one another.
+
 ## Evidence and limits
 
 | Area | Local check | Remaining limit |
@@ -19,8 +22,12 @@ The local planner is ready for supervised everyday trials on this computer. Test
 | Model | A warm Qwen 3 4B Instruct instance answered a creative question in about two seconds and produced a separate timed draft in about four seconds in a direct adapter check. The earlier thinking-only build sometimes echoed the question. The adapter skips that build. A structured conversation response cannot add entries. | Cold starts can take considerably longer. One inference runs at a time. The model can make factual or language mistakes. Local failures return to command handling. |
 | Context | The 164-message fixture with 60 calendar entries reduced input from 9,195 to 2,570 bytes excluding instructions. Local input is capped at 6,000 JSON characters with a partial schedule flag when trimmed. | Large calendars, indirect references and ambiguous names can require clarification. Model context is a selection. All draft conflicts are checked against the plan. |
 | Privacy | The browser tests use temporary accounts. Account data is encrypted on the local server. Guest requests omit financial totals, check-ins and private descriptions. Private time blocks still prevent conflicts. A concurrent save or sign-out invalidates a pending account response. | Guests use unencrypted browser storage. Text filters cannot detect every secret. Local AI uses a loopback process on the same computer. Review sensitive input and backups separately. |
-| Coverage | Offline tests exercise the plan rules, data storage and model adapter. Chromium covers proposals, reloading, forgetting, opt-out, conflicts, mobile layouts and the existing planner modules. | New commitments cover today and the next two days. Changes stay within one day. There is no automatic search for an optimal multi-day schedule. |
-| Delivery | Browser checks exercise local SMTP and simulated notification flows. | External mail delivery, production cloud inference and physical phone behaviour need separate checks. The build still warns about a JavaScript bundle over 500 kB. |
+| Coverage | Offline tests exercise the plan rules, data storage and model adapter. Chromium covers proposals, reloading, forgetting, opt-out, conflicts, mobile layouts and the existing planner modules. | New commitments cover today and the next two days. Multi-day recovery covers up to 15 tasks across two to seven days. It tries two scheduling strategies and can miss a feasible arrangement. |
+| Delivery | Local SMTP checks cover concurrent verification, retries and opt-out. The Android emulator displayed the four-hour ROS draft and returned the saved session after a cold restart. Hide the software keyboard if it covers the approval buttons. Browser checks also cover simulated notification flows. | External mail delivery, production cloud inference and physical phone behaviour need separate checks. |
+
+## Browser delivery
+
+The initial server build served one 599 kB JavaScript file without compression. With the new features and Zod Mini the two browser scripts total about 577 kB before compression, or 212 kB with gzip. The React file can be reused across planner changes. The separate HTML download still embeds the scripts and assets. Tests check that it opens offline and that the browser shell requires session verification on reload.
 
 ## Repeat the checks
 

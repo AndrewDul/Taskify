@@ -41,7 +41,10 @@ export function emailService(db,plans,send=transport(),now=Date.now){
   try{
    await send(u.email,'Taskify verification code','Code: '+code+'\nValid for ten minutes. Ignore this message if you did not request reminders.')
    return pending.get(u.id)===ticket
-  }catch{pending.delete(u.id);return false}
+  }catch{
+   if(pending.get(u.id)===ticket)pending.delete(u.id)
+   return false
+  }
  }
  function verify(u,sid,code){
   const ticket=pending.get(u.id)
