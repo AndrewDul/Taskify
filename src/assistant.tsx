@@ -2,7 +2,7 @@ import {calendarTurn,requestTurn,type Thread,type MissingTime} from '../shared/r
 import {knowledge} from '../shared/knowledge'
 import {replacedNotes} from '../shared/memory'
 import {conversationalInput,dialogue,type PickItem} from '../shared/dialogue'
-import {personal,type Support} from '../shared/guidance'
+import {personal,social,chatStyle,type Support} from '../shared/guidance'
 import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
 import {lookup,recallAnswer,recalledNote,followMemory} from '../shared/recall'
@@ -78,6 +78,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  const [menu,showMenu]=useState(false),[editing,setEditing]=useState(false)
  const [preferred,prefer]=useState<string>(localStorage.taskyLanguage||'')
  const [lang,setLang]=useState(()=>language(preferred||navigator.language))
+ const [reaction,react]=useState<'cheer'|'listening'|'puzzled'>()
  const [puzzled,puzzle]=useState(false)
  function quickCheck(){showMenu(false);showSurvey(true);showStep(false)}
  const today=dateKey()
@@ -114,7 +115,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
  const now=new Date(),minute=now.getHours()*60+now.getMinutes()
  const upcoming=React.useMemo(()=>onDay(p,dateKey()).find(i=>!done(i,dateKey())&&i.kind==='Event'&&i.time&&minutes(i.time)>minute&&minutes(i.time)<=minute+5),[p,minute,date])
  const clock=useRecent(active&&!dayOpen&&upcoming?.id,3500)
- const mood=cheering?'cheer':sending?'send':busy?'thinking':listening||typing?'listening':replying?(puzzled?'puzzled':tone==='saved'?'cheer':'reply'):clock?'clock':'idle'
+ const mood=cheering?'cheer':sending?'send':busy?'thinking':listening||typing?'listening':replying?(reaction||(puzzled?'puzzled':tone==='saved'&&chatStyle(p)!=='direct'?'cheer':'reply')):clock?'clock':'idle'
  const phase=busy||!replying?'idle':sending?'thinking':tone
  const memorySize=p.memory.length+(p.projects?.length||0)+(p.openTopics?.length||0)+(lastTasks(p).length?1:0)
  const nextPlan=React.useMemo(()=>{
@@ -239,7 +240,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    area.current?.focus({preventScroll:true})
   }
   setDayOpen(false)
-  showMenu(false);puzzle(false)
+  showMenu(false);puzzle(false);react(undefined)
   const confirm=!!proposal&&(exact(q,lang.save)||/^(tak|ok|yes|save|zapisz|zatwierdz|zatwierdź|apply)[.!]?$/i.test(q))
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
@@ -258,9 +259,13 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
     add(explanation.current,false,true);return
    }
    const turn=requestTurn(q,p,new Date(),proposal,missing)
-   if(turn){setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
+   if(turn){puzzle(!!turn.missing);setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
   }
   if(!proposal&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!support&&!editing){
+   const smallTalk=social(q,p)
+   if(smallTalk){
+    setSupport(smallTalk.support);react(smallTalk.reaction);add(input,true,true);present(smallTalk,smallTalk.pl);return
+   }
    const plan=focusPlan(q,p,new Date(),pulse)
    if(plan){add(input,true,true);present(plan,locale.code==='pl-PL'||/zaplanuj|uloz|rozloz|rozplanuj/.test(clean(q)));return}
    const answer=calendarTurn(q,p,thread)
@@ -275,7 +280,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
    }
    const result=dialogue(q,p,pick,new Date(),proposal)
    if(result){
-    add(input,true,true);setPick(result.pick);setSupport(undefined);present(result,result.pl)
+    puzzle(!!result.pick);add(input,true,true);setPick(result.pick);setSupport(undefined);present(result,result.pl)
     if(result.editor)editItem(result.editor)
     if(result.focus)focus(result.focus)
     return
@@ -283,6 +288,7 @@ export function Assistant({emailStatus,editItem,advice,onSessionResponse,feedbac
   }
   if(!reviewState&&!dialog&&!follow&&!confirm&&!editing&&!routine&&!proposal){
    const result=personal(input,p,support)
+   react(result?.reaction??(result?.support?'listening':undefined))
    setSupport(result?.support)
    if(result){add(input,true,true);present(result,result.pl);return}
    if(support)suggest(undefined)

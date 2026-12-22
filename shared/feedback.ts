@@ -1,6 +1,9 @@
 // Both the model and the offline parser can only propose a known adjustment.
 // The user's complaint itself is never used as the saved rule.
 export const adjustments={
+ warm:['voice','Mów do mnie swobodnie.','Use a friendly tone.'],
+ direct:['voice','Mów do mnie rzeczowo.','Use a matter-of-fact tone.'],
+ neutral:['voice','Wróć do neutralnego tonu.','Use a neutral tone.'],
  brief:['length','Odpowiadaj krótko.','Keep replies short.'],
  detail:['length','Podawaj więcej szczegółów.','Give me more detail.'],
  single:['priorities','Proponuj jedno zadanie naraz.','Suggest one task at a time.'],

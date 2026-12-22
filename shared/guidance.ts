@@ -1,6 +1,6 @@
 import {dateKey,shift,minutes,done,freeSlots,busyIntervals,rank,type Plan,type Item} from './planner.ts'
 import {eligible,clean,savedLength,sensitiveText} from './memory.ts'
-import {hasRule} from './feedback.ts'
+import {hasRule,proposeAdjustment} from './feedback.ts'
 import {pace} from './day.ts'
 import type {Reply} from './tasky.ts'
 
@@ -98,8 +98,52 @@ export function guidance(p:Plan,now:Date,pl:boolean):Reply{
  return {text:info+t('Proponuję zacząć od tych zadań. Zachowam ich długość i zostawię spotkania na miejscu.','Let’s start with these tasks. I’ll keep their lengths and leave meetings in place.'),change:{items:changes}}
 }
 
-export type Support={pl:boolean,mode:'listen'|'offer'}
-export type PersonalReply=Reply&{pl:boolean,support?:Support,focus?:number}
+export type Support={pl:boolean,mode:'listen'|'offer',subject?:'work'|'study'|'time'|'people'|'progress',turn?:number}
+export type PersonalReply=Reply&{pl:boolean,support?:Support,reaction?:'cheer'|'listening'|'puzzled',focus?:number}
+export function chatStyle(p:Plan){
+ return hasRule(p.memory,'direct')?'direct':hasRule(p.memory,'warm')?'warm':'neutral'
+}
+export function social(q:string,p:Plan):PersonalReply|undefined{
+ const s=clean(q.trim()).replace(/[.!?]+$/,'')
+ const pl=!/^(?:use |be |talk |speak |i |i.m |thanks|thank |how |what |let.s|can |just |good |we |finally|tell )/.test(s)
+ const t=(a:string,b:string)=>pl?a:b
+ const tone=/^(?:mow|pisz|odpowiadaj|rozmawiaj|talk|speak|be|use)(?: (?:do mnie|ze mna|to me|a))? (?:bardziej |more )?(swobodnie|na luzie|cieplej|po kolezensku|rzeczowo|konkretnie|bez emocji|neutralnie|friendly|casually|direct|matter-of-fact|neutral)(?: tone)?$/.exec(s)?.[1]
+ if(tone||/^(?:wroc do neutralnego tonu|use a neutral tone)$/.test(s)){
+  const style=/neutral/.test(s)?'neutral':/rzeczowo|konkretnie|bez emocji|direct|matter-of-fact/.test(s)?'direct':'warm'
+  return {pl,...proposeAdjustment(style,pl),text:t('Tak mam się do Ciebie zwracać?','Use this tone when we chat?')}
+ }
+ const style=chatStyle(p)
+ const short=style==='direct'||hasRule(p.memory,'brief')
+ if(/^(?:co u ciebie|jak sie masz|jak tam|how are you|what.s up)$/.test(s))
+  return {pl,text:short?t('Jestem gotowy. Co robimy?','Ready. What’s next?'):style==='warm'?t('Miś na posterunku! Jak Ci mija dzień?','Bear on duty! How’s your day going?'):t('Jestem tutaj. Jak Ci mija dzień?','I’m here. How’s your day going?'),support:{pl,mode:'listen'}}
+ if(/^(?:dzieki|dziekuje|wielkie dzieki|super dzieki|dzieki za pomoc|thanks|thanks a lot|thank you)$/.test(s))
+  return {pl,text:short?t('Proszę.','Of course.'):style==='warm'?t('Do usług! Trzymam za Ciebie łapki.','Any time. Paws crossed for you!'):t('Nie ma sprawy.','You’re welcome.')}
+ if(/^(?:chce (?:tylko |po prostu )?pogadac|pogadajmy|mozemy pogadac|po prostu posluchaj|wysluchaj mnie|nie chce rad|can we talk|i (?:just )?want to talk|just listen|let.s talk)$/.test(s))
+  return {pl,reaction:'listening',support:{pl,mode:'listen'},text:short?t('Słucham.','I’m listening.'):t('Słucham. Co Ci chodzi po głowie?','I’m listening. What’s on your mind?')}
+ if(/^(?:udalo mi sie|dalem rade|dalam rade|w koncu mi wyszlo|mam dobra wiadomosc|zdal[ae]m egzamin|i did it|i passed|i finally managed|we did it)\b/.test(s)&&!/\b(?:nie|not|but|ale|dodaj|add|remind|przypomnij)\b/.test(s))
+  return {pl,reaction:style==='direct'?undefined:'cheer',text:short?t('Gratulacje.','Congratulations.'):style==='warm'?t('Brawo! Przybijam łapkę. Co najbardziej Ci pomogło?','High paw! What helped you the most?'):t('Gratulacje! Co najbardziej Ci pomogło?','Well done! What helped the most?'),
+   support:short?undefined:{pl,mode:'listen',subject:'progress'}}
+}
+
+function listening(s:string,state:Support,p:Plan):PersonalReply{
+ const {pl}=state,t=(a:string,b:string)=>pl?a:b
+ const subject=/nie zdaze|termin|deadline|spozni|brak czasu|no time/.test(s)?'time':
+  /egzamin|nauk|uczelni|studi|exam|study|university/.test(s)?'study':
+  /szef|kolezank|kolega|przyjaci|rodzin|boss|friend|family/.test(s)?'people':
+  /prac[ayue]|projekt|work|project/.test(s)?'work':state.subject
+ const turn=(state.turn||0)+1
+ const follow=subject===state.subject&&turn>1
+ const line=subject==='time'?follow?t('Co by Ci dało trochę oddechu przed terminem?','What would give you some room before the deadline?'):t('Presja czasu potrafi przytłoczyć. Co najbardziej Cię teraz pogania?','Time pressure can feel overwhelming. What feels most urgent?'):
+  subject==='study'?follow?t('W którym momencie nauka robi się najtrudniejsza?','When does studying feel hardest?'):t('Jak Ci ostatnio idzie nauka?','How has studying been going lately?'):
+  subject==='work'?follow?t('Co chciałoby się zmienić w tej sytuacji?','What would you like to change about it?'):t('Co się wydarzyło w pracy?','What happened at work?'):
+  subject==='people'?t('Co najbardziej zostało Ci w głowie po tym spotkaniu?','What stayed with you from that interaction?'):
+  subject==='progress'?t('Co z tego chcesz powtórzyć następnym razem?','What would you do again next time?'):
+  turn%2?t('Co jest w tym dla Ciebie najważniejsze?','Which part matters to you most?'):t('Możesz opowiedzieć mi o tym więcej.','You can tell me more about that.')
+ const quiet=/bez rad|nie chce rad|tylko posluchaj|nie pytaj|no advice|no questions|just listen/.test(s)
+ return {pl,support:{pl,mode:'listen',subject,turn},reaction:'listening',
+  text:quiet||turn%3===0?t('Słucham.','I’m listening.'):(!follow&&chatStyle(p)==='warm'&&!hasRule(p.memory,'brief')?t('Jestem z Tobą. ','I’m here. '):'')+line}
+}
+
 export function personal(q:string,p:Plan,state?:Support,now=new Date()):PersonalReply|undefined{
  const s=clean(q.trim()).replace(/^(?:(?:hej|tasky|sluchaj|wiesz co|hey|listen|kurcze)[, !]+)+/,'').replace(/[.!?]+$/,'')
  const pl=state?.pl??!/\b(i|today|feel|my|workload|deadline risks|overdue|suggestions|help|show|the|what|how|thank|thanks|let|overwhelmed|focus|check|turn|enable|disable|stop|weekly|review|plan ahead|i'm)\b/.test(s)
@@ -118,11 +162,11 @@ export function personal(q:string,p:Plan,state?:Support,now=new Date()):Personal
  if(!state&&!distress)return
  if(!state&&/nie (?:jestem|czuje)|not (?:feeling |really )?(?:overwhelm|sad|upset|frustrat)/.test(s))return
  const minutesMatch=s.match(/\b(\d{1,3})\s*min/)
- if(state&&/^(?:chce pogadac|pogadajmy|po prostu posluchaj|tylko pogadac|just listen|let.s talk|talk)$/.test(s)){
+ if(state?.mode==='offer'&&/^(?:chce pogadac|pogadajmy|po prostu posluchaj|tylko pogadac|just listen|let.s talk|talk)$/.test(s)){
   return {pl,support:{pl,mode:'listen'},text:t('Jestem tutaj. Co było dziś najtrudniejsze? Możesz opisać tylko tyle, ile chcesz.','I’m here. What was the hardest part of today? Share as much or as little as you want.')}
  }
  if(state&&/^(?:uporzadkuj plan|pomoz mi z planem|plan|sort out my plan|help me plan)$/.test(s))return {pl,...guidance(p,now,pl)}
- if(state&&/^(?:maly krok|jeden maly krok|small step|one small step|tak|yes|sprobujmy|dobra)$/.test(s)||minutesMatch&&(state||distress)){
+ if(state&&/^(?:maly krok|jeden maly krok|small step|one small step)$/.test(s)||state?.mode==='offer'&&/^(tak|yes|sprobujmy|dobra)$/.test(s)||minutesMatch&&state?.mode!=='listen'&&(state||distress)){
   const {candidates,free,start}=signals(p,now,pl)
   const candidate=candidates[0]
   const limit=Math.min(10,Number(minutesMatch?.[1]||10),pace(p.checkins?.filter(c=>c.day===dateKey(now)).at(-1)?.scores),candidate?.duration||10)
@@ -130,7 +174,8 @@ export function personal(q:string,p:Plan,state?:Support,now=new Date()):Personal
   if(!free||!at)return {pl,text:t('Nie widzę teraz miejsca przed 21:00. Możemy wrócić do tego jutro.','There is no free slot before 9 pm. We can try tomorrow.')}
   return {pl,text:(candidate?t('Na początek tylko ','Let’s start with ')+candidate.title:t('Na początek wybierz jedną prostą rzecz','Pick one easy thing'))+' · '+limit+' min · '+at+'. '+t('To propozycja. Kiedy zechcesz, napisz „skupienie '+limit+' minut”.','When ready, say “focus '+limit+' minutes”.')}
  }
- if(state&&/^(dodaj|zaplanuj|ustaw|otworz|add|plan |open|set|przeloz|move|zapamietaj|remember|skupienie|focus)\b/.test(s))return
+ if(state&&/^(dodaj|zaplanuj|ustaw|otworz|add|plan|open|set|przeloz|move|zapamietaj|remember|skupienie|focus|przypomnij|remind|zapomnij|forget|co pamietasz|what do you remember)\b/.test(s))return
+ if(state?.mode==='listen')return social(q,p)??listening(s,state,p)
  const echo=/nie zdaze|termin|deadline|spozni/.test(s)?t('Presja czasu potrafi przytłoczyć.','Time pressure can feel overwhelming.'):
   /wkurz|zly|frustr|angry|denerw/.test(s)?t('Słyszę, że to Cię frustruje.','I hear how frustrating that is.'):
   state?t('Dziękuję, że mi o tym mówisz. Nie musimy od razu wszystkiego rozwiązywać.','Thanks for telling me. We don’t have to solve everything at once.'):
