@@ -1,5 +1,7 @@
 import {constraints} from '../shared/constraints'
 import {outreachTurn,feedbackFor,offerAllowed} from '../shared/outreach'
+import {factTurn} from '../shared/facts'
+import {dayReview} from '../shared/day'
 import {lifeTurn,type RecallThread} from '../shared/life'
 import {timelineTurn} from '../shared/timeline'
 import {relationTurn,type Reference} from '../shared/relations'
@@ -271,6 +273,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
    const saved=proposal.history!==undefined?(proposal.history?(polish?'Historia pamięci włączona.':'Memory history enabled.'):(polish?'Poprzednie wersje usunięte.':'Older versions erased.')):proposal.forget&&proposal.memory?(polish?'Notatka poprawiona.':'Note updated.'):proposal.forget?(polish?'Notatka usunięta.':'Note forgotten.'):proposal.remove?(polish?'Wpis usunięty.':'Entry removed.'):proposal.memory&&proposal.items?(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.'):proposal.topic?(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.'):
+    proposal.facts?(polish?'Zapisane wpisy w pamięci':'Saved memory entries')+' · '+proposal.facts.length:
     proposal.memory?(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.'):
     proposal.items?.some(i=>i.kind==='Alarm')?(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.'):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
@@ -326,7 +329,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
-  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(outreachTurn(input,p)??lifeTurn(input,p,recallThread.current))
+  const personalRecall=!proposal&&!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&(outreachTurn(input,p)??dayReview(input,p,new Date(),pulse)??factTurn(input,p,recallThread.current)??lifeTurn(input,p,recallThread.current))
   recallThread.current=undefined
   const freeChat=local&&support?.mode==='listen'&&!support.private&&!sensitiveText(q)&&!/^(?:stop|nie teraz|not now|anuluj|cancel|nie|no)[.!]?$/i.test(q)
   const leaveSupport=support&&(freeChat||personalRecall||/^(?:zmienmy temat|nowy temat|new topic)/.test(clean(q))||timelineTurn(input,p)||/^(?:dodaj|ustaw|przypomnij|zaplanuj|zapamietaj|zapomnij|co (?:wiesz|pamietasz|mam|mnie czeka)|co laczy|kto |przeplanuj|wypadlo mi|nie mam czasu|show |add |schedule )/.test(clean(q)))
@@ -592,7 +595,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  return <section data-tasky-pending={!!(openDraft||prompt||busy||listening||editing||survey||step||pick||helpOffer)} ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
-    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen}/>
+    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen&&!interrupted}/>
      <button type="button" title="Tasky options" className="tapTeddy" aria-label="Tasky shortcuts" aria-expanded={menu} onClick={toggleMenu}/>
     </div>
     {menu&&<div className="taskyMenu" role="group" aria-label="Tasky options">
@@ -638,9 +641,13 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
        {dialog&&dialog.stage!=='offer'&&<button className="link" onClick={()=>run(dialog.pl?'Anuluj':'Cancel',true)}>{dialog.pl?'Anuluj':'Cancel'}</button>}
       </div>}
       {proposal&&<div className="preview">
-       <b>{(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
+       <b>{(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(polish?'Pamięć Tasky':'Tasky memory'):(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
        {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{polish?'Usuń':'Remove'} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
+       {proposal.facts?.map(note=><React.Fragment key={note}>
+        {replacedNotes(p,note).map(old=><p key={old}>{polish?'Zastąp':'Replace'} · {old}</p>)}
+        <p>{note}</p>
+       </React.Fragment>)}
        {proposal.memory&&replacedNotes(p,proposal.memory).filter(n=>n!==proposal.forget).map((n,k)=><p key={k}>{polish?'Zastąp':'Replace'} · {n}</p>)}
        {proposal.forget&&<p>{proposal.memory?(polish?'Zastąp':'Replace'):polish?'Zapomnij':'Forget'} · {proposal.forget}</p>}
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
@@ -652,7 +659,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
         <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items,memory:proposal.memory&&items.some((i,k)=>i.duration!==proposal.items![k].duration||i.title!==proposal.items![k].title)?undefined:proposal.memory})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
-        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.memory||proposal.topic)&&!proposal.items?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>
+        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(polish?'Zapamiętaj':'Remember'):lang.code==='en-GB'?'Save plan':primary(lang.save)}</button>
         <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{primary(lang.cancel)}</button>
        </div>
       </div>}

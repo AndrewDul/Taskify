@@ -1,4 +1,5 @@
 import {hasRule} from './feedback.ts'
+import {billsDueSoon} from './bills.ts'
 import {ordered,windowFor,blank,busyIntervals,dateKey,done,freeSlots,minutes,onDay,rank,shift,type Item,type Plan} from './planner.ts'
 import {activeMemory,clean,eligible,preferredStart,preferredTime,sensitiveText} from './memory.ts'
 import type {Reply} from './tasky.ts'
@@ -43,8 +44,39 @@ export function effort(i:Item){
 }
 function order(p:Plan,day:string,pulse?:Pulse){
  const due=new Set(p.projects?.filter(x=>x.due<=day).flatMap(x=>x.steps))
+ const goals=new Set(p.items.filter(i=>i.kind==='Goal'&&!i.private&&i.date<=shift(day,6)&&
+  (i.objective||i.saved<i.value)&&!done(i,i.date)).flatMap(i=>i.links||[]))
  const target=pace(pulse)
- return (i:Item)=>(due.has(i.id)?-50:0)+rank(i)*8+(target===10?effort(i)*10:target===45?-effort(i)*5:0)
+ return (i:Item)=>(due.has(i.id)?-50:0)+(goals.has(i.id)?-4:0)+rank(i)*8+(target===10?effort(i)*10:target===45?-effort(i)*5:0)
+}
+// Keep the review local. Only a direct planning request can open a proposed schedule.
+export function dayReview(raw:string,p:Plan,now=new Date(),current?:Pulse):(Reply&{pl:boolean})|undefined{
+ const s=clean(raw.trim()).replace(/[.!?]+$/,'')
+ const plan=/^(?:(?:pomoz mi |pomoz mi prosze )?ogarnac (?:dzisiaj|dzisiejszy dzien|dzien)|ogarnijmy (?:dzisiaj|dzien)|uloz mi plan dnia|help me (?:organise|organize|plan) (?:today|my day))$/.test(s)
+ if(!plan&&!/^(?:jak wyglada moj dzien|co mam dzis na glowie|co jest dzis najwazniejsze|what does my day look like|what should i focus on today)$/.test(s))return
+ const pl=!/^(?:help|what)/.test(s),t=(a:string,b:string)=>pl?a:b
+ const today=dateKey(now),pulse=current??p.checkins?.findLast(c=>c.day===today)?.scores
+ const energy=pace(pulse)
+ const {free,late}=overview(p,now)
+ const bills=billsDueSoon(p,today).filter(b=>!b.item.private)
+ const tasks=p.items.filter(i=>eligible(i)&&!done(i,i.date)&&i.date<=today)
+ const open=new Set(tasks.map(i=>i.id))
+ const linked=p.items.filter(i=>i.kind==='Goal'&&!i.private&&!done(i,i.date)&&i.links?.some(key=>open.has(key)))
+ const study=tasks.filter(i=>i.kind==='Study').reduce((n,i)=>n+i.duration,0)
+ const lines=[t('Masz ','You have ')+free+t(' min wolnego czasu',' free minutes')+
+  (late?t(' do północy.',' before midnight.'):t(' do 21:00.',' before 9 pm.')),
+  t('Otwarte zadania do dziś','Open tasks due by today')+' · '+tasks.length]
+ if(study)lines.push(t('W tym nauka','Study time included')+' · '+study+' min')
+ if(linked.length)lines.push(t('Powiązane cele','Linked goals')+' · '+linked.length)
+ if(bills.length)lines.push(t('Rachunki do opłacenia w ciągu tygodnia','Unpaid bills due within a week')+' · '+bills.length+' · '+t('najbliższy','next')+' '+bills[0].date)
+ if(pulse&&energy===10)lines.push(t('Przy tej energii warto zacząć od 10 minut i zrobić przerwę.','With this energy level, try ten minutes and then take a break.'))
+ const draft=plan?balancedDay(p,now,today,pl,pulse):undefined
+ if(draft)lines.push(draft.text)
+ else{
+  const {item,minutes}=suggestTask(p,now,pulse)
+  if(item&&minutes)lines.push(t('Na początek','Start with')+' · '+item.title+' · '+minutes+' min')
+ }
+ return {...draft,pl,text:lines.join('\n')}
 }
 export function suggestTask(p:Plan,now=new Date(),pulse?:Pulse,limit=pace(pulse)){
  const today=dateKey(now),start=now.getHours()*60+now.getMinutes()
