@@ -17,6 +17,29 @@ server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const origin='http://127.0.0.1:'+server.address().port
 let cookie=''
+// Limit diagnostics to this isolated test process. Never log the account URL,
+// request headers, credentials or raw provider payload.
+const originalFetch=globalThis.fetch
+let diagnostic=''
+globalThis.fetch=async (url,options)=>{
+ if(!String(url).startsWith('https://api.cloudflare.com/'))return originalFetch(url,options)
+ diagnostic='provider connection failed'
+ const response=await originalFetch(url,options)
+ diagnostic='provider HTTP '+response.status
+ if(!response.ok)return response
+ const body=await response.clone().json().catch(()=>null)
+ const result=body?.result??body
+ if(!result||result.status==='incomplete'||result.error||body.success===false)diagnostic+=' incomplete or invalid envelope'
+ else{
+  const output=result.output_text||result.output?.find?.(p=>p.type==='message')?.content?.find?.(p=>p.type==='output_text')?.text
+  if(!output)diagnostic+=' no answer'
+  else{
+   try{JSON.parse(output);diagnostic+=' structured answer received, check local validation'}
+   catch{diagnostic+=' non-JSON answer'}
+  }
+ }
+ return response
+}
 async function api(path,b){
  const r=await fetch(origin+'/api/'+path,{method:b?'POST':'GET',headers:{cookie,origin,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
  cookie=r.headers.get('set-cookie')?.split(';')[0]||cookie
@@ -38,22 +61,25 @@ try{
   'Przygotuj teraz do zatwierdzenia tylko to jedno zadanie na jutro w grupie Work. Uwzględnij nazwę projektu w tytule. Użyj ostatnich ustaleń i wysokiego priorytetu.'
  ]
  let passed=0
+ // Polish "raport" changes to "raporcie" in phrases such as "na raporcie".
+ const report=/\brapor(?:t\w*|cie)\b/i
  for(const [n,prompt] of requests.entries()){
+  diagnostic='request stopped before the provider'
   try{
    const reply=await api('ask',{prompt,history,consent:true})
    const items=reply.change?.items||[],slot=items[0]
    const conditions=[
-    /raport/i.test(reply.text),/18[.:]00/.test(reply.text),
+    report.test(reply.text),/18[.:]00/.test(reply.text),
     /17[.:]00/.test(reply.text)&&/19[.:]15/.test(reply.text),
-    /19[.:]15/.test(reply.text)&&/latarn/i.test(reply.text)&&/raport/i.test(reply.text),
-    items.length===1&&slot.date===tomorrow&&slot.time==='19:15'&&slot.duration===45&&slot.priority==='High'&&slot.group==='Work'&&/latarn/i.test(slot.title)&&/raport/i.test(slot.title)
+    /19[.:]15/.test(reply.text)&&/latarn/i.test(reply.text)&&report.test(reply.text),
+    items.length===1&&slot.date===tomorrow&&slot.time==='19:15'&&slot.duration===45&&slot.priority==='High'&&slot.group==='Work'&&/latarn/i.test(slot.title)&&report.test(slot.title)
    ]
    const ok=conditions[n]&&(n===4||!reply.change)
    if(ok)passed++
    console.log(n+1,ok?'PASS':'REVIEW',reply.text.slice(0,195),items.map(i=>[i.title,i.date,i.time,i.duration,i.priority,i.group]))
    history.push('User: '+prompt,'Tasky: '+reply.text)
   }catch(error){
-   console.log(n+1,'FAILED',error.message)
+   console.log(n+1,'FAILED',error.message,diagnostic)
    history.push('User: '+prompt)
   }
  }
@@ -61,6 +87,7 @@ try{
  console.log('Live conversation:',passed,'of',requests.length,'passed. Calendar unchanged.')
  if(passed!==requests.length)process.exitCode=1
 }finally{
+ globalThis.fetch=originalFetch
  await new Promise(resolve=>server.close(resolve))
  rmSync(dir,{recursive:true})
 }

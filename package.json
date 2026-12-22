@@ -10,6 +10,8 @@
     "build":"tsc --noEmit && vite build && node scripts/standalone.mjs",
     "test":"node --test test/*.test.mjs",
     "test:live":"node scripts/check-cloud.mjs",
+    "test:memory":"node scripts/check-memory.mjs",
+    "test:memory:live":"node scripts/check-memory.mjs --live",
     "icons":"node scripts/icons.mjs"
   },
   "dependencies":{"lucide-react":"0.554.0","react":"19.2.7","react-dom":"19.2.7","zod":"4.1.13"},

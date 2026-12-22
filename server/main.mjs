@@ -10,6 +10,7 @@ import {sensitiveText} from '../shared/tasky.ts'
 import {cloudReply,getCloudConfig} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
+import {planStore} from './plan-store.mjs'
 const folder=resolve(process.env.TASKIFY_DATA||'.taskify')
 mkdirSync(folder,{recursive:true,mode:0o700})
 const token=()=>randomBytes(32).toString('hex')
@@ -34,6 +35,7 @@ db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, salt TEXT, pwd BLOB, created INTEGER,last INTEGER,logins INTEGER DEFAULT 0,rev INTEGER DEFAULT 0,box BLOB,locked INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
  CREATE TABLE IF NOT EXISTS stats(uid INTEGER,day TEXT,messages INTEGER DEFAULT 0, replies INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, PRIMARY KEY(uid,day));`)
+const plans=planStore(db,seal,open)
 const push=setupPush(folder,db)
 const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
 const test=process.env.TASKIFY_TEST==='yes'
@@ -86,7 +88,7 @@ export const server=createServer(async(req,res)=>{
  }
  const now=Date.now(),sid=digest(req.headers.cookie?.match(/(?:^|; )taskify=([0-9a-f]{64})(?:;|$)/)?.[1]||'')
  const u=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.sid=? AND s.expires>? AND u.locked=0').get(sid,now)
- const view=user=>({email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?open(user.id,user.box):undefined,ai:hasAI,pub:push.pub})
+ const view=user=>({email:user?.email,admin:!!owner&&user?.email===owner,rev:user?.rev,plan:user?plans.read(user):undefined,ai:hasAI,pub:push.pub})
  if(path==='/api/me')return ok(view(u))
  if(write&&['/api/register','/api/login'].includes(path)){
   if(limit('login',12))return fail(429,'Too many attempts. Try in a minute.')
@@ -112,8 +114,8 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/model'&&write)return ok({name:await detect()})
  if(path==='/api/local'&&write){
   if(!b.consent||typeof b.prompt!=='string'||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
-  const plan=u?open(u.id,u.box):planSchema.parse(b.plan)
-  const history=Array.isArray(b.history)?b.history.slice(-4).map(x=>String(x).slice(0,350)):[]
+  const plan=u?plans.read(u):planSchema.parse(b.plan)
+  const history=Array.isArray(b.history)?b.history:[]
   const {reply,tokens}=await infer(plan,b.prompt,history)
   if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),tokens)
   return ok(reply)
@@ -157,7 +159,7 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/state'){
   const p=planSchema.safeParse(b.plan)
   if(!p.success)return fail(400,'Check dates, amounts and reminder times.')
-  if(!db.prepare('UPDATE users SET box=?,rev=rev+1 WHERE id=? AND rev=?').run(seal(uid,p.data),uid,b.rev).changes)return fail(409,'Newer version on another device. Reload before editing.')
+  if(!plans.write(uid,b.rev,p.data))return fail(409,'Newer version on another device. Reload before editing.')
   track();return ok({rev:u.rev+1})
  }
  if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
@@ -173,9 +175,10 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/ask'){
   if(!hasAI||b.consent!==true)return fail(503,'Cloud AI is off.')
   if(limit('ai',12)||limit('user'+uid,5))return fail(429,'Please slow down.')
-  const prompt=String(b.prompt).slice(0,900)
+  if(typeof b.prompt!=='string'||b.prompt.length>900)return fail(400,'Check the prompt length.')
+  const prompt=b.prompt
   if(sensitiveText(prompt))return fail(400,'Use private reminders.')
-  const result=await cloudReply(cloud,open(uid,u.box),prompt,b.history)
+  const result=await cloudReply(cloud,plans.read(u),prompt,b.history)
   track(0,0,result.tokens)
   return ok(result.reply)
  }

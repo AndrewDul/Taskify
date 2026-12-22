@@ -7,8 +7,9 @@ import {formatDay,gbp,planSchema,type Plan} from '../shared/planner'
 import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
-import {activeProjects,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
+import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
 import {api,localAI,standalone} from './device'
+import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
 export const Orb=TaskyIcon
 const waves=Array.from({length:86},(_,i)=>{
  const f=i/85
@@ -21,7 +22,8 @@ type Props={
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
 export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
- const [messages,log]=useState<{me?:boolean,text:string,omit:boolean}[]>([]),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
+ const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
+ const {messages}=chat
  const [dialog,setDialog]=useState<Question>()
  const [suggestions,suggest]=useState<string[]>()
  const [lastQuestion,question]=useState('')
@@ -100,7 +102,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    root?.style.removeProperty('--visible-height')
   }
  },[active])
- const add=(text:string,me=false,omit=false)=>log(prev=>[...prev.slice(-58),{text,me,omit}])
+ const add=(text:string,me=false,omit=false)=>log(prev=>appendTurn(prev,{text,me,omit}))
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
  async function apply(){
   if(!proposal||busy)return
@@ -125,7 +127,9 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   }
   setDayOpen(false)
   const privateTurn=!!dialog||!!follow||sensitiveText(q)||memoryRequest(q)||requestsMemory(q)
-  const planned=memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null
+  const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
+  const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),chat)
+  const planned=decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
   const pl=dialog?.pl??planned?.dialog?.pl??(!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
   add(q,true,privateTurn||!!planned);count({message:true})
@@ -149,7 +153,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
   wait(true);let r:Reply|null=planned??(proposal&&!shortcut?revise(q,proposal,new Date(),p):null)
   try{
    const sensitive=privateTurn
-   const history=messages.filter(m=>!m.omit&&!sensitiveText(m.text)&&!/^\d+$/.test(m.text.trim())).slice(-12).map(m=>(m.me?'User: ':'Tasky: ')+m.text)
+   const history=chatHistory(chat,q)
    const offline=()=>talk(q,p,new Date(),shortcut?'':follow)
    if(!r&&!follow&&!sensitive)r=studyWindow(q,p)
    if(!r&&(shortcut||follow||sensitive||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
@@ -169,7 +173,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
    if(r.follow||r.dialog||r.change)question(r.text)
    if(r.change?.memory||r.change?.topic||r.choices&&!r.dialog){
     setPolish(/^Czy |^Zostawi/.test(r.text)||pl)
-    log(prev=>prev.map((m,i)=>i===prev.length-1?{...m,omit:true}:m))
+    log(prev=>({...prev,messages:prev.messages.map((m,i)=>i===prev.messages.length-1?{...m,omit:true}:m)}))
    }
    add(r.text,false,privateTurn||!!planned||!!r.dialog||!!r.follow||!!r.change?.memory||!!r.change?.topic);count({reply:true})
   }catch{add('I could not validate the details. Nothing has been saved. Try a shorter title and a time such as 08:15.')}
@@ -185,7 +189,7 @@ export function Assistant({p,change,notify,signed,cloud,openMemory,openGroup,act
  }
  const presets=[['Plan my day',CalendarDays],['What’s next?',Clock3],['Review spending',Wallet]] as const
  function clearChat(){
-  log([]);setAlarms([]);set('');setDayOpen(false);suggest(undefined)
+  log(emptyChat());setAlarms([]);set('');setDayOpen(false);suggest(undefined)
   notify('Chat cleared. Saved notes and plans are unchanged.')
  }
  function dismiss(){

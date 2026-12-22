@@ -1,6 +1,6 @@
 import {confirmAction} from './questions'
 import {calendarItems,eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
-import {decode,instructions,context} from '../shared/tasky'
+import {decode,instructions,modelInput} from '../shared/tasky'
 declare global {
  interface Window {
   TaskifyBridge?:{send:(s:string)=>void}
@@ -86,5 +86,5 @@ export async function localAI(p:Plan,prompt:string,history:string[]){
  const model=window.LanguageModel
  if(!model||await model.availability()!=='available')return null
  const session=await model.create({initialPrompts:[{role:'system',content:instructions}]})
- try{return decode(await session.prompt(JSON.stringify({data:context(p,prompt),recent:history.slice(-4),request:prompt})),prompt,p)}finally{session.destroy()}
+ try{return decode(await session.prompt(modelInput(p,prompt,history)),prompt,p)}finally{session.destroy()}
 }

@@ -2,7 +2,7 @@ import {confirmAction} from './questions'
 import React,{useState} from 'react'
 import {ArrowUpRight,Check,Milestone,Pencil,Plane,Plus,Trash2,X} from 'lucide-react'
 import {dateKey,formatDay,type Plan,type Project} from '../shared/planner'
-import {lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning} from '../shared/memory'
+import {lastTasks,patterns,projectProgress,remember,sensitiveText,setLearning,studySuggestion} from '../shared/memory'
 
 type OpenGroup=(group:string)=>void
 export function ProjectList({p,openGroup,forget}:{p:Plan,openGroup:OpenGroup,forget?:(project:Project)=>void}){
@@ -25,6 +25,7 @@ type Props={p:Plan;signed:boolean;change:(p:Plan)=>Promise<boolean>;openGroup:Op
 export function MemoryPanel({p,signed,change,openGroup}:Props){
  const recent=lastTasks(p)
  const stats=patterns(p)
+ const suggestion=studySuggestion(p)
  const [editing,edit]=useState<number|null>(null),[value,setValue]=useState(''),[error,showError]=useState('')
  function start(i:number|null){
   edit(i);setValue(i===null?'':p.memory[i]||'');showError('')
@@ -58,7 +59,7 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
   {p.projects?.length?<><ProjectList p={p} openGroup={openGroup} forget={project=>void change({...p,projects:p.projects?.filter(x=>x!==project)})}/>
    <small>Forgetting a goal removes it from memory. Its tasks stay in your planner.</small></>:<p className="hint">Try “I’m planning a trip” or “My goal is to finish my portfolio”.</p>}
   <h3>Conversation</h3>
-  <p className="hint">Recent messages and drafts stay in this tab. Say “Let’s revisit the trip budget” to keep a topic after closing it.</p>
+  <p className="hint">Recent messages, earlier planning details and drafts stay in this tab. Say “Remember decisions about project Lighthouse” to review a short note before saving. Clear chat discards unsaved conversation details.</p>
   {!!p.openTopics?.length&&<div>{p.openTopics.map((topic,i)=>
    <div className="memoryRow" key={i}><span className="memoryBody">{topic}<small>To revisit</small></span>
     <button className="icon" aria-label={'Forget topic '+(i+1)} onClick={()=>void change({...p,openTopics:p.openTopics?.filter((_,n)=>i!==n)})}><Trash2/></button>
@@ -84,6 +85,10 @@ export function MemoryPanel({p,signed,change,openGroup}:Props){
    {stats.delayed&&<p>Moved {stats.delayed.pattern?.moved} times · {stats.delayed.title}</p>}
    <p>{stats.typical?'Typical study time · '+stats.typical+' min':'Study times logged · '+stats.samples+' of 3'}</p>
    <small>After three entries Tasky uses your median study time for new study plans. Your own instructions take priority.</small>
+   {suggestion&&<div className="stack">
+    <p>{suggestion.text}</p>
+    <button className="soft" onClick={()=>void change({...p,memory:remember(p.memory,suggestion.change.memory)})}>Save study preference</button>
+   </div>}
   </div>}
  </div>
 }

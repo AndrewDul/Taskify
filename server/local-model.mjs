@@ -1,4 +1,4 @@
-import {instructions,context,decode} from '../shared/tasky.ts'
+import {instructions,modelInput,decode} from '../shared/tasky.ts'
 const base='http://127.0.0.1:11434/api/'
 const options=['qwen3:32b','qwen3:14b','qwen3:8b','qwen3:4b']
 export async function detect(){
@@ -15,7 +15,7 @@ export async function infer(p,prompt,history){
  try{
   const model=await detect()
   if(!model)throw Error('No local model')
-  const messages=[{role:'system',content:instructions},{role:'user',content:JSON.stringify({data:context(p,prompt),recent:history,request:prompt})}]
+  const messages=[{role:'system',content:instructions},{role:'user',content:modelInput(p,prompt,history)}]
   const r=await fetch(base+'chat',{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
    body:JSON.stringify({model,stream:false,format:'json',think:false,messages,options:{temperature:0.15,num_ctx:8192,num_predict:1700}}),
    signal:AbortSignal.timeout(150000)})

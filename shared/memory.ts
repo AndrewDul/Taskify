@@ -3,7 +3,7 @@ import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
 
 export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
 export const wellbeingText=(s:string)=>/\b(?:wellbeing|well-being|mental|health|zdrow\w*|psych\w*|stres\w*|leki|lekow\w*|depres\w*|anxi\w*|panic\w*|panik\w*|terapi\w*|therap\w*|burnout|wypalon\w*|bezsenn\w*|insomnia|sleep\w*|sen|snem|snu|spie|spac|sypiam|zasnac|zasyp\w*|wysp\w*|oddech\w*|breathing|lekarz\w*|doctor|diagnos\w*)\b/.test(clean(s))
-export const sensitiveText=(s:string)=>wellbeingText(s)||/medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]/.test(clean(s))
+export const sensitiveText=(s:string)=>wellbeingText(s)||/medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]|\b(?:token|secret|sekret|pin|private key|klucz api|iban|card number|numer karty)\b|\S+@\S+\.\S+|(?:\d[ -]?){13,}/.test(clean(s))
 export const memoryRequest=(s:string)=>/^(?:co (?:o mnie )?(?:pamietasz|wiesz o mnie)|co mi ostatnio (?:dodales|zaplanowales)|nad czym pracujemy|co planowalismy|do czego wracamy|co masz w pamieci|kim jestem|who am i|jaki jest moj cel|czy pamietasz|do you remember|o czym (?:rozmawialismy|mowilismy)|co ustalilismy|jakie (?:mam|sa moje) cele|pokaz moje cele|what do you (?:know about me|remember)|what did we (?:discuss|agree|talk about)|what are my goals|show my goals)/.test(clean(s))
 export const requestsMemory=(s:string)=>/^(?:zapamietaj\b|remember\b)/.test(clean(s))
 export function profileName(memory:string[]){
@@ -11,9 +11,10 @@ export function profileName(memory:string[]){
 }
 function preferenceDomain(text:string){
  const s=clean(text)
- return /nauk|uczy|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
+ return /nauk|ucz[eiy]|study|studying|revision/.test(s)?'study':/pracow|pracuj|work/.test(s)?'work':'general'
 }
 function timeOfDay(entry:string){
+ if(briefKey(entry))return
  const s=clean(entry)
  if(/wieczor|evening|po poludniu|afternoon/.test(s))return 'evening'
  if(/\brano\b|porank|morning/.test(s))return 'morning'
@@ -30,7 +31,13 @@ export function preferredTime(memory:string[],activity?:'study'|'work'){
   if(time)return time
  }
 }
+export function briefKey(note:string){
+ const name=note.match(/^(?:Ustalenia|Decisions) · ([^\n]+)\n/i)?.[1]?.trim()
+ return name?clean(name):undefined
+}
 function topic(note:string){
+ const project=briefKey(note)
+ if(project)return 'brief-'+project
  const key=adjustmentFor(note)
  if(key)return adjustments[key][0]
  if(profileName([note]))return 'name'
@@ -73,19 +80,34 @@ export function recall(p:Plan,pl:boolean,onlyProjects=false){
  return lines.join('\n\n')||(pl?'Nie mam jeszcze zapisanych ustaleń.':'No saved plans or preferences yet.')
 }
 
+const noise=new Set('the for this that with about when what which and have does can from your could please will should jak sie mam dla jest mnie moje co czy kto lub tym przy tylko ten teraz jeszcze jaki jaka kiedy prosze oraz'.split(' '))
+export function terms(text:string){
+ return new Set((clean(text).match(/[a-z0-9]{2,}/g)||[]).filter(w=>!noise.has(w)&&!(/^\d+$/.test(w))))
+}
+export function relevance(text:string,query:Set<string>){
+ let score=0
+ for(const word of terms(text))if(query.has(word))score+=word.length>=5?3:2
+ return score
+}
 // Only a small, relevant selection of previously approved notes reaches a model.
 export function relevantNotes(notes:string[],query:string){
- const words=new Set(clean(query).split(/\W+/).filter(x=>x.length>=4))
+ const words=terms(query)
  return notes.filter(note=>!sensitiveText(note)&&!profileName([note])).map((note,i)=>{
-  const wordsInNote=clean(note).split(/\W+/)
-  const score=wordsInNote.filter(w=>words.has(w)).length+(topic(note).startsWith('time-')?1:0)+(adjustmentFor(note)?10:0)
+  const key=briefKey(note)
+  const score=key?(relevance(key,words)?15:0):relevance(note,words)+(topic(note).startsWith('time-')?4:0)+(adjustmentFor(note)?10:0)
   return {note,i,score}
  }).filter(x=>!query||x.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,5).reverse().map(x=>x.note)
 }
-export function planningContext(p:Plan){
+export function planningContext(p:Plan,query=''){
  const today=dateKey()
- return activeProjects(p).filter(x=>x.due>=today&&!sensitiveText(x.title)).slice(0,4)
-  .map(({title,due})=>({title,due}))
+ const words=terms(query)
+ return activeProjects(p).filter(x=>(x.due>=today||relevance(x.title,words))&&!sensitiveText(x.title))
+  .map(project=>({project,score:relevance(project.title,words)})).sort((a,b)=>b.score-a.score).slice(0,4)
+  .map(({project,score})=>{
+   const {title,due}=project
+   const {next}=projectProgress(p,project)
+   return {title,due,...score&&next&&!next.private&&next.kind!=='Medication'&&!sensitiveText(next.title+' '+next.group)?{next:next.title}:{}}
+  })
 }
 
 // One small summary per eligible task. Moving, reopening or deleting a task
@@ -137,4 +159,20 @@ export function studyMinutes(p:Plan){
  if(hasRule(p.memory,'regularStudy'))return 45
  const typical=patterns(p).typical
  return typical?Math.min(180,Math.max(10,typical)):45
+}
+
+// A check-off is only evidence of a possible preference. Ask before using it.
+export function studySuggestion(p:Plan,pl=false){
+ if(!p.learnPatterns||preferredTime(p.memory,'study'))return
+ const sample=p.items.filter(i=>i.kind==='Study'&&eligible(i)&&done(i,i.date)&&i.pattern?.checked)
+  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12)
+ for(const period of ['morning','evening'] as const){
+  const count=sample.filter(i=>i.pattern?.checked===period).length
+  if(count<3||count/sample.length<0.7)continue
+  const when=period==='morning'?(pl?'rano':'in the morning'):(pl?'wieczorem':'in the evening')
+  const memory=(pl?'Wolę się uczyć ':'I prefer to study ')+when+'.'
+  const text=pl?'Odhaczasz '+count+' z '+sample.length+' ostatnich sesji nauki '+when+'. Czy planować naukę o tej porze?':
+   'You ticked off '+count+' of your last '+sample.length+' study sessions '+when+'. Prefer that time for study plans?'
+  return {text,change:{memory}}
+ }
 }
