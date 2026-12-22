@@ -1,0 +1,74 @@
+TASKIFY   /   Wersja lokalna na Windows
+
+1. Jeśli używasz paczki ZIP, rozpakuj cały folder. Uruchom Launch-Taskify.cmd.
+   Wymagany jest Node.js 24. Ten komputer ma już odpowiednią wersję.
+   Nie zamykaj okna podczas korzystania z aplikacji.
+   Adres lokalny to http://127.0.0.1:4173/ . Zamknięcie okna zatrzyma serwer.
+
+2. Na początku zobaczysz przykładowy dzień Andrew. Demo · Start empty usuwa
+   przykłady razem ze zmianami w tym planie. Wybierz to przed wpisaniem
+   prawdziwych danych albo załóż osobne konto w Settings > Sign in.
+   Konto i dane z telefonu są oddzielne. Żadna wersja nie jest publiczna.
+
+3. Polecenia do wypróbowania
+
+   Utwórz grupę DMU i dodaj nauka ROS jutro o 13:00, przeczytaj assessment
+   Zapamiętaj że wolę naukę wieczorem
+   Zaplanuj naukę ROS po 45 min do assessmentu
+   Ustaw budzik jutro o 06:15, śniadanie o 06:40, wyjście do pracy o 07:25
+   Co mam w tym tygodniu?
+   Dodaj do listy zakupów mleko, jajka, masło
+   Zarabiam 1200, chcę kupić motor
+   Wydałem 18.50 na zakupy
+
+   Tasky pokazuje plan przed zapisem. Odpowiedz „tak” lub „nie”.
+   W rozmowie o motocyklu możesz odpowiedzieć kolejno 5400, 950, 100.
+   To cena celu, łączne wydatki miesięczne i rezerwa w funtach.
+
+4. Model AI
+
+   Local commands oznacza reguły bez modelu. Po polsku i angielsku działają
+   m.in. plan, grupy, wydatki i przypomnienia. Do swobodniejszych rozmów
+   zainstaluj Ollama z https://ollama.com/download/windows, uruchom Ollama,
+   a następnie Prepare-Local-AI.cmd i potwierdź pobranie ok. 9,3 GB.
+   Wybierz Settings > Connect local AI po zakończeniu pobierania.
+   Większy model będzie korzystał też z CPU i pamięci RAM. Na tym laptopie
+   pierwsza odpowiedź może potrwać. Model przeglądarkowy jest opcjonalny.
+   Cloudflare jest domyślnie wyłączony. Nie ma połączenia z kontem ChatGPT.
+   Uważnie weryfikuj proponowane godziny i kwoty.
+
+5. Przypomnienia i telefon
+
+   Bez uprawnień powiadomienia zobaczysz w otwartej aplikacji. W wersji
+   przeglądarkowej konto i działający serwer są potrzebne do Web Push.
+   System może opóźniać powiadomienia. Nie polegaj wyłącznie na Taskify
+   w sprawach leków i ważnych pobudek. Nie podawaj dawek ani nazw leków.
+   Dane gościa pozostają w pamięci przeglądarki bez dodatkowego szyfrowania.
+
+   Android z osobnym APK działa niezależnie od komputera. Po wyczyszczeniu
+   demo otwórz Settings, wybierz Enable alerts i Alarm permission.
+   Włącz Private medication reminders tylko jeśli chcesz z tego korzystać.
+   Link calendar pozwala wybrać kalendarz dla wydarzeń z godziną. Zmiany
+   działają z Taskify do kalendarza. Wpisy z innych aplikacji nie wracają.
+   Kalendarz może być powiązany z kontem zewnętrznym. Stop updates zachowuje
+   dotychczasowe kopie. Open Clock tworzy osobny budzik w systemowym Zegarze.
+   Otwieraj aplikację regularnie. Kolejka obejmuje do 60 najbliższych alertów
+   w ciągu 90 dni. Sprawdź najpierw testowy alarm za kilka minut.
+
+   Wersja webowa instaluje się z Settings > Install Taskify. iPhone wymaga
+   użycia Safari, Udostępnij, Do ekranu początkowego, Dodaj. Telefon nie
+   połączy się z adresem 127.0.0.1 laptopa. Potrzebny będzie adres HTTPS.
+   Budzik iPhone'a wymaga kompilacji aplikacji w Xcode dla iOS 26 lub
+   skonfigurowania skrótu Taskify Alarm w aplikacji Skróty.
+
+6. Panel właściciela
+
+   Utwórz własne konto lokalne. Zamknij serwer i uruchom Launch-Owner.cmd.
+   Podaj adres utworzonego konta i zaloguj się. Settings > Owner dashboard
+   pokazuje liczniki użytkowników bez treści rozmów. Po uruchomieniu
+   portfolio/example.html zobaczysz dwa zbiorcze liczniki. Konto właściciela
+   oraz konta zawieszone są pomijane. Nie ma integracji z publicznym portfolio.
+
+7. Do zabezpieczenia danych lokalnych zachowaj folder .taskify razem
+   z lokalnym kluczem. Nie wysyłaj tego folderu innym osobom ani do GitHub.
+   Nie wystawiaj lokalnego serwera bezpośrednio w internecie.

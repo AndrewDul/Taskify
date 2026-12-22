@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Taskify usage · Portfolio preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{display:grid;place-items:center;min-height:90vh;background:#101114;color:white;font:16px system-ui}
+#taskify-stats:not([hidden]){display:flex;gap:3rem;padding:2rem;color:#c5c6ce;border:1px solid #ffffff22;border-radius:20px;background:#ffffff09}
+#taskify-stats b{display:block;color:white;font-size:2rem}
+</style>
+<section hidden id="taskify-stats" aria-label="Taskify users">
+<div><b data-count="registered"></b>Registered accounts</div>
+<div><b data-count="active30"></b>Active in the last 30 days</div>
+</section>
+<script src="taskify-stats.js" data-source="http://127.0.0.1:4173/api/portfolio"></script>
+</html>
