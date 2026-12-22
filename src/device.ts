@@ -1,0 +1,77 @@
+import {eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
+import {decode,instructions,context} from '../shared/tasky'
+declare global {
+ interface Window {
+  TaskifyBridge?:{send:(s:string)=>void}
+  webkit?:{messageHandlers?:{taskify?:{postMessage:(s:string)=>void}}}
+  LanguageModel?:any
+  SpeechRecognition?:any
+  webkitSpeechRecognition?:any
+ }
+}
+export const native=window.TaskifyBridge?'Android':window.webkit?.messageHandlers?.taskify?'iOS':''
+export function sendDevice(action:string,value:unknown={}){
+ const data=JSON.stringify({action,value})
+ if(window.TaskifyBridge)window.TaskifyBridge.send(data)
+ else window.webkit?.messageHandlers?.taskify?.postMessage(data)
+}
+export async function api(route:string,body?:unknown){
+ const r=await fetch('/api/'+route,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const value=await r.json()
+ if(!r.ok)throw Error(value.error||'Try again later.')
+ return value
+}
+export function download(file:string,type:string,text:string){
+ const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a')
+ a.href=url;a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+export function calendar(i:Item,mode:string){
+ const data=eventData(i)
+ if(native)return sendDevice('calendar',data)
+ if(mode==='ics')return download('taskify.ics','text/calendar;charset=utf-8',ics(i))
+ const u=new URL('https://calendar.google.com/calendar/render')
+ u.searchParams.set('action','TEMPLATE');u.searchParams.set('text',data.title)
+ u.searchParams.set('dates',(data.start+'/'+data.stop).replace(/[-:]/g,''))
+ u.searchParams.set('ctz',Intl.DateTimeFormat().resolvedOptions().timeZone)
+ if(data.rrule)u.searchParams.set('recur',data.rrule)
+ window.open(u,'_blank','noopener,noreferrer')
+}
+let installEvent:any
+window.addEventListener('beforeinstallprompt',(e)=>{e.preventDefault();installEvent=e})
+export async function install(){
+ if(!installEvent)return false
+ await installEvent.prompt();await installEvent.userChoice;installEvent=null;return true
+}
+export async function enablePush(pub:string,test:boolean,p:Plan){
+ if(native){sendDevice('enable',nextAlerts(p));return 'Follow the permission prompt on your phone.'}
+ if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Install Taskify on your Home Screen, then open it to enable alerts.')
+ if(await Notification.requestPermission()!=='granted')throw Error('Permission not granted. Reminders stay in Taskify.')
+ const reg=await navigator.serviceWorker.ready
+ if(!pub||!('PushManager' in window)){
+  localStorage.foreground='yes'
+  await reg.showNotification('Taskify',{body:'Foreground alerts are on. Keep this page open.',icon:'/icon192.png'})
+  return 'While open only. Sign in for background push.'
+ }
+ const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pub})
+ await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at,test})
+ localStorage.pushOn='yes'
+ return 'Push subscription saved. Keep the local server running.'
+}
+export async function disablePush(signed:boolean){
+ if(native){sendDevice('disable');return}
+ localStorage.removeItem('pushOn');localStorage.removeItem('foreground')
+ if(signed)await api('push',{})
+ if('serviceWorker' in navigator)await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()
+}
+export async function refresh(p:Plan,signed:boolean){
+ if(native){sendDevice('sync',nextAlerts(p));return}
+ if(!signed||!localStorage.pushOn||!('serviceWorker' in navigator))return
+ const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+ if(sub)await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at})
+}
+export async function localAI(p:Plan,prompt:string,history:string[]){
+ const model=window.LanguageModel
+ if(!model||await model.availability()!=='available')return null
+ const session=await model.create({initialPrompts:[{role:'system',content:instructions}]})
+ try{return decode(await session.prompt(JSON.stringify({data:context(p),recent:history.slice(-4),request:prompt})))}finally{session.destroy()}
+}

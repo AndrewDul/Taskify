@@ -1,0 +1,10 @@
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+const assets='artifacts'
+mkdirSync(assets,{recursive:true})
+const html=readFileSync('dist/index.html','utf8')
+ .replace(/<link[^>]+(?:manifest|icon)[^>]*>/g,'')
+ .replace(/<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/,(_,path)=>'<style>'+readFileSync('dist'+path,'utf8')+'</style>')
+ .replace(/<script[^>]+src="([^"]+)"[^>]*><\/script>/,(_,path)=>'<script type="module">'+readFileSync('dist'+path,'utf8').replace(/<\/script/gi,'<\\/script').replaceAll('"/mark.svg"','"mark.svg"')+'</script>')
+ .replace('<div id="root"></div>','<div id="root"></div>')
+const logo='data:image/svg+xml;base64,'+readFileSync('public/mark.svg').toString('base64')
+writeFileSync(assets+'/Taskify.html',html.replaceAll('"mark.svg"','"'+logo+'"'))

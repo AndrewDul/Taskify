@@ -7,7 +7,7 @@
   "scripts":{
     "start":"npm run build && node server/main.mjs",
     "serve":"node server/main.mjs",
-    "build":"tsc --noEmit && vite build",
+    "build":"tsc --noEmit && vite build && node scripts/standalone.mjs",
     "test":"node --test test/*.test.mjs",
     "icons":"node scripts/icons.mjs"
   },
