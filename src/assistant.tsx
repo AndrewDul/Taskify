@@ -28,6 +28,7 @@ import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Rep
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
+import {disruption} from '../shared/disruption'
 import {recordChoice} from '../shared/choices'
 import {timedRequest} from '../shared/timing'
 import {native,pushEnabled,api,cloudEnabled,localAI,standalone} from './device'
@@ -271,6 +272,8 @@ export function Assistant({revision,emailStatus,editItem,advice,onSessionRespons
     add(input,true,true)
     add(explanation.current,false,true);return
    }
+   const interruption=!proposal&&!missing&&disruption(q,p)
+   if(interruption){add(input,true,true);present(interruption,interruption.pl);return}
    const turn=requestTurn(q,p,new Date(),proposal,missing)
    if(turn){puzzle(!!turn.missing);setMissing(turn.missing);add(input,true,true);present(turn,turn.pl);return}
   }

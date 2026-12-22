@@ -78,6 +78,22 @@ export async function checkIntelligence(browser,url,errors){
   await save('Anuluj')
   assert.equal(requests.filter(r=>r.endsWith('/api/local')).length,2)
  }
+ const interrupt='Wypadło mi spotkanie jutro od 14:00 do 15:00'
+ const before=requests.length
+ await ask('Dodaj naukę ROS jutro od 14:00 do 15:00')
+ await save()
+ for(const action of ['Anuluj','Zapisz']){
+  await ask(interrupt)
+  await preview.waitFor()
+  assert.equal(await preview.locator('.draftCard').count(),2)
+  assert.match(await preview.innerText(),/15:05/)
+  await save(action)
+  await page.reload()
+ }
+ await answer('Co mam jutro?',/15:05/)
+ await answer(interrupt,/koliduje/)
+ assert.equal(requests.length,before)
+ console.log('Interruption preview, cancellation, save and conflict passed')
  await ask('Zapomnij, że '+link)
  await save()
  await page.reload()
