@@ -24,7 +24,22 @@ export function sendDevice(action:string,value:unknown={}){
 // delayed callback from the previous workspace cannot adopt a new identity.
 let session='guest'
 export function bindSession(value:string){session=value}
-export const cloudEnabled=()=>session!=='guest'&&localStorage.useAI===session
+// A previous opt-in covered only selected prompts. All-message mode needs fresh consent.
+const scope=()=>session==='guest'?sessionStorage:localStorage
+const modeKey=()=>'taskify.chat.all.v1.'+session
+export const cloudEnabled=()=>scope().getItem(modeKey())==='on'
+export const cloudPending=()=>scope().getItem(modeKey())===null
+export function disconnectChat(){scope().setItem(modeKey(),'off')}
+export async function enableChat(pl:boolean){
+ const initial=session
+ const ok=await confirmAction(pl?
+  'Wysyłać każdą wiadomość czatu do GPT-OSS 120B przez Cloudflare, także wiadomości o zdrowiu i finansach? Dołączę fragmenty rozmowy, szkic, wybrane wspomnienia, grupy, budżet i wpisy poza prywatnymi przypomnieniami. Nie wpisuj haseł ani kluczy. Możesz wyłączyć to w Ustawieniach.':
+  'Send every chat message to GPT-OSS 120B via Cloudflare, including health and financial messages? Includes recent conversation excerpts, draft, selected memories, groups, budget and entries except private reminders. Do not type passwords or keys. Turn off in Settings.',
+  pl?'Zezwól':'Allow',pl?'Anuluj':'Cancel')
+ if(!ok||session!==initial)return false
+ scope().setItem(modeKey(),'on')
+ return true
+}
 export const pushEnabled=()=>session!=='guest'&&localStorage.pushOn===session
 export async function api(route:string,body?:unknown){
  const headers={'Content-Type':'application/json','X-Taskify-Session':session}

@@ -1,6 +1,6 @@
 # How Taskify works
 
-The [multi-day planner](planning-turns.md) runs before short commands in the browser. Its working state is kept in the current chat. Confirmed entries use the existing save, validation and conflict checks. The workspace language in `src/i18n.ts` is a browser preference. Translated option labels retain the same stored values, so the account and guest plan formats are unchanged.
+[Cloud chat](cloud-chat.md) sends the message to the model before command handling. In offline mode the [multi-day planner](planning-turns.md) runs before short commands in the browser. Its working state is kept in the current chat. Confirmed entries use the existing save, validation and conflict checks. The workspace language in `src/i18n.ts` is a browser preference. Translated option labels retain the same stored values, so the account and guest plan formats are unchanged.
 
 Taskify has three parts. React renders the planner, a shared TypeScript library interprets requests and checks schedules, and a Node.js server manages local accounts. The browser can also run the standalone build without the account server.
 
@@ -76,7 +76,7 @@ The local server listens on the loopback interface. A second device cannot reach
 - **Ollama** can run [Qwen and an optional Polish Bielik model](local-assistant.md) on the same computer. The [local adapter](../server/local-model.mjs) checks the installed model list. Select the local AI option in Settings once the model is available.
 - **Workers AI** uses GPT-OSS 120B through the [server adapter](../server/cloud.mjs). Use a paired Windows profile or configure the server environment with `CF_ACCOUNT`, `CF_TOKEN` and `CF_FREE_ONLY=yes`. The flag records operator intent. Check the provider plan and usage separately. Keep the token out of browser code, commits, screenshots and logs.
 
-Sign in and enable cloud AI in Settings to use the provider. Requests can include selected notes, project titles, appointment details and conversation excerpts. Filters may miss private information. Voice dictation can also use a service supplied by the browser.
+Guests and signed-in users can opt in on first send or in Settings. Every submitted message, including financial and health details, goes to the provider alongside selected context. Stored private reminders are excluded from the schedule. Failed cloud requests leave the message available to retry. Voice dictation can also use a service supplied by the browser.
 
 ## Builds and verification
 
@@ -116,7 +116,7 @@ The response schema for conversation permits only text. Explicit scheduling requ
 
 ## Local conversations
 
-The chat routes supported Polish and English requests locally. A pending question holds the incomplete list in the current tab. A list can have up to five one-off entries and one recognised preference. No partial list is saved. “Tylko zadania” removes the proposed note. Calendar follow-ups store a date, mode, duration and cursor, then query the latest plan. Clearing the chat drops this context. The listening mode keeps a broad subject and turn count in the tab. These turns are excluded from model history. The optional model handles conversations outside local rules when enabled.
+With cloud chat off, the chat routes supported Polish and English requests locally. A pending question holds the incomplete list in the current tab. A list can have up to five one-off entries and one recognised preference. No partial list is saved. “Tylko zadania” removes the proposed note. Calendar follow-ups store a date, mode, duration and cursor, then query the latest plan. Clearing the chat drops this context. The listening mode keeps a broad subject and turn count in the tab. These turns are excluded from model history. The optional model handles conversations outside local rules when enabled.
 
 “Zaplanuj dzień” prioritises project deadlines and uses a rough effort estimate from task length, kind and explicit wording. The scheduler checks the first 40 eligible untimed tasks and offers up to 15 whole entries before 21:00. The check-in can favour easier tasks or more demanding work. Gaps include time for rest. “Dlaczego tak?” explains the ordering while the draft is open. Explicit requests for a new session with breaks divide the requested work into blocks of up to 10, 25 or 45 minutes. Existing tasks keep their lengths. Today's energy is not projected onto tomorrow.
 

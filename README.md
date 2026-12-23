@@ -85,11 +85,11 @@ Windows users can also follow the [Polish setup guide](START-PL.txt).
 
 ## How it works
 
-React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. Optional connections to Ollama or Cloudflare Workers AI can help with less structured requests.
+React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. On a paired server, Tasky asks for consent to send every chat message to GPT-OSS 120B on Cloudflare Workers AI. With cloud chat on, the model selects actions before any local command or Ollama handler. See [chat routing and live results](docs/cloud-chat.md).
 
 To use a local model, start Ollama with a supported Qwen model and select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. The local server accepts guests. See [local conversation and planning](docs/local-assistant.md) for Polish Bielik support, personal history, adaptive offers of help, measured journeys and task order. A signed-in account adds encrypted storage and optional semantic recall. See the [local readiness review](docs/local-readiness.md) for the scope of the checks and remaining limits.
 
-Cloud AI is opt-in. When enabled, it sends your prompt and selected context to the provider. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
+Cloud chat works for guests and signed-in users. Consent covers the entire message, including any health or financial details, and selected context from the planner and conversation. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
 
 ## Checks and results
 

@@ -55,7 +55,7 @@ import {multiDay} from '../shared/multiday'
 import {disruption} from '../shared/disruption'
 import {recordChoice} from '../shared/choices'
 import {timedRequest} from '../shared/timing'
-import {native,pushEnabled,api,cloudEnabled,localAI,standalone} from './device'
+import {native,pushEnabled,api,cloudEnabled,cloudPending,enableChat,localAI,standalone} from './device'
 import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
 // Restart the deadline on each edit without restarting the animation on every key.
 function useRecent(value:unknown,duration:number){
@@ -174,7 +174,10 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
  useEffect(()=>{
   localTurns.current=[];recallThread.current=undefined;relativeChoice.current=undefined;entity.current=undefined
  },[p,local])
- const mode=local|| (signed&&cloud&&cloudEnabled()?'GPT-OSS 120B':builtin&&localStorage.builtinAI==='yes'?
+ const cloudTurns=useRef<string[]>([])
+ const cloudBusy=useRef(false)
+ const wantsCloud=()=>!standalone&&(cloudEnabled()||cloud&&cloudPending())
+ const mode=wantsCloud()?'GPT-OSS 120B':local|| (builtin&&localStorage.builtinAI==='yes'?
   (tr('Device AI')):(tr('Local commands')))
  const stage=useRef<HTMLElement>(null),bar=useRef<HTMLDivElement>(null)
  // One moving track keeps the composer between two equal, independently scrollable panes.
@@ -300,6 +303,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){
+   if(cloudTurns.current.length)cloudTurns.current=[...cloudTurns.current,'Taskify: user approved and saved the draft.'].slice(-12)
    const scheduledItem=proposal.items?.find(scheduled)
    if(scheduledItem)reveal(scheduledItem.date)
    planning.reset()
@@ -317,12 +321,77 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   }
   wait(false)
  }
+ // This is the only entrance to the cloud conversation. The offline parser
+ // below never sees a submitted turn in this mode, even after a provider error.
+ async function submitCloud(input:string){
+  if(cloudBusy.current)return
+  cloudBusy.current=true
+  wait(true)
+  const t=(a:string,b:string)=>lang.code==='pl-PL'?a:b
+  try{
+   if(!cloudEnabled()&&!await enableChat(lang.code==='pl-PL'))return
+   if(live.current!==p||!cloudEnabled())return
+   set('');add(input,true,true);count({message:true})
+   const draft=proposal&&JSON.stringify({
+    items:proposal.items?.filter(i=>!i.private&&i.kind!=='Medication').map(({kind,title,date,time,duration,group,value,repeat,priority,remind})=>({kind,title,date,time,duration,group,GBP:value/100,repeat,priority,remind})),
+    budgetPennies:proposal.budget,memory:proposal.memory,groups:proposal.groups
+   })
+   const popup=document.querySelector('.commandBoard .popup')
+   const currentView=()=>document.querySelector('.commandBoard .popupTitle h2,.commandBoard .title h1')?.textContent||'Chat'
+   const view=currentView()
+   const data=await api('chat',{prompt:input,consent:true,history:cloudTurns.current,selected:selectedDate,
+    view,form:!!popup?.querySelector('form'),
+    draft,rev:revision,plan:signed?undefined:p,language:preferred||'auto',pl:lang.code==='pl-PL'})
+   if(live.current!==p||!cloudEnabled()||!area.current)throw Error('Session changed')
+   if(data.invalid){
+    add(t('Nie udało się zweryfikować propozycji GPT-OSS. Niczego nie zmieniłem. Możesz poprawić wiadomość i ponowić.','I could not validate the GPT-OSS proposal. No changes made. Edit and retry.'),false,true,'warning')
+    set(input);return
+   }
+   const result=data as Reply&{view?:Action,screen?:boolean,cancel?:boolean}
+   if(editing){
+    add(t('Najpierw zakończ edycję szkicu.','Finish editing the draft first.'),false,true)
+    set(input);return
+   }
+   let text=result.text
+   if(result.screen||result.cancel&&popup?.querySelector('form')){
+    if(view!==currentView()||popup!==document.querySelector('.commandBoard .popup'))throw Error('View changed')
+    // A screen action may only use the user's literal command, never model text.
+    text=screenCommand(input,screenIndex.current,operate)||t('Podaj nazwę przycisku lub napisz „pokaż przyciski”.','Use the button name or say “show buttons”.')
+   }else if(result.cancel){
+    dismiss()
+    text=t('Odrzuciłem szkic. Nic nie zapisano.','Draft discarded. Nothing saved.')
+   }else{
+    if(result.view){
+     if(document.querySelector('.commandBoard .popup form.fields,.commandBoard .popup form.stack')){
+      add(t('Zapisz lub anuluj otwarty formularz.','Submit or cancel the open form first.'),false,true)
+      return
+     }
+     control(result.view)
+    }
+    if(result.change){
+     dismiss()
+     present(result,lang.code==='pl-PL')
+    }
+   }
+   if(!result.change)add(text||t('Gotowe.','Done.'),false,true)
+   if(!result.screen)cloudTurns.current=[...cloudTurns.current,'User: '+input,'Tasky: '+text].slice(-12)
+   count({reply:true})
+  }catch{
+   set(input)
+   add(t('Nie udało się odebrać odpowiedzi GPT-OSS. Sprawdź połączenie, limit i sesję. Wiadomość czeka na ponowienie.','GPT-OSS response unavailable. Check your connection, quota and session. Retry the message.'),false,true,'warning')
+  }finally{cloudBusy.current=false;wait(false)}
+ }
  async function run(value:string,shortcut=false){
   const input=value.trim().normalize('NFC');if(!input||busy||committing.current)return
   if(input.length>chatLimit){
    notify(localLabel(lang.code==='pl-PL'?'Wiadomość przekracza 16 000 znaków. Podziel ją na części.':'This message exceeds 16,000 characters. Please split it up.','This message exceeds 16,000 characters. Please split it up.'))
    return
   }
+  if(wantsCloud()){
+   if(shortcut&&exact(input,lang.cancel)){cloudTurns.current=[...cloudTurns.current,'Taskify: draft cancelled.'].slice(-12);dismiss();add(polish?'Nic nie zapisano.':'Nothing saved.',false,true);return}
+   return submitCloud(input)
+  }
+  cloudTurns.current=[]
   const screen=!shortcut&&screenCommand(input,screenIndex.current,operate)
   if(screen){
    set('');add(input,true,true);add(screen,false,true);return
@@ -462,7 +531,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
    let result:ReturnType<typeof planningTurn>=explicit??combined?.reply??planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list,nextTopic?undefined:current?.story)
    // Explicitly enabled models may interpret an unrecognised plan before
    // a single-topic handler guesses a purchase, reminder or ordinary chat.
-   const route=local?'local':signed&&cloud&&cloudEnabled()&&input.length<=2400?'ask':undefined
+   const route=local?'local':undefined
    // An empty day outline is a failed parse, not a resolved intent. A local
    // model may try the whole request only when the privacy checks allow it.
    const emptyOutline=route==='local'&&result?.story?.steps.length===0&&!result.change
@@ -471,7 +540,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
     try{
      const data=await api(route,{interpret:true,prompt:input,consent:true,rev:revision,
       ...(local?{model:local,plan:signed?undefined:empty()}:{})})
-     if(live.current!==p||local&&localStorage.ollama!==local||!local&&!cloudEnabled())throw Error('Changed plan')
+     if(live.current!==p||localStorage.ollama!==local)throw Error('Changed plan')
      result=interpretPlan(input,data,p,new Date(),pulse)
     }catch{
      planning.reset()
@@ -724,9 +793,6 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
      notify(localLabel(pl?'Nie udało się uzyskać poprawnej odpowiedzi modelu. Sprawdzam polecenia lokalne.':'No valid model response. Checking local commands.','No valid model response. Checking local commands.'))
     }
    }
-   if(!r&&!shortcut&&!sensitive&&!local&&cloud&&signed&&cloudEnabled()){
-    try{r=await api('ask',{prompt:q,history,consent:true})}catch{notify(localLabel(pl?'Nie udało się sprawdzić odpowiedzi AI. Używam lokalnego planera.':'Cloud AI unavailable. Using local commands.','Cloud AI unavailable. Using local commands.'))}
-   }
    if(!r&&!shortcut&&!sensitive&&!local&&builtin&&localStorage.builtinAI==='yes'){
     try{r=await localAI(p,q,history)}catch{notify(localLabel(pl?'Model na urządzeniu nie odpowiedział. Sprawdzam polecenia lokalne.':'Device model could not finish. Checking local commands.','Device model could not finish. Checking local commands.'))}
    }
@@ -771,6 +837,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
  }
  function clearChat(){
   if(editing||busy){notify(localLabel(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.','Finish editing your draft first.'));return}
+  cloudTurns.current=[]
   dismiss();term.current=undefined;setRestart('')
   recallThread.current=undefined
   relativeChoice.current=undefined

@@ -27,7 +27,7 @@ import {Startup,Conflict,type Workspace} from './startup'
 import {readGuest,saveGuest,PlanConflict} from './guest'
 import {Amount,Dialog,Editor} from './editor'
 import {askText,confirmAction} from './questions'
-import {api,cloudEnabled,pushEnabled,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
+import {api,cloudEnabled,disconnectChat,enableChat,pushEnabled,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
 import './styles.css'
 import './glass.css'
 import './workspace.css'
@@ -514,9 +514,8 @@ function Planner({user,guest,initial}:Workspace){
    })}
    <hr/><b>{tr("Tasky · Intelligence")}</b>
    <div className="hint">{standalone?tr('The standalone version runs local commands. Launch the Taskify server to use Workers AI.'):
-    user.ai?signed?tr('GPT-OSS 120B is available. Enable it below for more flexible conversations.'):tr('GPT-OSS 120B is connected. Sign in to Taskify to enable cloud planning.'):
+    user.ai?(uiLanguage==='pl'?'GPT-OSS 120B przez Cloudflare · każda wiadomość po wyrażeniu zgody.':'GPT-OSS 120B via Cloudflare · every message after consent.'):
     tr('Local commands are available. If you just connected Workers AI, restart Taskify to load the new profile.')} {tr("Keep sensitive details out of AI requests.")}</div>
-   {!signed&&user.ai&&<button className="soft" onClick={()=>open('Account')}>{tr("Sign in to use Tasky AI")}</button>}
    {!standalone&&<><button className="soft" onClick={()=>act(async()=>{
      if(localStorage.ollama){localStorage.removeItem('ollama');return tr('Local model off.')}
      const result=await api('model',{})
@@ -529,7 +528,11 @@ function Planner({user,guest,initial}:Workspace){
     if(localStorage.builtinAI){localStorage.removeItem('builtinAI');return tr('Browser AI off.')}
     return prepareBrowserAI()
    })}>{localStorage.builtinAI?tr('Disable browser AI'):tr('Set up browser AI · English')}</button>}
-   {signed&&user.ai&&switchLine(tr('Cloudflare GPT-OSS 120B · optional'),cloudEnabled(),async()=>{if(cloudEnabled())localStorage.removeItem('useAI');else if(await confirmAction(tr('Allow sending your prompt, up to twelve recent message excerpts, group names, relevant preferences, goals and non-private schedule to Cloudflare for planning?'),tr('Allow')))localStorage.useAI=user.session;rerender(settings+1)})}
+   {!standalone&&user.ai&&switchLine('Cloudflare GPT-OSS 120B',cloudEnabled(),async()=>{
+    if(cloudEnabled())disconnectChat()
+    else await enableChat(uiLanguage==='pl')
+    rerender(settings+1)
+   })}
    <button className="link" onClick={()=>open('Tasky memory')}>{tr("Tasky memory")} <ArrowRight/></button>
    <hr/><button className="link" onClick={()=>open('Privacy')}>{tr("Privacy & storage")} <ArrowRight/></button>
    {!native&&<button className="soft" onClick={async()=>{if(await confirmAction(tr('Export your entire plan as a readable, unencrypted file?'),tr('Export plan')))download('taskify-'+today+'.json','application/json',JSON.stringify(p,null,2))}}>{tr("Export my plan")}</button>}

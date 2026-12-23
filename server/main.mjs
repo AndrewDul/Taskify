@@ -1,3 +1,4 @@
+import {brain} from './brain.mjs'
 import {staticAsset} from './static.mjs'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
@@ -135,6 +136,21 @@ export const server=createServer(async(req,res)=>{
   if(!row){send(409,{code:'SESSION_CHANGED',error:'The account changed. Reload Taskify.'});return false}
   if(row.rev!==u.rev){send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'});return false}
   return true
+ }
+ if(path==='/api/chat'&&write){
+  if(!hasAI||b.consent!==true||supplied!==expected)return fail(503,'Cloud AI is off.')
+  if(typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>16000)return fail(400,'Check the message length.')
+  if(u&&b.rev!==u.rev)return send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'})
+  if(limit('chat',45)||limit('chat-'+expected,30))return fail(429,'Please slow down.')
+  const plan=u?plans.read(u):planSchema.parse(b.plan)
+  const related=u?await vectors.find(u,plan,b.prompt.slice(0,450)).catch(()=>[]):[]
+  if(!stillCurrent())return
+  let result
+  try{result=await brain(cloud,plan,b,new Date(),related)}
+  catch(e){return fail(/HTTP 429/.test(e.message)?429:502,'Cloudflare unavailable.')}
+  if(!stillCurrent())return
+  if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),result.tokens)
+  return ok(result.reply)
  }
  if(path==='/api/model'&&write)return ok({name:await detect(true)})
  if(path==='/api/local'&&write){

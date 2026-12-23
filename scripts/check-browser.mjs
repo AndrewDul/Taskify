@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {chromium} from 'playwright-core'
+import {checkCloudRouting} from './check-cloud-routing.mjs'
 import {checkChatControls,checkAccountChat} from './check-chat-controls.mjs'
 import {checkDayCommands} from './check-day-commands.mjs'
 import {checkDayStory} from './check-day-story.mjs'
@@ -203,6 +204,8 @@ try{
  await checkBundle(browser,url,errors)
  await checkReminders(browser,url,errors)
  await checkAccountChat(browser,url,errors)
+ await checkCloudRouting(browser,url,errors)
+ await checkCloudRouting(browser,url,errors,true)
  assert.deepEqual(errors,[])
 }finally{
  smtp.close()

@@ -13,6 +13,8 @@
     "test":"node --test test/*.test.mjs",
     "test:browser":"node scripts/check-browser.mjs",
     "test:dialogues":"node scripts/compare-dialogues.mjs",
+    "test:brain":"node scripts/live-dialogues.mjs",
+    "test:brain:browser":"node scripts/check-brain-live.mjs",
     "test:live":"node scripts/check-cloud.mjs",
     "test:memory":"node scripts/check-memory.mjs",
     "test:memory:live":"node scripts/check-memory.mjs --live",

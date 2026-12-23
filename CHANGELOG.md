@@ -4,6 +4,12 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Sending chat messages to GPT-OSS first
+
+- Request new consent before sending every message to Cloudflare, including guest messages. Keep offline tools available when cloud chat is switched off.
+- Let the model choose views and proposed changes. Check actions against the current plan before review and keep failed messages available for retry.
+- Add live conversation checks, a browser runner and deterministic coverage for account boundaries, guest consent, draft handling and application controls. See [results and known limitations](docs/cloud-chat.md).
+
 ### Reviewing conflicts and using the planner from chat
 
 - A day draft can reuse a matching wake-up and highlight overlapping bookings. Calendar shows the pending entries separately until approval.

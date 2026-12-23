@@ -179,7 +179,14 @@ przed zmianą włączysz historię pamięci.
    4174, żeby nie przerywać pracy wersji otwartej na porcie 4173.
    Konta serwera korzystają z tej samej bazy w tym folderze. Lokalne dane
    gościa i zgody przeglądarki są oddzielne dla każdego portu.
-   W Settings zaloguj się do Taskify, po czym włącz Cloudflare GPT-OSS 120B.
+   Konto nie jest wymagane. Jeśli serwer ma skonfigurowany profil Cloudflare,
+   pierwsza wiadomość wymaga zgody na wysyłanie całej rozmowy do GPT-OSS 120B.
+   Dotyczy to również wpisanych informacji o zdrowiu i finansach. Tasky dołącza
+   ostatnie wypowiedzi, szkic, nazwy grup, budżet i wybrane dane z planu i pamięci.
+   Nie wpisuj haseł ani kluczy. Tryb zmienisz w Ustawieniach w sekcji Tasky.
+   W trybie chmurowym model otrzymuje każdą wiadomość przed obsługą poleceń.
+   W razie awarii wiadomość zostaje do ponowienia. Sprawdź daty, kwoty i czasy
+   w szkicu przed zatwierdzeniem Enterem. Esc anuluje propozycję.
    Połączenie jest opcjonalne. Nie ma połączenia z kontem ChatGPT.
    Profil workers-ai.dpapi w folderze .taskify jest powiązany z użytkownikiem
    Windows. Archiwum aplikacji nie zawiera profilu ani danych użytkowników.
