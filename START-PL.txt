@@ -1,9 +1,15 @@
 TASKIFY   /   Wersja lokalna na Windows
 
-Wybierz Ustawienia → Język interfejsu, aby zmienić polski na angielski
-lub odwrotnie. Język rozmowy ustawisz oddzielnie w menu Tasky’ego.
+W Ustawieniach wybierzesz jeden z 15 języków interfejsu. Zmiana dotyczy
+tej przeglądarki. Język rozmowy ustawisz oddzielnie w menu Tasky’ego.
+Rozbudowane plany działają po polsku i angielsku. Pozostałe tłumaczenia
+interfejsu przygotowano z pomocą modelu i mogą wymagać korekty.
 Przy planowaniu kilku dni podaj dni, zadania, dostępne godziny i przerwy.
-Jeśli Tasky zapyta o termin, wystarczy odpowiedzieć samą datą.
+Spróbuj „Zaplanuj raport do 4 maja, prezentację do 8 maja. Jutro 9–12
+i 16–18, pojutrze 14–17”. Zanim zapiszesz plan, możesz dopisać
+„raport jednak 6 maja” albo „pojutrze jednak 15–19”.
+Przy niejasnym terminie odpowiedz datą. Jeśli jest kilka terminów,
+podaj też nazwę zadania. Sprawdź, czy szkic zawiera każdą sprawę.
 Przejrzyj szkic przed zapisem. Przyciskiem Anuluj odrzucisz propozycję.
 
 Po aktualizacji odśwież otwarte karty. Po zmianie konta zaloguj się ponownie,

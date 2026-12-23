@@ -20,7 +20,7 @@ Tell **Tasky** what you need to get done in English or Polish. It can fit work a
 
 <br clear="right">
 
-Choose **Settings → Language** or **Ustawienia → Język interfejsu** for the English or Polish workspace. Tasky's conversation language is separate. For a multi-day draft, try “Help me plan project North. Tomorrow sketch the garden, the day after tomorrow draw the gate, the following day paint the sky. I’m free from 9 to 16. Breaks every 45 minutes for 10 minutes.” Review each day before saving. See [how drafts and corrections work](docs/planning-turns.md).
+Choose **Settings → Language** or **Ustawienia → Język interfejsu** to switch between English, Polish, Hindi, Romanian, Czech, Russian, German, Bulgarian, Lithuanian, Simplified Chinese, French, Spanish, Italian, Korean and Japanese. The setting belongs to this browser. The additional translations are machine-assisted drafts. Tasky's conversation language is separate. Advanced multi-day planning works in Polish and English. For a multi-day draft, try “Help me plan project North. Tomorrow sketch the garden, the day after tomorrow draw the gate, the following day paint the sky. I’m free from 9 to 16. Breaks every 45 minutes for 10 minutes.” Review each day before saving. See [how drafts and corrections work](docs/planning-turns.md).
 
 ## An evening with a deadline
 

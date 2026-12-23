@@ -8,9 +8,13 @@ The local planner is ready for supervised everyday trials on this computer. Test
 
 The local checks use fictional plans. The browser run covers a Polish mobile request longer than the old input field, a choice of dates, rejection, a corrected deadline, a recurring appointment, approval, reload and a switch between Polish and English. A separate local account check confirms that a changed preference is visible after reload and unavailable after sign-out. Android and iOS notification checks use bridge simulations.
 
+The workspace test cycles through fifteen languages, reopens the page, checks translated controls and discards a draft without changing the saved calendar. The test opens the editor at a width of 360 CSS pixels in every language. Translation tables began with local [M2M-100](https://huggingface.co/facebook/m2m100_418M) drafts for thirteen languages and hand-written corrections for common controls. The model is unnecessary at runtime. Automated checks establish key coverage and interaction behaviour. Native readers still need to review wording and meaning, particularly longer notices. Some generated replies and platform notifications have narrower language support.
+
+A separate Chromium check opened Today, Calendar, Tasks, Health, Work, Study, Finance, Shopping, Goals, Routines and Insights in each language at 1360 by 864 CSS pixels. All 165 views rendered without page errors or horizontal document overflow. The check uses an empty guest planner. It does not detect every clipped label or replace testing with long personal titles.
+
 For a quick performance check, a synthetic plan held 5,000 untimed tasks. Across twenty local runs, parsing and placing a ten-entry draft took a median of about five milliseconds. A repetitive input of over 15,000 characters also took about five milliseconds at the median. These measurements cover the planning function alone on one computer. They exclude browser rendering, storage and AI inference.
 
-The multi-day planner uses one shared daily window and estimates how much work can fit. Check the draft, especially when hours vary by day or the message mixes several deadlines. The [planning notes](planning-turns.md) describe the verification cases and implementation limits.
+The multi-day planner accepts a common daily window or separate windows by day and estimates how much work can fit. Check the draft, especially when hours vary by day or the message mixes several deadlines. The [planning notes](planning-turns.md) describe the verification cases and implementation limits.
 
 ## What to try
 

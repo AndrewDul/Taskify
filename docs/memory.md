@@ -2,6 +2,12 @@
 
 A useful test is to agree on a deadline, talk about other things, correct the deadline and ask for a plan in a new conversation. Tasky should use the correction, respect existing appointments and ask about any missing details. Clearing a chat should leave only information the user chose to keep.
 
+## Corrections within a plan
+
+The names, alternative dates and daily availability in an unfinished multi-day request stay in the open chat. An answer to a date question revises the draft. Saving creates calendar entries. Asking about a named exam after reload reads those entries. Clearing chat drops the pending question. Changing the workspace language leaves saved text alone.
+
+A short preference can be offered for review. Mixed commands, uncertain statements or temporary likes are poor evidence of a lasting preference. The preference shortcut skips these cases. The regression cases in `test/agenda.test.mjs` also distinguish time spent from money spent.
+
 ## Preferences across conversations
 
 Each approved like or dislike has its own subject. Changing one keeps unrelated preferences available. The original wording is shown for review. A unique Polish noun ending can suggest a match for negation. Check the proposed replacement before accepting. With history enabled the previous wording has a start and end date when known. Forgetting that subject also removes its historical versions. After ninety days a dated opinion needs confirmation.

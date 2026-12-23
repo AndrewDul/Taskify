@@ -74,7 +74,7 @@ Sign in and enable cloud AI in Settings to use the provider. Requests can includ
 
 ## Builds and verification
 
-The browser loads React separately so the server can cache unchanged hashed files across builds. It serves gzip when the browser accepts it. HTML and account responses stay outside the compressed cache. The standalone build inlines both modules into one script for offline and mobile use. Shared validation uses the functional Zod Mini interface.
+The browser loads React separately so the server can cache unchanged hashed files across builds. It serves gzip when the browser accepts it. HTML and account responses stay outside the compressed cache. The standalone build inlines the application, React and three translation bundles into one script for offline and mobile use. Shared validation uses the functional Zod Mini interface.
 
 The service worker caches the browser shell. A reload without the server shows the session recovery message, preventing accidental access to another workspace. The standalone file can start offline.
 
@@ -126,4 +126,4 @@ The daily invitation in the briefing and bell opens an optional check-in. Only a
 
 “Spóźnię się 30 minut” and “Reschedule my day” offer new times for eligible one-off tasks and study entries due today. Fixed events, recurring entries and private reminders stay in place. The draft shows conflicts and allows edits before approval. Changing the underlying plan invalidates a pending draft.
 
-Language selection guides speech input and breaks ties in command detection. Local vocabulary covers greetings, day and week views, basic dated entries, check-ins and confirmation. English and Polish have wider planning, workspace and finance commands. Free-form replies depend on the optional model and its language support. The general app interface is mostly English. Dates follow the device calendar and budget amounts use GBP.
+Language selection guides speech input and breaks ties in command detection. Local vocabulary covers greetings, day and week views, basic dated entries, check-ins and confirmation. English and Polish have wider planning, workspace and finance commands. Free-form replies depend on the optional model and its language support. The browser chooses an initial workspace language from the device locale. A saved selection overrides that choice. The English keys and fourteen translation tables in `src/locales` are bundled locally. User text, internal enum values and currency remain unchanged. Budget amounts use GBP.

@@ -4,8 +4,8 @@ The browser planner is available as a local preview. These are planned checks an
 
 ## Next
 
-- **Complex requests.** Test independent descriptions with several deadlines, different opening hours each day and tasks stated before their dates. Keep checking that no clause disappears from a draft.
-- **Localisation.** Extend the Polish and English workspace catalogue to more languages with native review. Test regional dates, text expansion and right-to-left navigation separately from voice commands.
+- **Complex requests.** Extend the daily availability tests with dates before task names, recurring exclusions and mixed fixed and flexible appointments. Keep checking that no clause disappears from a draft.
+- **Localisation.** Review the thirteen machine-assisted catalogues with native speakers, especially permission prompts and reminders. Test regional dates, text expansion and right-to-left navigation separately from voice commands.
 
 - **Local assistant.** Expand Polish inflection coverage beyond the current examples. Test overnight interruptions and longer absences. Measure cold starts on lower-memory computers. See the [local readiness review](docs/local-readiness.md).
 

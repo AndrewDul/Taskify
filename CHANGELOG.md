@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Independent deadlines and translated workspaces
+
+- Tasky can ask which date belongs to a particular deadline, adjust one day’s hours and explain the order of preparation. Explicitly blocked hours trigger a clarification.
+- A question about time spent is less likely to trigger a budget response. Contradictory or temporary preferences do not become lasting notes through the preference shortcut.
+- Added thirteen interface languages, including Simplified Chinese, alongside English and Polish. The welcome screen, browser title, form controls and common notices use local catalogues. Native review is pending.
+- Browser checks cover approval, reload, named deadline recall, language switching and discarding translated edits.
+
 ### Planning several days in one conversation
 
 - Separate purchases from time estimates and calendar dates. Recognise several days of work, study, deadlines and breaks in a single Polish or English request.
