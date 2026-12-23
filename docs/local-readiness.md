@@ -4,6 +4,12 @@
 
 The local planner is ready for supervised everyday trials on this computer. Test accounts and fictional data cover the planner, local AI and account storage. A person still reviews every proposed change to the calendar or remembered preferences. A hosted release and unattended reminders require further checks.
 
+## Conversation checks
+
+Run `node --test test/repair-turns.test.mjs` for independent draft questions, spelling changes, similarly named groups, definitions and overdue work. The synthetic year repeats a move, completion and definition update daily, periodically serialising and reloading the plan. It simulates state changes and does not measure a year of uptime. The test design draws on [RADDLE](https://aclanthology.org/2021.acl-long.341/) by varying language, names, spelling and interruptions. These checks do not establish a general accuracy score.
+
+The browser suite includes `scripts/check-companion.mjs`. It verifies touch minimisation, a scrollable conversation, cancellation, switching topics, a calendar edit, a group move and project recall. An additional local layout check used all fifteen interface languages at widths of 320, 390, 768, 1100 and 1366 CSS pixels. It measured separation of the calendar, composer and avatar. Physical keyboards, screen readers and native wording still need review.
+
 ## Multi-day requests and language checks
 
 The local checks use fictional plans. The browser run covers a Polish mobile request longer than the old input field, a choice of dates, rejection, a corrected deadline, a recurring appointment, approval, reload and a switch between Polish and English. A separate local account check confirms that a changed preference is visible after reload and unavailable after sign-out. Android and iOS notification checks use bridge simulations.

@@ -4,12 +4,12 @@ The browser planner is available as a local preview. These are planned checks an
 
 ## Next
 
-- **Complex requests.** Extend the daily availability tests with dates before task names, recurring exclusions and mixed fixed and flexible appointments. Keep checking that no clause disappears from a draft.
+- **Complex requests.** Test switching between several partially completed plans and returning to a particular draft. Add dates before task names, recurring exclusions and mixed fixed and flexible appointments. Check coverage of every clause in the draft.
 - **Localisation.** Review the thirteen machine-assisted catalogues with native speakers, especially permission prompts and reminders. Test regional dates, text expansion and right-to-left navigation separately from voice commands.
 
 - **Local assistant.** Expand Polish inflection coverage beyond the current examples. Test overnight interruptions and longer absences. Measure cold starts on lower-memory computers. See the [local readiness review](docs/local-readiness.md).
 
-- **Planning suggestions.** Let users explain why they postponed a task. Check the usefulness of optional timing preferences over several weeks, including simultaneous offers on two devices.
+- **Planning suggestions.** Extend the overdue work planner to accept different windows for each day, plus alternative arrangements if the first ordering fails. Let users explain why they postponed a task. Check the usefulness of optional timing preferences over several weeks, including simultaneous offers on two devices.
 - **Memory quality.** Extend the synthetic conversation audit with independent examples of indirect corrections, multiple preferences in one sentence and additional languages. Check the review interval against user feedback.
 - **Reliability.** Investigate intermittent provider errors using fictional conversations. Keep a failed proposal out of the calendar and give the user a clear way to continue.
 

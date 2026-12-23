@@ -12,6 +12,15 @@ Przy niejasnym terminie odpowiedz datą. Jeśli jest kilka terminów,
 podaj też nazwę zadania. Sprawdź, czy szkic zawiera każdą sprawę.
 Przejrzyj szkic przed zapisem. Przyciskiem Anuluj odrzucisz propozycję.
 
+Powiedz „otwórz kalendarz”. Wpisz „dodaj zadanie jutro o 12” i dopisz
+tytuł, kiedy Tasky zapyta. Po zatwierdzeniu zobaczysz dzień z nowym wpisem.
+Kliknij misia, aby zwinąć lub rozwinąć rozmowę. Przewijaj tekst nad nim,
+żeby wrócić do wcześniejszych odpowiedzi. „Otwórz czat” przywraca pełny widok.
+
+Jeżeli czekasz z decyzją, napisz „pokaż szkic”. „Odpuść szkic” anuluje
+bieżącą propozycję. Spróbuj też „przeplanuj zaległe zadania od jutra
+na 3 dni 9–17”. Sprawdź daty i zatwierdź, jeśli plan Ci odpowiada.
+
 Po aktualizacji odśwież otwarte karty. Po zmianie konta zaloguj się ponownie,
 jeśli aplikacja o to poprosi. Sprawdź ustawienia powiadomień i zgody na AI.
 Przy konflikcie zapisu możesz zachować edycję lub pobrać propozycję przed
@@ -86,8 +95,8 @@ przed zmianą włączysz historię pamięci.
    Przeglądarka zapamięta Twój wybór. Today pokazuje plan dnia.
    Dotknij pola tekstowego, żeby wrócić do rozmowy.
    W Memory możesz zmienić lub usunąć zatwierdzone ustalenia. Clear chat
-   czyści widoczne wiadomości i zostawia zapisane dane. Niepotwierdzony
-   szkic pozostaje w tej karcie do odrzucenia lub zamknięcia karty.
+   usuwa wiadomości, niezatwierdzony szkic i pytania o brakujące dane.
+   Zapisane zadania i zatwierdzone notatki pozostają w planerze.
    Opcję Planning patterns włączysz w Memory. Tasky zlicza przesunięcia
    i zapamiętuje porę odhaczenia jednorazowych zadań i sesji nauki.
    Czas wykonania wpiszesz w Actual minutes po ukończeniu zadania.

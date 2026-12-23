@@ -4,6 +4,12 @@ The [multi-day planner](planning-turns.md) runs before short commands in the bro
 
 Taskify has three parts. React renders the planner, a shared TypeScript library interprets requests and checks schedules, and a Node.js server manages local accounts. The browser can also run the standalone build without the account server.
 
+## Companion and conversation state
+
+A command can open a page, group or supported information panel with the same mounted Assistant. The compact view hides the user's own lines, retains the composer and renders replies with a scrollable fade. Minimising it keeps the draft. Forms for editing data and consent questions still require an explicit decision. The normal Tasky view keeps the existing chat layout.
+
+The dispatcher checks interruptions, previews and cancellation before passing text to an unfinished request. A topic switch clears its waiting state before processing the new request. Explicit navigation can preserve an open draft. Definitions and catch-up proposals use the same validation and approval path as other local proposals. These are local rules informed by [conversation repair patterns](https://learning.rasa.com/rasa-pro/deviations-from-happypath/). The application does not depend on Rasa.
+
 ## From a request to a saved plan
 
 1. The [conversation view](../src/assistant.tsx) checks whether the user is answering a question or editing a draft. Local commands cover common tasks in English and Polish.

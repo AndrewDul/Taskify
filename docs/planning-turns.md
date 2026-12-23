@@ -13,6 +13,12 @@ The parser in `shared/planning-turn.ts` uses day boundaries, task descriptions, 
 - The scheduler places intervals in order, following the non-overlap principle in [Google's scheduling guide](https://developers.google.com/optimization/scheduling/job_shop). It uses the first available gap. It does not optimise every possible order. If necessary, it tries shorter sessions and explains the adjustment. A schedule that still cannot fit needs a correction.
 - Confirmed calendar entries are the source of truth for assessment dates. Changes require approval. The browser tests check refusal, reload, conflict avoidance and the absence of AI requests on this path.
 
+## Day lists and unfinished work
+
+A list such as “Plan tomorrow 9–15 drawing, phone call, shopping” preserves separate activities, including repeated ones. Without hours Tasky asks for availability. The list allows up to forty entries. Durations can be estimates. A named exam is optional. Ask for a draft preview while choosing between dates. A preview does not confirm either date.
+
+“Reschedule overdue tasks from tomorrow over 3 days 9–17” uses the same window each day for up to fourteen days. Without hours it tries 09:00–21:00. The catch-up route considers up to eighty open one-off tasks and study sessions. It looks at saved project and goal links, orders prerequisites first and uses free gaps. Fixed commitments, private entries, journey buffers and rest can make a move impossible. The whole proposal is withheld if a task cannot fit. The heuristic can miss a different feasible ordering. The [scheduling constraints](https://developers.google.com/optimization/scheduling/job_shop) are implemented locally.
+
 ## Limits and repeatable checks
 
 The original planner supports one shared availability window, one assessment and an optional study period through Sunday. The additional route in `shared/agenda.ts` accepts separately named deadlines and one or more availability windows per day. For example, try “Plan essay for 2 hours by 12 May, maps by 16 May. Tomorrow 9–12 and 15–17, Friday 16–19.” To correct an open draft, try “maps actually 18 May” or “Friday 14–18”.

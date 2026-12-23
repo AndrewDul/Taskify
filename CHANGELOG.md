@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Staying in the conversation
+
+- Keep a multi-day draft while inspecting it, ask for waking hours for a daily list and discard pending questions when clearing chat.
+- Keep the input and scrollable replies beside command-opened pages. Select Tasky to minimise the conversation. Saving a task in the calendar selects its day.
+- Repair common typing errors in commands and suggest a single close group name for review. A clear Polish or English command sets the language even when the title resembles a foreign word.
+- Reschedule missed one-off tasks across several days. Read linked project dates from current entries and review a personal definition before storing it.
+
 ### Independent deadlines and translated workspaces
 
 - Tasky can ask which date belongs to a particular deadline, adjust one day’s hours and explain the order of preparation. Explicitly blocked hours trigger a clarification.

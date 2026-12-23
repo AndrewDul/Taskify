@@ -8,6 +8,12 @@ The names, alternative dates and daily availability in an unfinished multi-day r
 
 A short preference can be offered for review. Mixed commands, uncertain statements or temporary likes are poor evidence of a lasting preference. The preference shortcut skips these cases. The regression cases in `test/agenda.test.mjs` also distinguish time spent from money spent.
 
+## Personal meanings and project links
+
+For a term without a confirmed meaning, ask “What does glint mean?” and then say “Glint means a first sketch”. The draft is a personal note. Approval uses the existing guest or signed-in plan store. A later definition with the same normalised term replaces the old one after review. Use Memory to forget the note. A glossary entry records what the user said and does not train the model or verify a public fact.
+
+“Show project Atlas” looks up exact project or linked goal names. The assistant follows saved task IDs, shows current dates and completion marks and excludes private tasks. This only works where the plan contains explicit links. It does not infer a project just from similar words in a title.
+
 ## Preferences across conversations
 
 Each approved like or dislike has its own subject. Changing one keeps unrelated preferences available. The original wording is shown for review. A unique Polish noun ending can suggest a match for negation. Check the proposed replacement before accepting. With history enabled the previous wording has a start and end date when known. Forgetting that subject also removes its historical versions. After ninety days a dated opinion needs confirmation.
@@ -95,7 +101,7 @@ Project progress and the recent tasks shortcut refer to task identifiers. Removi
 
 Try “Termin projektu Latarnia to 2027-06-09.” followed by “Zapamiętaj ustalenia o projekcie Latarnia”. Review the candidate, approve, clear chat and ask “Co ustaliliśmy o projekcie Latarnia?”. English commands include “Remember decisions about project Lighthouse” and “What did we agree about project Lighthouse?”. A named lookup uses local rules. An unknown topic returns no saved decisions.
 
-The chat displays up to 59 messages and keeps up to 24 earlier user statements with planning cues in the tab. Clear chat drops both. A pending draft can still be reviewed separately. A decision note uses the user's own short statements containing the named topic. It skips questions, private turns and common relative dates. The new note replaces the previous note for that topic only after approval. Review the preview carefully, especially for multiple deadlines or ambiguous dates. Edit or delete the result in Memory. Clear the current chat as well to remove any mentions from temporary context.
+The chat displays up to 59 messages and keeps up to 24 earlier user statements with planning cues in the tab. Clear chat drops both. Clearing also drops unconfirmed drafts, pending dates, missing titles and incomplete reminder questions. Minimising the companion keeps the conversation in the tab. A decision note uses the user's own short statements containing the named topic. It skips questions, private turns and common relative dates. The new note replaces the previous note for that topic only after approval. Review the preview carefully, especially for multiple deadlines or ambiguous dates. Edit or delete the result in Memory. Clear the current chat as well to remove any mentions from temporary context.
 
 The browser, local model server and cloud client use a common context builder. Short exchanges stay together. Longer ones retain the last four lines and up to six earlier lines ranked for relevance within a 1,850-character history budget. Token counts depend on the model. The planner selects up to five notes and four active projects. The calendar starts with ten entries and expands for busy days up to sixty. It favours timed appointments on the requested date and marks an incomplete selection. The final overlap check uses the full plan, including private appointments, before presenting a task proposal.
 

@@ -22,6 +22,12 @@ Tell **Tasky** what you need to get done in English or Polish. It can fit work a
 
 Choose **Settings → Language** or **Ustawienia → Język interfejsu** to switch between English, Polish, Hindi, Romanian, Czech, Russian, German, Bulgarian, Lithuanian, Simplified Chinese, French, Spanish, Italian, Korean and Japanese. The setting belongs to this browser. The additional translations are machine-assisted drafts. Tasky's conversation language is separate. Advanced multi-day planning works in Polish and English. For a multi-day draft, try “Help me plan project North. Tomorrow sketch the garden, the day after tomorrow draw the gate, the following day paint the sky. I’m free from 9 to 16. Breaks every 45 minutes for 10 minutes.” Review each day before saving. See [how drafts and corrections work](docs/planning-turns.md).
 
+## Keep the calendar in view
+
+Tell Tasky “Open calendar” and then “Add a task tomorrow at 12”. Supply a title and review the proposal. The calendar changes after approval. Select the bear to hide or restore the input. Scroll the replies above the bear or say “Open chat” to revisit the full exchange.
+
+Try “Reschedule overdue tasks from tomorrow over 3 days 9–17”. Tasky checks time windows, project dates and dependencies before proposing a change. See [how to check the result](docs/planning-turns.md).
+
 ## An evening with a deadline
 
 You have a team meeting from 18:00 to 19:00 and a report to finish. You want a short break before and after the meeting.
