@@ -1,0 +1,20 @@
+# Reviewing a multi-day draft
+
+## What happens to a request
+
+The browser accepts up to 16,000 characters. Oversized messages stay in the input for editing. The local multi-day route runs before the short command handlers. It needs recognisable days and planning cues. It handles Polish and English, including common omissions of Polish accents. The server limit for model prompts remains 900 characters. An unmatched long request prompts a clarification.
+
+The parser in `shared/planning-turn.ts` uses day boundaries, task descriptions, time windows, breaks and assessment dates. It corrects common editing mistakes in control words and keeps names from the original text. It uses ideas from [split parsing for multi-intent detection](https://aclanthology.org/2023.acl-industry.64/) and [incremental dialogue state tracking](https://aclanthology.org/2021.tacl-1.34/). Taskify implements these ideas with local rules. Neither research model is bundled.
+
+## Decisions and checks
+
+- Two plausible assessment dates produce a choice. A clear correction overrides the earlier date. A follow-up date or new availability rebuilds the draft in the open conversation.
+- The scheduler groups short list entries, estimates one block per group and splits explicit durations into sessions. The time window can extend through midnight. It considers existing commitments, travel, rest and the current energy check-in. Gaps remain free in the calendar. They can be filled later by other changes.
+- The scheduler places intervals in order, following the non-overlap principle in [Google's scheduling guide](https://developers.google.com/optimization/scheduling/job_shop). It uses the first available gap. It does not optimise every possible order. If necessary, it tries shorter sessions and explains the adjustment. A schedule that still cannot fit needs a correction.
+- Confirmed calendar entries are the source of truth for assessment dates. Changes require approval. The browser tests check refusal, reload, conflict avoidance and the absence of AI requests on this path.
+
+## Limits and repeatable checks
+
+This route supports one shared availability window, one assessment and an optional study period through Sunday. Separate fixed appointments, conflicting availability by day, multiple independent deadlines and unusual word order may need more turns. It can propose up to 80 work blocks in a two-month horizon. A draft estimates effort and should be reviewed for completeness.
+
+Run `node --test test/planning-turn.test.mjs test/opinions.test.mjs` for the synthetic cases. The hundred variations combine two language templates with spelling, time and calendar changes. They do not measure accuracy on unseen conversations. Run `npm run build` and `npm run test:browser` for the mobile draft, language switching, offline file and account checks. `node scripts/audit-layout.mjs` measures the English layout across seven viewport sizes. The Polish workspace check covers mobile drafts and desktop navigation.

@@ -1,5 +1,11 @@
 TASKIFY   /   Wersja lokalna na Windows
 
+Wybierz Ustawienia → Język interfejsu, aby zmienić polski na angielski
+lub odwrotnie. Język rozmowy ustawisz oddzielnie w menu Tasky’ego.
+Przy planowaniu kilku dni podaj dni, zadania, dostępne godziny i przerwy.
+Jeśli Tasky zapyta o termin, wystarczy odpowiedzieć samą datą.
+Przejrzyj szkic przed zapisem. Przyciskiem Anuluj odrzucisz propozycję.
+
 Po aktualizacji odśwież otwarte karty. Po zmianie konta zaloguj się ponownie,
 jeśli aplikacja o to poprosi. Sprawdź ustawienia powiadomień i zgody na AI.
 Przy konflikcie zapisu możesz zachować edycję lub pobrać propozycję przed

@@ -4,6 +4,14 @@
 
 The local planner is ready for supervised everyday trials on this computer. Test accounts and fictional data cover the planner, local AI and account storage. A person still reviews every proposed change to the calendar or remembered preferences. A hosted release and unattended reminders require further checks.
 
+## Multi-day requests and language checks
+
+The local checks use fictional plans. The browser run covers a Polish mobile request longer than the old input field, a choice of dates, rejection, a corrected deadline, a recurring appointment, approval, reload and a switch between Polish and English. A separate local account check confirms that a changed preference is visible after reload and unavailable after sign-out. Android and iOS notification checks use bridge simulations.
+
+For a quick performance check, a synthetic plan held 5,000 untimed tasks. Across twenty local runs, parsing and placing a ten-entry draft took a median of about five milliseconds. A repetitive input of over 15,000 characters also took about five milliseconds at the median. These measurements cover the planning function alone on one computer. They exclude browser rendering, storage and AI inference.
+
+The multi-day planner uses one shared daily window and estimates how much work can fit. Check the draft, especially when hours vary by day or the message mixes several deadlines. The [planning notes](planning-turns.md) describe the verification cases and implementation limits.
+
 ## What to try
 
 - Open the local server in a browser. Select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. Check for the model name next to Tasky. The Windows installation can start its verified portable runtime when the loopback service is absent. Other installations need a supported local model. See [model selection and consent](local-assistant.md). The repository contains neither the runtime nor the model weights.

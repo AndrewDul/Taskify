@@ -2,6 +2,12 @@
 
 A useful test is to agree on a deadline, talk about other things, correct the deadline and ask for a plan in a new conversation. Tasky should use the correction, respect existing appointments and ask about any missing details. Clearing a chat should leave only information the user chose to keep.
 
+## Preferences across conversations
+
+Each approved like or dislike has its own subject. Changing one keeps unrelated preferences available. The original wording is shown for review. A unique Polish noun ending can suggest a match for negation. Check the proposed replacement before accepting. With history enabled the previous wording has a start and end date when known. Forgetting that subject also removes its historical versions. After ninety days a dated opinion needs confirmation.
+
+The open planning question only lives in the current conversation. Approval stores the resulting entries in the guest plan or the signed-in account. An assessment lookup reads the current non-private calendar entries. Moving or deleting a matching entry changes the next answer. See [multi-day drafts](planning-turns.md).
+
 ## Finding notes in larger plans
 
 Active notes, the keyword index and the timeline have separate snapshots. They are held in weak maps keyed by the plan object and remain local to the process. They are rebuilt as needed after loading a different plan. The active list also checks the current day and confirmation dates, so a fact can expire without a new save. A change to a project title, an open topic or a note invalidates the keyword list. Editing an archived entry invalidates the timeline.

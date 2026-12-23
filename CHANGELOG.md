@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Planning several days in one conversation
+
+- Separate purchases from time estimates and calendar dates. Recognise several days of work, study, deadlines and breaks in a single Polish or English request.
+- Ask about competing dates, rebuild a draft around existing commitments and suggest shorter sessions if the original blocks do not fit.
+- Review changes to personal likes and dislikes, recall confirmed preferences after a restart and check assessments against the current calendar.
+- Choose a Polish or English workspace independently of the conversation language. Preserve stored group names and option values.
+
 ### Everyday conversation and large plans
 
 - Clarify an ambiguous relative, recognise common Polish interest forms and follow a change of language or subject. Repair selected typos in commands and questions while preserving the original message.

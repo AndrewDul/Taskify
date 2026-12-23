@@ -1,5 +1,7 @@
 # How Taskify works
 
+The [multi-day planner](planning-turns.md) runs before short commands in the browser. Its working state is kept in the current chat. Confirmed entries use the existing save, validation and conflict checks. The workspace language in `src/i18n.ts` is a browser preference. Translated option labels retain the same stored values, so the account and guest plan formats are unchanged.
+
 Taskify has three parts. React renders the planner, a shared TypeScript library interprets requests and checks schedules, and a Node.js server manages local accounts. The browser can also run the standalone build without the account server.
 
 ## From a request to a saved plan
