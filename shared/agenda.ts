@@ -68,7 +68,7 @@ function readDays(raw:string,today:string,pl:boolean){
   const text=trim(parts.join(' ')).replace(/\s+/g,' ')
   const left=clean(text)
   if(/^(?:mam (?:czas|wolne)|wolne|bez pracy|odpoczywam|nic|nie moge|nie mam czasu|day off|off|unavailable|busy|free|i.m free|available|only|tylko)?(?:[ ,]*(?:i|a|and|but|oraz|ale))?$/.test(left)){
-   if(!intervals.length&&/wolne|odpoczywam|nic|nie moge|nie mam czasu|day off|off|unavailable|busy|bez pracy/.test(left))windows[date]=[]
+   if(!intervals.length&&/odpoczywam|nic|nie moge|nie mam czasu|day off|off|unavailable|busy|bez pracy/.test(left))windows[date]=[]
    continue
   }
   const groups=parts.map(part=>part.replace(/\b(?:wolne mam|mam czas|jestem dost[eę]pn[ay]|i am free|i'm available|availability|i have time)\b/gi,' ')
@@ -125,7 +125,7 @@ function readDeadlines(raw:string,today:string,pl:boolean){
   const token=s.slice(start,m.index)
   const head=token.search(event)
   if(head>0&&token.slice(0,head).match(marker))start+=head
-  const lead=s.slice(start,m.index).match(/^(?:[\s,:-]|(?:zaplanuj(?: mi)?|prosze|rozplanuj|pomoz mi|mam|musze|chce|i have|please|schedule|plan|help me plan|i need|my|i|oraz|a|an|the|and|plus|also)\b\s*)+/)
+  const lead=s.slice(start,m.index).match(/^(?:[\s,:-]|(?:zaplanuj(?: mi)?|prosze|rozplanuj|pomoz mi(?: zaplanowac)?|mam|musze|chce|i have|please|schedule|plan|help me plan|i need|my|i|oraz|a|an|the|and|plus|also)\b\s*)+/)
   start+=lead?.[0].length||0
   const label=trim(slice(start,m.index)).replace(/(?:^|\s+)(?:do|na|by|due|due on|on|is|is on|jest|mam|termin|deadline)$/i,'').trim()
   const info=describe(label||((i===0||previous)&&dates.length===1?(pl?'Zaliczenie':'Assessment'):''),today,pl)
@@ -236,10 +236,13 @@ function update(a:Agenda,raw:string,p:Plan,now:Date,pulse?:Pulse):Result|undefin
  if(sensitiveText(raw)||/^(?:anuluj|cancel|nie|no|stop|nowy temat|new topic)[.!? ]*$/.test(s))return
  const date=s.match(calendarDate)?.[0]
  const pending=a.deadlines.filter(d=>d.dates.length>1||!d.dates[0]||d.dates[0]<today)
+ if(date&&(/\b(?:zapamietaj|przypomnij|wydalem|kupilem|remember|remind|bought|paid|spent)\b/.test(s)||s.endsWith('?')||s.match(calendarDate)!.length>1))
+  return clarify(a,t('Czy chcesz zmienić termin w szkicu? Podaj jego nazwę i jedną datę.','Do you want to change a deadline in this draft? Give its name and one date.'))
  if(date||/^\d\d?[.!]?$/.test(s)){
   const words=new Set(s.split(/\W+/))
   const named=a.deadlines.filter(d=>clean(d.name).split(/\W+/).some(word=>word.length>=3&&words.has(word)&&(!event.test(word)||words.has(clean(d.name)))))
-  const target=named.length===1?named[0]:!named.length&&pending.length===1?pending[0]:a.deadlines.length===1?a.deadlines[0]:undefined
+  const bare=date&&/^(?:(?:to|na|jednak|actually|zmien|przesun|move|change|poprawka|instead)\s+)*$/.test(s.slice(0,s.indexOf(date)).trimStart())
+  const target=named.length===1?named[0]:!named.length&&(!date||bare)?(pending.length===1?pending[0]:a.deadlines.length===1?a.deadlines[0]:undefined):undefined
   if(!target)return clarify(a,t('Który termin zmienić? ','Which deadline should I change? ')+a.deadlines.map(d=>d.name).join(', '))
   const choices=target.dates.filter(d=>d&&+d.slice(-2)===parseInt(s))
   const value=date?cleanDate(date,today):choices.length===1?choices[0]:''
@@ -248,7 +251,7 @@ function update(a:Agenda,raw:string,p:Plan,now:Date,pulse?:Pulse):Result|undefin
   if(time?.time==='')return clarify(a,t('Sprawdź godzinę.','Please check the time.'))
   return build({...a,deadlines:a.deadlines.map(d=>d===target?{...d,dates:[value],time:time?.time??d.time}:d)},p,now,pulse)
  }
- if(ranges(s).length){
+ if(ranges(s).length||s.match(marker)&&/\b(?:odpoczywam|day off|unavailable|nie mam czasu)\b/.test(s)){
   const days=readDays(raw,today,pl)
   if(!days.windows||!Object.keys(days.windows).length)return clarify(a,t('Którego dnia dotyczą te godziny?','Which day are these hours for?'))
   const windows={...a.windows}
@@ -256,7 +259,7 @@ function update(a:Agenda,raw:string,p:Plan,now:Date,pulse?:Pulse):Result|undefin
   return build({...a,windows},p,now,pulse)
  }
  if(pause.test(s)&&/\d/.test(s))return build({...a,...rhythm(s)},p,now,pulse)
- if(/^(?:dlaczego|czemu|why)/.test(s))return clarify(a,t('Najpierw rezerwuję zadania na konkretne dni. Resztę układam przed najbliższymi terminami, z czasem na przerwy.','I reserve dated tasks first, then fit preparation before the earliest deadlines, leaving time for breaks.'))
+
 }
 
 export function agendaTurn(raw:string,p:Plan,now:Date,pulse?:Pulse,previous?:Agenda):Result|undefined{
@@ -265,8 +268,13 @@ export function agendaTurn(raw:string,p:Plan,now:Date,pulse?:Pulse,previous?:Age
  const dates=s.match(calendarDate)||[]
  const count=ranges(s).length
  const days=s.match(marker)||[]
- const multi=count>=2&&days.length>=1||dates.length>1&&event.test(s)&&!join.test(trim(s.split(calendarDate)[1]))||
-  dates.length>1&&/\b(?:do|by|due)\b/.test(s)&&count>0&&!join.test(trim(s.split(calendarDate)[1]))
+ const distinct=dates.length>1&&s.split(calendarDate).slice(1,-1).some(segment=>!join.test(trim(segment)))
+ const multi=count>=2&&days.length>=1||distinct&&(event.test(s)||/\b(?:do|by|due)\b/.test(s))
+ if(previous&&/^((a )?dlaczego|czemu|why)\b/.test(s)){
+  const plan=build(previous,p,now,pulse)
+  const reason=previous.pl?'Najpierw rezerwuję zadania na konkretne dni. Resztę układam przed najbliższymi terminami, z czasem na przerwy.':'I reserve dated tasks first, then fit preparation before the earliest deadlines, leaving time for breaks.'
+  return {...plan,text:reason+'\n'+plan.text}
+ }
  if(previous&&raw.length<240&&(!multi||!command.test(s)||!dates.length&&!/\b(?:zaplanuj|plan|schedule)\b/.test(s)))return update(previous,raw,p,now,pulse)
  if(!multi||!command.test(s)&&!event.test(s))return
  const pl=/\b(?:od|jutro|pojutrze|mam|zaplanuj|chce|musze|rozplanuj|uloz|pomoz|egzamin\w*|termin\w*|przerw\w*)\b/.test(s)

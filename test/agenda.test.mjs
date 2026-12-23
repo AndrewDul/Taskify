@@ -8,6 +8,30 @@ import {talk,approve} from '../shared/tasky.ts'
 const now=new Date('2026-12-22T12:00')
 const ask=(s,old,p=empty())=>planningTurn(s,p,now,undefined,old?.pending,old?.agenda)
 const mixed='Zaplanuj egzamin z optyki 3 stycznia albo 5 stycznia i egzamin z algebry 7 stycznia. Jutro 9-13, pojutrze 15-21.'
+test('separate deliverables can precede availability, explanations and a day off',()=>{
+ const a=ask('Zaplanuj raport do 3 stycznia, prezentację do 5 stycznia')
+ assert.match(a.text,/godzinach/)
+ const b=ask('jutro 9-12, pojutrze 15-21',a)
+ const c=ask('dlaczego?',b)
+ assert.deepEqual(c.change.items.map(i=>i.date),b.change.items.map(i=>i.date))
+ const d=ask('jutro odpoczywam',c)
+ assert.deepEqual(d.change.items.map(i=>i.date),['2026-12-24','2026-12-24','2027-01-03','2027-01-05'])
+ assert.ok(!ask('zapamiętaj urodziny 3 stycznia',b)?.change)
+})
+test('blocked hours are never proposed as free time',()=>{
+ for(const line of ['Pomóż mi zaplanować finał do 6 stycznia i raport do 10 stycznia. Jutro nie mogę od 9 do 13, pojutrze od 14 do 18.',
+  'Plan a report by 3 January and slides by 8 January. Tomorrow I am busy 9-13, Friday 15-17.']){
+  const a=ask(line)
+  assert.match(a.text,/wolne przedziały|free times/)
+  assert.ok(!a.change)
+ }
+})
+test('a choice between dates does not swallow the next submission',()=>{
+ const a=ask('Zaplanuj egzamin z chemii 3 stycznia a nie 5 stycznia, raport do 12 stycznia. Jutro 9-15.')
+ assert.ok(!a.change)
+ const b=ask('5',a)
+ assert.deepEqual(b.change.items.slice(-2).map(i=>i.date),['2027-01-05','2027-01-12'])
+})
 test('ambiguity and later corrections apply only to the right deadline',()=>{
  const a=ask(mixed)
  assert.deepEqual(a.choices,['2027-01-03','2027-01-05'])

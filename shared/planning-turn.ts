@@ -179,6 +179,11 @@ export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previ
   return {pl,text:pl?'Mogę rozłożyć kilka spraw na dni, znaleźć czas na naukę i odpoczynek, przypomnieć o ważnych rzeczach albo sprawdzić budżet. Opowiedz, co masz na głowie. Przed zapisem pokażę Ci propozycję.':'I can fit tasks around your day, make time for study and breaks, set reminders or review your budget. What’s on your mind? I’ll show you a draft before saving.'}
  }
  if(input.length>chatLimit)return
+ // Never interpret a blocked interval as availability, even during a correction.
+ if(hours.test(s)&&/\b(?:nie moge|nie mam czasu|nie jestem (?:woln[ay]|dostepn[ay])|(?:jestem |mam )?zajet[aye]|z wyjatkiem|oprocz|unavailable|busy|not free|not available|can['’]?t|cannot|except)\b/.test(s)){
+  const pl=agenda?.pl??previous?.pl??/\b(?:nie|zajet[aye]|oprocz|wyjatkiem|jutro|pojutrze)\b/.test(s)
+  return {pl,agenda,pending:previous,text:pl?'Widzę też zajęte godziny. Podaj proszę tylko wolne przedziały przy każdym dniu.':'I see some blocked hours. Please list only the free times for each day.'}
+ }
  const advanced=agendaTurn(input,p,now,pulse,agenda)
  if(advanced)return advanced
  if(previous&&input.length<140){
