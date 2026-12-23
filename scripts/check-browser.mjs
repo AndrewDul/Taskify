@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {chromium} from 'playwright-core'
+import {checkChatControls,checkAccountChat} from './check-chat-controls.mjs'
 import {checkDayCommands} from './check-day-commands.mjs'
 import {checkDayStory} from './check-day-story.mjs'
 import {checkInterpretation} from './check-interpretation.mjs'
@@ -180,6 +181,8 @@ try{
  await button(chat,'Close menu').click()
  assert.equal(await chat.evaluate(()=>document.documentElement.scrollWidth),320)
  console.log('Reduced motion, settings and narrow navigation passed')
+ await checkChatControls(browser,url,errors)
+ await checkChatControls(browser,url,errors,true)
  await checkDayCommands(browser,url,errors)
  await checkDayStory(browser,url,errors)
  await checkInterpretation(browser,url,errors)
@@ -199,6 +202,7 @@ try{
  await checkPolish(browser,url,errors)
  await checkBundle(browser,url,errors)
  await checkReminders(browser,url,errors)
+ await checkAccountChat(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{
  smtp.close()

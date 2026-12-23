@@ -9,7 +9,7 @@ export function dayClauses(text:string){
   .replace(/(\S)(?<!\b(?:o|od|do))\s+(?=(?:o |od )?\d{1,2}(?::\d\d)? (?:mam |zaczynam |na uczelni|w pracy|w szkole|wyk[lł]ad|zaj[eę]cia|spotkanie|trening|pobudka)\b)/giu,'$1, ')
   .replace(/(\S)\s+(?=(?:jad[eę] (?:na|do) |dojazd (?:na|do|zajmuje|trwa) |do \d{1,2}(?::\d\d)? mam ))/giu,'$1, ')
   .replace(/((?:powr[oó]t|wracam|wr[oó]ci[cć]|wr[oó]c[eę]) do domu)\s+(?=(?:zje[sś][cć] |jem |obiad|kolacj|[sś]niadanie))/giu,'$1, ')
-  .split(/\s*[,;]\s*|\s+(?:(?:a |i )?(?:p[oó][zź]niej|potem|nast[eę]pnie|znowu|na koniec)|oraz|i (?=nauk|sesj|praca|spotkanie|id[eę] spa|i[sś][cć] spa))\s*/iu)
+  .split(/\s*[,;]\s*|\s+(?:(?:a |i )?(?:p[oó][zź]niej|potem|nast[eę]pnie|znowu|na koniec)|oraz|i (?=nauk|sesj|praca|spotkanie|spa[cć](?= |$)|id[eę] spa|i[sś][cć] spa))\s*/iu)
   .map(x=>x.replace(/^(?:i |a |potem |p[oó][zź]niej |nast[eę]pnie |chc[eę] |musz[eę] )+/iu,'').trim())
   .filter(Boolean)
 }

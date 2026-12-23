@@ -12,6 +12,7 @@ import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} f
 import {clean,foreignCurrency,planningContext,preferredStart,preferredTime,relevance,relevantNotes,activeMemory,writeNote,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
+import {destinationCommand,moneyCommand} from './direct-commands.ts'
 import {progressCommand} from './coach.ts'
 import {workspaceCommand,removeGroup} from './workspace.ts'
 import {dayCommand} from './day.ts'
@@ -154,10 +155,15 @@ export function studyWindow(line:string,p:Plan,now=new Date()):Reply|null{
  return {text:say('Proponuję godziny '+times.join(', ')+'. Zapisać plan?','Available start times are '+times.join(', ')+'. Save this plan?'),change:{items}}
 }
 
+export function explicitEntry(line:string,p:Plan,now=new Date()){
+ const today=dateKey(now)
+ return moneyCommand(line,p,today)??destinationCommand(line,p,today,(text,plan,date,group,pl)=>
+  invalidWhen(clean(text),date,pl)||newItem(text,plan,date,group,pl))
+}
 export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Question):Reply|null{
  if(!follow){
   if(!dialog){
-   const plan=planningTurn(line,p,now)
+   const plan=explicitEntry(line,p,now)??planningTurn(line,p,now)
    if(plan)return plan
    line=repairInput(line)
    const lang=detectLanguage(line)

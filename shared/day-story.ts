@@ -8,8 +8,8 @@ import {overlaps} from './schedule.ts'
 import type {Reply} from './tasky.ts'
 
 type Step={title:string,kind:'Task'|'Study'|'Event',start?:number,end?:number,duration:number,estimate:boolean}
-export type Story={date:string,steps:Step[],privatePart?:boolean,askBedtime?:boolean,question?:{index:number,field:'start'|'end',suggestion?:number},recovery?:boolean}
-type Turn=Reply&{pl:true,story?:Story}
+export type Story={date:string,steps:Step[],privatePart?:boolean,askBedtime?:boolean,review?:boolean,includePast?:boolean,question?:{index:number,field:'start'|'end',suggestion?:number},recovery?:boolean}
+type Turn=Reply&{pl:true,story?:Story,collision?:boolean}
 const prefix=/^(?:(?:prosze|hej|tasky|sluchaj)[ ,]+)*(?:zaplanuj|rozplanuj|rozpisz|zorganizuj|uloz|ogarnij)(?: mi)?(?: (?:dzien|plan))?(?: na)?\s+/
 const day=/^(?:w |we )?(?:dzisiejszy|dziejszy|dziesiejszy|jutrzejszy|dzisiaj|dzis|jutro|pojutrze|poniedzialek|wtorek|srod[ae]|czwartek|piatek|sobot[ae]|niedziel[ae])(?: dzien)?\b/
 function numeric(s:string){
@@ -99,17 +99,33 @@ function parse(body:string,p:Plan):Pick<Story,'steps'|'privatePart'|'askBedtime'
 function arrange(story:Story,p:Plan,now:Date):Turn{
  const {steps,date}=story
  const retry=(text:string,question?:Story['question']):Turn=>({pl:true,story:{...story,question},text:date+' · '+outline(story)+'\n'+text})
- const items:Item[]=[]
- let cursor=date===dateKey(now)?now.getHours()*60+now.getMinutes()+1:0
+ const items:Item[]=[],kept:Item[]=[]
+ const conflicts=new Set<string>()
+ let tentativeEnd=''
+ const firstMinute=date===dateKey(now)&&!story.includePast?now.getHours()*60+now.getMinutes()+1:0
+ let cursor=firstMinute
  const busy=busyIntervals(p,date,p.rest||0)
- const compare=(title:string)=>clean(title).replace(/^kolacje$/,'kolacja').replace(/^pobudke$/,'pobudka')
+ const compare=(title:string)=>clean(title).replace(/^kolacje$/,'kolacja').replace(/^(?:pobudke|wake up|wake-up|wstawanie)$/,'pobudka')
  const existing=story.recovery?new Set(onDay(p,date).map(i=>compare(i.title))):undefined
  for(const [i,step] of steps.entries()){
   if(existing?.has(compare(step.title)))continue
   existing?.add(compare(step.title))
-  const at=step.start??(!items.length?Math.max(540,cursor):cursor)
-  if(step.title==='Koniec dnia'&&step.start!==undefined&&at<720&&cursor>at&&cursor<=at+720)
-   return retry('Wcześniejsze zajęcia kończą się po '+clock(at)+'. Czy chodzi o zakończenie dnia o '+clock(at+720)+'? Odpowiedz „tak” lub podaj godzinę.',{index:i,field:'start',suggestion:at+720})
+  let at=step.start??(!items.length&&!kept.length?Math.max(540,cursor):cursor)
+  const duplicate=busy.find(b=>b.date===date&&b.item.time===clock(at)&&at<1440&&
+   !b.item.private&&b.item.kind!=='Medication'&&compare(b.item.title)===compare(step.title)&&
+   (step.end===undefined||at+b.item.duration===step.end))
+  if(duplicate){
+   kept.push(duplicate.item)
+   cursor=Math.max(cursor,at+duplicate.item.duration)
+   continue
+  }
+  if(step.title==='Koniec dnia'&&step.start!==undefined&&at<720&&cursor>at&&cursor<=at+720){
+   if(story.review){
+    at+=720
+    tentativeEnd='Proponuję koniec dnia o '+clock(at)+' zamiast porannej godziny. Sprawdź tę godzinę przed zapisem.\n'
+   }else return retry('Wcześniejsze zajęcia kończą się po '+clock(at)+'. Czy chodzi o zakończenie dnia o '+clock(at+720)+'? Odpowiedz „tak” lub podaj godzinę.',{index:i,field:'start',suggestion:at+720})
+  }
+  if(step.start!==undefined&&at>=0&&at<firstMinute)return {...retry('Godzina '+clock(at)+' dla „'+step.title+'” już minęła. Podaj inny dzień, popraw godzinę lub napisz „uwzględnij minione”, aby przejrzeć cały dzień.',{index:i,field:'start'}),choices:['Uwzględnij minione','Jutro']}
   if(step.start!==undefined&&at<cursor)return retry('Godzina '+clock(at)+' dla „'+step.title+'” już minęła albo koliduje z wcześniejszym punktem. Podaj nową godzinę rozpoczęcia lub inny dzień.',{index:i,field:'start'})
   let start=at
   if(step.start===undefined)for(const b of busy){
@@ -123,15 +139,26 @@ function arrange(story:Story,p:Plan,now:Date):Turn{
   if(story.askBedtime&&step.title==='Koniec dnia'&&step.start===undefined)
    return retry('Po wszystkich czynnościach koniec dnia wypada o '+clock(start)+(start>=1440?' następnego dnia':'')+'. Czy tak może zostać? Możesz też podać inną godzinę.',{index:i,field:'start',suggestion:start})
   const duration=step.end===undefined?step.duration:step.end-start
-  if(start<0||start>=1560||duration>1440||busy.some(b=>start<b.end&&start+duration>b.start))
+  for(const b of busy.filter(b=>start<b.end&&start+duration>b.start)){
+   const clash=clock(start)+' · '+step.title+' ↔ '+lines([b.item],true)
+   if(!story.review)return {collision:true,...retry('Kolizja: '+clash+'. Niczego jeszcze nie zapisano. Możesz zmienić godzinę, podać inny dzień lub napisać „pokaż szkic”, by przejrzeć nakładające się wpisy.',{index:i,field:'start'}),story:{...story,review:true,question:{index:i,field:'start'}}}
+   conflicts.add(clash)
+  }
+  if(start<0||start>=1560||duration>1440)
    return retry('Nie mieści się „'+step.title+'”. Podaj inny dzień lub inną godzinę rozpoczęcia.',{index:i,field:'start'})
   items.push({...blank(step.kind,shift(date,Math.floor(start/1440)),step.kind==='Study'?'University':'Personal'),title:step.title,time:clock(start),duration})
   const leadsToEvent=step.title.startsWith('Dojazd')&&steps[i+1]?.kind==='Event'
   cursor=start+duration+(leadsToEvent?0:p.rest||0)
  }
  if(!items.length)return {pl:true,text:date+' · Te pozycje są już w kalendarzu. Niczego nie dodaję.'}
- if(overlaps(p,items,dateKey(now)))return retry('Ten układ koliduje z kalendarzem. Na który dzień go przenieść?')
- return {pl:true,story:{...story,question:undefined},change:{items},text:lines(items,true,true)+(steps.some(x=>x.estimate)?'\nBrakujące czasy oszacowałem.':'')+(story.privatePart?'\n'+privateNotice:'')+'\nSprawdź godziny przed zapisem.'}
+ if(!conflicts.size&&overlaps(p,items,dateKey(now)))return retry('Ten układ koliduje z kalendarzem. Na który dzień go przenieść?')
+ return {pl:true,story:{...story,question:undefined},change:{items},text:tentativeEnd+(kept.length?'Już w kalendarzu, bez powielania:\n'+lines(kept,true,true)+'\n':'')+(conflicts.size?'Uwaga, te godziny się nakładają. Zapis zachowa oba wpisy:\n'+[...conflicts].join('\n')+'\n':'')+'Do zatwierdzenia:\n'+lines(items,true,true)+(steps.some(x=>x.estimate)?'\nBrakujące czasy oszacowałem.':'')+(story.privatePart?'\n'+privateNotice:'')+'\nSprawdź godziny przed zapisem.'}
+}
+
+// Let the interface display a fully editable alternative, leaving a
+// collision unresolved for callers without a review step.
+export function reviewConflict(story:Story,p:Plan,now=new Date()){
+ return arrange({...story,review:true},p,now)
 }
 
 export function dayStory(raw:string,p:Plan,now:Date,prior?:Story):Turn|undefined{
@@ -154,8 +181,11 @@ export function dayStory(raw:string,p:Plan,now:Date,prior?:Story):Turn|undefined
  const label=start?s.slice(start[0].length).match(day)?.[0]:undefined
  const date=label?dayKey(label,today):prior?.date
  if(prior&&!start){
+  if(prior.steps.length&&/^(?:uwzglednij minione|razem z minionymi|caly dzien)$/.test(s))return arrange({...prior,includePast:true},p,now)
+  if(prior.steps.length&&/^(?:pokaz (?:mi )?(?:szkic|podglad|plan)|podglad|zostaw oba|pokaz mimo to|zapisz mimo to|tak)$/.test(s)&&prior.review&&!prior.question?.suggestion)
+   return arrange(prior,p,now)
   const other=dayKey(s,today)
-  if(other)return prior.steps.length?arrange({...prior,date:other},p,now):{pl:true,story:{...prior,date:other},text:other+' · Co chcesz wtedy zrobić?'}
+  if(other)return prior.steps.length?arrange({...prior,date:other,review:false,includePast:false},p,now):{pl:true,story:{...prior,date:other},text:other+' · Co chcesz wtedy zrobić?'}
   if(prior.question!==undefined){
    const {index,field,suggestion}=prior.question
    const m=s.match(/^(?:do |o |tak,? )?(\d{1,2})(?::(\d\d))?$/)

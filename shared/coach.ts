@@ -88,9 +88,9 @@ export function progressCommand(q:string,p:Plan):Response|undefined{
   const pl=!/^(show|how)/.test(s)
   return {pl,text:progress(p,dateKey(),pl)}
  }
- const create=q.trim().match(/^(?:(?:dodaj|utw[oó]rz|stw[oó]rz|zapisz) (?:nowy )?cel|(?:add|create|save) (?:a )?(?:new )?goal)(?:\s*:\s*|\s+)(.+?)(?: (?:w grupie|in group) (.+?))?(?: (?:do|by) (\d{4}-\d{2}-\d{2}))?$/iu)
+ const create=q.trim().match(/^(?:(?:dodaj|utw[oó]rz|stw[oó]rz|zapisz|ustaw) (?:mi )?(?:nowy )?cel|(?:add|create|save|set) (?:a )?(?:new )?goal)(?:\s*:\s*|\s+)(.+?)(?: (?:w grupie|in group) (.+?))?(?: (?:do|by) (\d{4}-\d{2}-\d{2}))?$/iu)
  if(create){
-  const pl=/^(dodaj|utworz|stworz|zapisz)/.test(s)
+  const pl=/^(dodaj|utworz|stworz|zapisz|ustaw)/.test(s)
   const group=p.groups.find(g=>clean(g)===clean(create[2]||'Personal'))
   const date=create[3]||dateKey(),title=create[1].trim()
   if(p.items.some(i=>i.kind==='Goal'&&!i.private&&i.group===group&&clean(i.title)===clean(title)))

@@ -70,7 +70,11 @@ test('a plain goal has an editable default group and requires approval',()=>{
   assert.equal(talk(q,saved).change,undefined)
  }
  assert.equal(talk('zapisz cel Album w grupie Studio',p).change,undefined)
- assert.equal(talk('zapisz cel Odłożyć £150',p).change,undefined)
+ const savings=talk('zapisz cel Odłożyć £150',p).change.items[0]
+ assert.equal(savings.kind,'Goal')
+ assert.equal(savings.value,15000)
+ assert.equal(savings.objective,undefined)
+ assert.equal(talk('zapisz cel Odłożyć 150 EUR',p).change,undefined)
 })
 
 test('deleting a group only rehomes its entries and never uses a close match',()=>{

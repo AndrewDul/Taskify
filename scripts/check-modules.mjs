@@ -195,7 +195,7 @@ export async function checkModules(browser,url,errors){
  for(const q of ['Zarabiam 1200, chcę kupić motor','5400','10','100','1000'])await ask(q)
  await page.locator('.draftCard').waitFor()
  await click('Zapisz')
- await page.getByText('Plan zapisany w Taskify.',{exact:true}).waitFor()
+ await page.getByText('Cel zapisany w Celach.',{exact:true}).waitFor()
  await page.reload()
  await click('Goals')
  await page.locator('.rowBody').filter({hasText:'Motorcycle'}).waitFor()

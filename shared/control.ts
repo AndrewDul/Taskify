@@ -3,7 +3,7 @@ import {clean} from './memory.ts'
 import {findArea,layoutOf} from './workspace.ts'
 import {type Plan} from './planner.ts'
 
-export type Action={mode:'mail'|'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
+export type Action={view?:string,group?:string,minutes?:number,mode:'calendar'|'tasks'|'timer'|'search'|'close'|'mail'|'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
 export type Guide={action:Action,text:string,pl:boolean,ask:boolean}
 const panels=[
  ['Privacy',/prywatnos|privacy/,'Settings → Privacy'],

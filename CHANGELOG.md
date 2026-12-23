@@ -4,6 +4,13 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Reviewing conflicts and using the planner from chat
+
+- A day draft can reuse a matching wake-up and highlight overlapping bookings. Calendar shows the pending entries separately until approval.
+- Navigate dates, filter views and use labelled buttons and form fields from chat. Enter in an empty composer approves an ordinary proposal. Escape discards it.
+- Route monthly budget changes, savings targets and entries for named groups to the relevant parts of the planner. A near match on group removal only suggests a name.
+- Check calendar persistence, keyboard approvals, form controls and group assignments on synthetic plans in Chromium.
+
 ### Planning around travel and managing goals
 
 Tasky now links a journey to the start of an appointment and can ask about an ambiguous bedtime. Eligible requests with an empty day outline get another attempt with a connected local model. Calendar commands distinguish opening from closing before spelling correction. Goal drafts can use Personal by default. Removing a group through chat requires an exact name and confirmation, and moves its entries to Personal.

@@ -22,6 +22,24 @@ np. „od 9 do 11 warsztaty, potem lunch, potem trening”. Jeśli Tasky zapyta
 o godzinę, podaj ją w formacie 24-godzinnym. Sprawdź szacowane czasy
 w szkicu. Prywatne przypomnienie ustaw osobno z dokładną godziną.
 
+Gdy widzisz propozycję, sprawdź ją. Enter w pustym polu rozmowy zatwierdza
+zwykły szkic, Esc go anuluje. Usuwanie i zgoda na prywatne przypomnienia
+wymagają osobnego potwierdzenia. Jeśli poranek już minął, możesz napisać
+„uwzględnij minione” albo „jutro”. Zapis szkicu z ostrzeżeniem o kolizji
+zachowa również poprzednie wpisy.
+
+Spróbuj „pokaż mi w kalendarzu czwartek”, „następny tydzień” lub
+„filtruj kalendarz Health”. „Pokaż przyciski” wyświetla nazwy i numery
+dostępnych opcji. Napisz „kliknij Miesiąc” albo „kliknij 3”.
+W formularzu spróbuj „ustaw pole Tytuł: Wystawa”, „ustaw pole Grupa: Work”
+i „zapisz formularz”. Logowanie i systemowe zgody obsłuż bezpośrednio w oknie.
+
+„Ustaw budżet na 850 GBP” zmienia miesięczny dochód w Finansach.
+Rezerwa i koszty pozostają osobne. „Ustaw cel oszczędnościowy 600 GBP”
+tworzy cel bez wpłaty. „Dodaj do Study geometria jutro o 17” zapiszesz
+jako naukę, „dodaj do Health spacer jutro o 8” jako wpis w Health.
+Dla własnej grupy podaj jej nazwę, np. „dodaj do grupy Studio szkic jutro o 16”.
+
 Przykład z dojazdem. Napisz „Rozpisz jutro o 8 mam zajęcia, jadę na uczelnię
 25 minut, do 12 mam wykłady, potem biblioteka”. Tasky odejmie czas dojazdu
 od godziny rozpoczęcia. Sprawdź propozycję przed zatwierdzeniem.

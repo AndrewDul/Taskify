@@ -72,6 +72,14 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
  const drop=s.match(/^(?:(?:usun|skasuj) grupe|(?:delete|remove) (?:the )?group) (.+)$/)
  if(drop){
   const groups=p.groups.filter(g=>clean(g)===drop[1])
+  if(!groups.length){
+   const key=drop[1].replace(/\s/g,'')
+   const suggestions=p.groups.filter(g=>{
+    const name=clean(g).replace(/\s/g,'')
+    return key===name||key.length>=3&&name.length>=3&&near('g'+key,'g'+name)
+   })
+   if(suggestions.length===1)return {text:pl?'Czy chodzi o „'+suggestions[0]+'”? Sprawdź dokładną nazwę i wpisz „Usuń grupę '+suggestions[0]+'”. Niczego nie usunąłem.':'Did you mean “'+suggestions[0]+'”? Use the exact name. Nothing was removed.'}
+  }
   if(groups.length!==1)return {text:pl?'Nie znajduję jednej grupy o tej nazwie. Sprawdź dokładną nazwę w menu grup.':'I could not find a unique group with that name. Check the spelling in the groups menu.'}
   const name=groups[0]
   if(clean(name)==='personal'||!p.groups.includes('Personal'))return {text:pl?'Grupa Personal jest potrzebna do przechowywania wpisów.':'Personal is needed to keep entries.'}

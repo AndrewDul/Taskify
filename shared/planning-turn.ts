@@ -14,7 +14,7 @@ import type {Reply} from './tasky.ts'
 export const chatLimit=16000
 type Work={date:string,description:string,study:boolean}
 type Request={overrides?:Record<string,{start:number,end:number}>,pl:boolean,work:Work[],project:string,exam:string[],subject:string,start:number,end:number,block:number,rest:number}
-type Turn=Reply&{pl:boolean,story?:Story,list?:DayList,pending?:Request,agenda?:Agenda}
+type Turn=Reply&{pl:boolean,collision?:boolean,story?:Story,list?:DayList,pending?:Request,agenda?:Agenda}
 import {marker,hours,pause,exam,study,trim,workDate,normalise,windowMinutes,rhythm} from './calendar-words.ts'
 function deadlines(text:string,today:string){
  text=text.replace(/\b(january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})(?:st|nd|rd|th)?(?:,)?\b/g,'$2 $1')

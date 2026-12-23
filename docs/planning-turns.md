@@ -6,11 +6,34 @@ The browser accepts up to 16,000 characters. Oversized messages stay in the inpu
 
 The parser in `shared/planning-turn.ts` uses day boundaries, task descriptions, time windows, breaks and assessment dates. It corrects common editing mistakes in control words and keeps names from the original text. It uses ideas from [split parsing for multi-intent detection](https://aclanthology.org/2023.acl-industry.64/) and [incremental dialogue state tracking](https://aclanthology.org/2021.tacl-1.34/). Taskify implements these ideas with local rules. Neither research model is bundled.
 
+## Operating the planner with a draft open
+
+Calendar navigation can run while a day is being clarified. A date in a navigation request changes the view and leaves the draft date intact. New scheduled entries appear in a separate, read-only preview on their date. The normal approval path persists them and returns the calendar selection to the first scheduled date. A failed write retains the draft.
+
+The browser can offer a conflict review. It keeps matching wake-ups, lists overlaps with existing entries and preserves those entries on save. Past times require a separate opt-in. When an evening interpretation is proposed during conflict review, check the suggested time in the editable draft. A private reminder still needs its own time.
+
+An empty, focused chat composer accepts ordinary changes on Enter. Repeated key presses, composition and modified Enter do not approve them. Escape cancels the current proposal. Removal and explicit health consent have dedicated confirmation controls.
+
+Budget commands use the existing monthly income field unless they name reserve, costs or expected spending. Savings targets create a Goal with no deposit. Named group requests keep the group on the entry, with Study mapped to a study session. Read the draft before saving.
+
+Local screen commands use the active view's controls. Try “show buttons”, “click Week”, “set field Title: Exhibition” and “submit form”. A number refers to a listed element only while its identity and label still match. Ambiguous names need a list number. Login, browser permission and system prompts still require direct interaction. Model responses cannot issue screen commands.
+
+### Regression checks
+
+Run `node --test test/chat-controls.test.mjs` for the command and merge rules. After building, run `npm run test:browser` for the workflows in `scripts/check-chat-controls.mjs`. They use temporary data.
+
+- Review a day with a matching wake-up and an overlapping event. Change the selected day while reviewing, then confirm and read the result after reload.
+- Cancel a budget change, approve a second one and check costs, reserve and item counts. Check the goal type and the group and duration of study entries.
+- Exercise named and numbered controls, check labels and open ten editor variants. Save synthetic entries on desktop and cancel on a phone viewport.
+- Wait for server sign-in before entering commands. Verify successful writes and sign in from another browser context to check the same entries in Goals, Finance, Health, Study and Calendar.
+
+The label check covers visible, enabled controls for the views in the fixture. It does not exercise every conditional button, device-specific request or account management action.
+
 ## Planning a single day in conversation
 
 A Polish request that names a day without activities opens a question. An ordered description can mix appointments, activities without a time and a finish such as “do dziewiątej”. The browser keeps these points together while the user clarifies an hour or changes the day. It checks existing calendar entries again when it builds the preview. The user can edit estimates in the preview. A range ending after midnight shows “(+1)”.
 
-A start and finish may describe the same appointment even if the journey length appears between them. The parser splits the description at time and activity cues with or without commas. It works backwards from the appointment to propose a departure. An explicit return home uses the outward journey as an estimate. A bedtime that would precede the evening activities prompts a question about the evening hour. Confirming that interpretation only opens the draft.
+A start and finish may describe the same appointment even if the journey length appears between them. The parser splits the description at time and activity cues with or without commas. It works backwards from the appointment to propose a departure. An explicit return home uses the outward journey as an estimate. Outside conflict review, a bedtime that would precede the evening activities prompts a question about the evening hour. Confirming that interpretation only opens the draft.
 
 If a first attempt produces an empty outline for a complex day, an explicitly connected local model can attempt structured extraction. Existing eligibility, privacy and evidence checks still apply. A failed extraction keeps the local question. This does not enable a new cloud route. The browser suite uses a simulated response for repeatability. The same check can use a selected local model on synthetic data.
 

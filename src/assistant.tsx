@@ -18,6 +18,9 @@ import {routineTurn,reminderHelp,type Routine} from '../shared/reminders'
 import {review,progressCommand,askReview,type Review} from '../shared/coach'
 import {lookup,recallAnswer,recalledNote,followMemory} from '../shared/recall'
 import {recallSimilar} from './device'
+import {reviewConflict} from '../shared/day-story'
+import {viewCommand} from '../shared/view-commands'
+import {screenCommand,type ScreenIndex} from './screen-commands'
 import {guide,type Action,type Guide} from '../shared/control'
 import {confirmAction} from './questions'
 import {PhoneAlarm} from './phone-alarm'
@@ -40,8 +43,8 @@ import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
 import {itemIssue} from '../shared/schedule'
-import {empty,formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
-import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
+import {empty,scheduled,formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
+import {approve,merge,explicitEntry,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
 import {activeProjects,briefKey,clean,lastTasks,memoryRequest,projectProgress,requestsMemory} from '../shared/memory'
@@ -76,11 +79,12 @@ type Props={
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
- compact:boolean; reveal:(date:string)=>void; openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
+ operate:(el:HTMLElement)=>void;selectedDate:string;previewItems:(items:Item[])=>void;compact:boolean; reveal:(date:string)=>void; openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({compact,reveal,interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({operate,selectedDate,previewItems,compact,reveal,interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
+ useEffect(()=>{previewItems(proposal?.items?.filter(i=>scheduled(i)&&!i.private&&i.kind!=='Medication')||[])},[proposal,previewItems])
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
  const [minimised,minimise]=useState(false)
@@ -272,6 +276,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   setReview(result.next);present(result,result.pl)
  },[feedback])
  const committing=useRef(false)
+ const screenIndex=useRef<ScreenIndex>({})
  async function apply(){
   if(committing.current)return
   committing.current=true
@@ -295,7 +300,8 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){
-   if(compact&&proposal.items?.length)reveal(proposal.items[0].date)
+   const scheduledItem=proposal.items?.find(scheduled)
+   if(scheduledItem)reveal(scheduledItem.date)
    planning.reset()
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
@@ -304,7 +310,8 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
     proposal.memory?(localLabel(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.','I’ll use this when planning.')):
     proposal.items?.some(i=>i.kind==='Alarm')?(localLabel(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.','Saved in Taskify. Use your phone clock for a reliable alarm.')):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
-   offer(undefined);question('');add(proposal.removeGroup?(polish?'Grupa usunięta. Wpisy pozostały w Personal.':'Group removed. Entries kept in Personal.'):proposal.removeDay?(polish?'Usunięto wybrane wpisy.':'Selected entries removed.'):saved+(proposal.items&&proposal.items.length>1?'\n'+dayLines(proposal.items,polish,true):''),false,true,'saved');count({reply:true})
+   const message=proposal.budget&&!proposal.items?.length?(polish?'Budżet zapisany w Finansach.':'Budget saved in Finance.'):proposal.items?.length===1&&proposal.items[0].kind==='Goal'?(polish?'Cel zapisany w Celach.':'Goal saved in Goals.'):saved
+   offer(undefined);question('');add(proposal.removeGroup?(polish?'Grupa usunięta. Wpisy pozostały w Personal.':'Group removed. Entries kept in Personal.'):proposal.removeDay?(polish?'Usunięto wybrane wpisy.':'Selected entries removed.'):message+(proposal.items&&proposal.items.length>1?'\n'+dayLines(proposal.items,polish,true):''),false,true,'saved');count({reply:true})
    const advice=reminderHelp(proposal.items?.filter(i=>!p.items.some(old=>old.id===i.id&&old.remind&&old.time===i.time&&old.date===i.date&&old.repeat===i.repeat))||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled(),emailStatus)
    if(advice)add(advice,false,true)
   }
@@ -316,6 +323,15 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    notify(localLabel(lang.code==='pl-PL'?'Wiadomość przekracza 16 000 znaków. Podziel ją na części.':'This message exceeds 16,000 characters. Please split it up.','This message exceeds 16,000 characters. Please split it up.'))
    return
   }
+  const screen=!shortcut&&screenCommand(input,screenIndex.current,operate)
+  if(screen){
+   set('');add(input,true,true);add(screen,false,true);return
+  }
+  if(!shortcut&&/(?:nie (?:dziala|potrafisz|umiesz)|nie moge).*(?:kalendarz|nawigacj|sterowa)|(?:nawigacj\w*|sterowanie|kalendarz).*nie dziala/.test(clean(input))){
+   set('');add(input,true,true)
+   add('Spróbuj „pokaż w kalendarzu czwartek” lub „następny dzień”. W każdym widoku możesz napisać „pokaż przyciski”, a potem „kliknij” i numer z listy. Niczego nie zmieniłem.',false,true)
+   return
+  }
   if(editing&&!shortcut){
    notify(localLabel(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.','Finish editing your draft first.'))
    return
@@ -325,6 +341,25 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   const unfinished=!!current
   if(unfinished&&planning.stale(p)){dismiss();add(polish?'Plan się zmienił. Przygotujmy szkic ponownie.':'The plan changed. Please start a fresh draft.',false,true);return}
   const pendingTurn=untitled||missing||routine||reviewState||pick||dialog||follow||proposal||unfinished
+  const askedView=!shortcut&&viewCommand(input,p,/^(?:nastepny|poprzedni|kolejny|next|previous)/.test(intent)?selectedDate:current?.story?.date||selectedDate)
+  const isEntryForm=!!document.querySelector('.commandBoard .popup form.fields')
+  if(isEntryForm&&!shortcut){
+   set('');add(input,true,true)
+   if(/^(?:zamknij|anuluj|close|cancel)/.test(intent))document.querySelector<HTMLButtonElement>('.commandBoard .popupTitle button')?.click()
+   else add('Formularz jest otwarty. Napisz „ustaw pole Tytuł: …”, „pokaż przyciski”, „zapisz” lub „anuluj”.',false,true)
+   return
+  }
+  if(askedView&&!askedView.ask){
+   set('');add(input,true,true)
+   const viewing=askedView.action.mode==='calendar'||askedView.action.target==='Calendar'
+   if(viewing&&askedView.action.mode==='page'&&current?.story?.date)reveal(current.story.date)
+   const note=viewing&&current?.story&&(!askedView.action.view||askedView.action.target===current.story.date)?(proposal?' Szkic jest widoczny osobno. Enter w pustym polu zapisuje, Esc anuluje.':' Szkic nie jest zapisany. '+current.text.split('\n').at(-1)):''
+   add(askedView.text+note,false,true)
+   control(askedView.action);return
+  }
+  if(!shortcut&&current?.story&&/^(?:nie widze|gdzie jest|czemu nie|dlaczego nie|co z |nie ma)/.test(intent)){
+   set('');add(input,true,true);if(proposal&&current.story.date)control({mode:'calendar',target:current.story.date,view:'Day'});add(proposal?'To nadal szkic. Sprawdź wpisy i naciśnij Enter w pustym polu, żeby je zapisać.':'Jeszcze nic nie zapisałem. '+current.text.split('\n').at(-1),false,true);return
+  }
   if(!shortcut&&pendingTurn&&(abandon(intent)||follow&&noDeadline(intent)||unfinished&&!proposal&&/^(?:stop|nie|no|cancel)$/.test(intent))){
    dismiss();showMenu(false);set('');add(input,true,true)
    add(localLabel(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.','Draft discarded. Nothing was saved.'),false,true)
@@ -421,9 +456,10 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   const pendingPlan=current?.pending
   const agenda=current?.agenda
   if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||unfinished)){
-   const combined=!pendingTurn&&!support?bundle(input,p):undefined
+   const explicit=explicitEntry(input,p)
+   const combined=!explicit&&!pendingTurn&&!support?bundle(input,p):undefined
    if(combined?.view)control(combined.view)
-   let result:ReturnType<typeof planningTurn>=combined?.reply??planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list,nextTopic?undefined:current?.story)
+   let result:ReturnType<typeof planningTurn>=explicit??combined?.reply??planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list,nextTopic?undefined:current?.story)
    // Explicitly enabled models may interpret an unrecognised plan before
    // a single-topic handler guesses a purchase, reminder or ordinary chat.
    const route=local?'local':signed&&cloud&&cloudEnabled()&&input.length<=2400?'ask':undefined
@@ -443,6 +479,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
      result??={pl,text:pl?'Nie udało mi się sprawdzić wszystkich zadań i godzin. Podaj proszę zadania przy dniach, np. „jutro 9–12 szkic, pojutrze 16–18 montaż”. Niczego nie zapisałem.':'I could not verify every task and time. Could you group them by day, for example “tomorrow 9–12 sketch, the next day 16–18 editing”? Nothing was saved.'}
     }finally{wait(false)}
    }
+   if(result?.collision&&result.story)result=reviewConflict(result.story,p)
    if(result){
     planning.receive(result,p)
     setSupport(undefined);recallThread.current=undefined;calendar.current=undefined;entity.current=undefined
@@ -859,8 +896,22 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
        onFocus={()=>setDayOpen(false)} onClick={()=>setDayOpen(false)}
        onChange={e=>set(e.target.value)}
        onKeyDown={e=>{
-        if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){
-         e.preventDefault();void run(prompt)
+        if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return
+        if(e.key==='Escape'&&openDraft&&!menu&&!editing&&!busy&&!e.repeat){
+         e.preventDefault();e.stopPropagation()
+         if(proposal)void run(primary(lang.cancel),true)
+         else void run(polish?'Anuluj':'Cancel')
+         return
+        }
+        if(e.key==='Enter'){
+         e.preventDefault()
+         if(e.repeat||busy||editing||committing.current)return
+         if(prompt.trim())void run(prompt)
+         else if(proposal){
+          if(proposal.removeGroup||proposal.removeDay||proposal.remove||proposal.forget||proposal.history===false||proposal.grantHealth){
+           add(polish?'Sprawdź zmianę i zatwierdź ją przyciskiem.':'Review the change and use the confirmation button.',false,true)
+          }else void apply()
+         }else if(planning.current?.story?.review)void run('Pokaż szkic')
         }
        }}
        placeholder={tr('Ask Tasky to plan, remind or organise…')} />

@@ -14,7 +14,7 @@ export function Dialog({title,close,children,inline}:{inline?:boolean,title:stri
 export function Amount({label,v,set}:{label:string,v:number,set:(n:number)=>void}){
  return <label>{tr(label)} (£)<input type="number" step=".01" min="0" max="100000000" defaultValue={v?v/100:''} placeholder="0.00" onChange={e=>set(Math.round(+e.target.value*100))}/></label>
 }
-export function Editor({occurrence,initial,p,close,save,remove,notify,settings}:{occurrence?:boolean;initial:Item;p:Plan;close:()=>void;save:(i:Item)=>Promise<boolean>;remove:()=>void;notify:(msg:string)=>void;settings:()=>void}){
+export function Editor({inline,occurrence,initial,p,close,save,remove,notify,settings}:{inline?:boolean;occurrence?:boolean;initial:Item;p:Plan;close:()=>void;save:(i:Item)=>Promise<boolean>;remove:()=>void;notify:(msg:string)=>void;settings:()=>void}){
  const [i,edit]=useState(initial),[err,error]=useState(''),[busy,wait]=useState(false)
  const canRecord=(item:Item)=>p.learnPatterns&&eligible(item)&&done(item,item.date)
  const set=(v:Partial<Item>)=>edit(o=>{
@@ -39,7 +39,7 @@ export function Editor({occurrence,initial,p,close,save,remove,notify,settings}:
   if(!i.duration||i.pattern?.actual===0)return false
   const v=validate();error(v);return !v
  }
- return <Dialog title={uiLanguage!=='en'?tr(old?'Edit':'Add')+' · '+tr(i.bill?'Bill':i.kind):(old?'Edit ':'New ')+(i.bill?'bill':i.kind.toLowerCase())} close={dismiss}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
+ return <Dialog inline={inline} title={uiLanguage!=='en'?tr(old?'Edit':'Add')+' · '+tr(i.bill?'Bill':i.kind):(old?'Edit ':'New ')+(i.bill?'bill':i.kind.toLowerCase())} close={dismiss}><form className="fields" onSubmit={async e=>{e.preventDefault();if(!check())return;wait(true);if(await save(i))close();else wait(false)}}>
  <label className="wide">{tr("Title")}<input autoFocus placeholder={i.kind==='Alarm'?tr('Wake up'):tr('What would you like to do?')} value={i.title} required maxLength={160} onChange={e=>set({title:e.target.value})}/></label>
  {!i.bill&&<label>{tr("Type")}<select disabled={!!i.deposits?.length||!!i.links?.length||!!linked||!!i.objective} value={i.kind} onChange={e=>{const kind=e.target.value as Item['kind'];set({kind,ring:undefined,repeat:kind==='Habit'?'Daily':'Once',remind:['Alarm','Medication'].includes(kind),end:'',checks:[],time:kind==='Alarm'?'07:00':kind==='Medication'?'08:00':i.time,duration:['Alarm','Medication'].includes(kind)?1:30})}}>{kinds.map(k=><option key={k} value={k}>{tr(k)}</option>)}</select></label>}
  <label>{tr("Group")}<select value={i.group} onChange={async e=>{if(e.target.value===''){const g=(await askText(tr('New group name'),'',tr('Create group')))?.trim();if(g&&g.length<=42)set({group:p.groups.find(n=>n.toLowerCase()===g.toLowerCase())||g})}else set({group:e.target.value})}}>{[...new Set([...p.groups,i.group])].map(g=><option key={g} value={g}>{groupLabel(g)}</option>)}<option value="">{tr("+ New group")}</option></select></label>

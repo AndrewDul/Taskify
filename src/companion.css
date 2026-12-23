@@ -10,6 +10,9 @@ main.withCompanion {height:var(--visible-height,100dvh);padding-bottom:env(safe-
 .commandBoard {grid-area:2/1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3px 4px 36px}
 .commandBoard>.shade {position:static;display:block;background:none;backdrop-filter:none;padding:0}
 .commandBoard>.shade>.popup {margin-inline:auto;max-height:none}
+.commandBoard>.inlineEditor:not([hidden]) {display:contents}
+.commandBoard>.inlineEditor>.shade {position:static;background:none;backdrop-filter:none;padding:0}
+.commandBoard>.inlineEditor>.shade>.popup {margin-inline:auto;max-height:none}
 .commandBoard .columns {grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
 .companion {grid-area:2/2;min-width:0;--reveal:8px}
 .companion .taskyTrack {transition:none}

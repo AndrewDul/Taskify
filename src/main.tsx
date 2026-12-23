@@ -4,6 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronDown,ChevronUp,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeftClose,PanelLeftOpen,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
 import {blank,calendarItems,correctDate,listDate,dateKey,done,empty,finishAt,formatDay,gbp,Item,Kind,minutes,monday,nextAlerts,occurs,onDay,Plan,planSchema,rank,sample,scheduled,shift} from '../shared/planner'
 import type {Action} from '../shared/control'
+import {lines as dayLines} from '../shared/day-actions'
 import {GoalProgress} from './goals'
 import {billDraft,editBill,type BillScope} from '../shared/finance'
 import {budgetAt,setBudget,carried,removeItem} from '../shared/planner'
@@ -116,19 +117,39 @@ function Planner({user,guest,initial}:Workspace){
   localStorage.appearance=pearl?'pearl':'dark'
   localStorage.compactNav=compact?'yes':'no'
  },[pearl,compact])
- function control({mode,target}:Action){
+ const [pendingItems,previewItems]=useState<Item[]>([])
+ function openCalendar(action:Action){
+  go('Calendar','',true);choose(action.target);calScope(action.group||'')
+  if(action.view)mode(action.view)
+ }
+ function control(action:Action){
+  const {mode,target}=action
+  if(mode==='calendar')openCalendar(action)
+  if(mode==='close'){close();return}
+  if(mode==='tasks'){go('Tasks','',true);scope(target)}
+  if(mode==='search'){dock(true);setDayOpen(false);query(target);open('Search')}
+  if(mode==='timer'){
+   go('Study','',true)
+   if(target==='reset'){left(focusLength*60);focusFor(0);setFocusItem(undefined)}
+   else if(target==='pause')focusFor(0)
+   else if(!focus){
+    if(action.minutes){setLength(action.minutes);left(action.minutes*60);setFocusItem(undefined)}
+    focusFor(Date.now()+(action.minutes?action.minutes*60:remain)*1000)
+   }
+  }
   if(mode==='mail')void act(()=>emailAlerts(target==='enable'))
   if(mode==='theme')theme(target==='pearl')
   if(mode==='page')go(target,'',target!=='Tasky')
   if(mode==='group')go('Tasks',target,true)
   if(mode==='panel'){
-   if(['Settings','Search','Tasky memory','Reminders','Privacy','Install Taskify'].includes(target)){dock(true);setDayOpen(false)}
+   if(target!=='Account'){dock(true);setDayOpen(false)}
    if(target==='Monthly budget')budget()
    else open(target)
   }
   if(mode==='form'){
+   dock(true);setDayOpen(false)
    if(target==='Bill')setEdit({...blank('Expense',today,'Home'),bill:true,repeat:'Monthly',remind:true,time:'09:00'})
-   else create(target as Kind)
+   else create(target as Kind,undefined,action.group)
   }
   if(mode==='menu'){
    if(window.matchMedia('(max-width: 940px)').matches)expand(target==='open')
@@ -154,7 +175,13 @@ function Planner({user,guest,initial}:Workspace){
  const invite=dueCheck(p,today)&&answered!==today
  const [checkRequest,requestCheck]=useState(0)
  function check(){go('Tasky');requestCheck(n=>n+1)}
- function go(section:string,g='',beside=companion&&section!=='Tasky'){
+ const operating=useRef(false)
+ function operate(el:HTMLElement){
+  if(el.closest('.taskyStage')){el.click();return}
+  operating.current=true
+  try{dock(true);setDayOpen(false);el.click()}finally{operating.current=false}
+ }
+ function go(section:string,g='',beside=(operating.current||companion)&&section!=='Tasky'){
   dock(beside);close();filter(g);scope('Open')
   setDayOpen(!beside&&section==='Today')
   show(section==='Tasky'?'Today':section)
@@ -276,10 +303,10 @@ function Planner({user,guest,initial}:Workspace){
    return false
   }finally{writing.current=false;busy(false)}
  }
- function create(kind:Kind='Task',d=tab==='Calendar'?day:today){
+ function create(kind:Kind='Task',d=tab==='Calendar'?day:today,destination?:string){
   close()
   if(tab==='Finance'&&kind==='Expense'&&financeMonth&&financeMonth.slice(0,7)!==today.slice(0,7))d=financeMonth.slice(0,8)+'01'
-  const i=blank(kind,d,group||(area&&!nav.some(([key])=>key===area.key)?childrenOf(tab)[0]?.name:'')||(kind==='Study'?'University':kind==='Shopping'?'Home':'Personal'))
+  const i=blank(kind,d,destination||group||(area&&!nav.some(([key])=>key===area.key)?childrenOf(tab)[0]?.name:'')||(kind==='Study'?'University':kind==='Shopping'?'Home':'Personal'))
   if(kind==='Alarm'||kind==='Medication'){i.remind=true;i.time='07:00';i.duration=1}
   if(kind==='Event')i.time='10:00'
   setEdit(i)
@@ -380,6 +407,7 @@ function Planner({user,guest,initial}:Workspace){
  function calendarBoard(){
   const firstDay=view==='Month'?monday(day.slice(0,8)+'01'):monday(day)
   const cells=Array.from({length:view==='Month'?42:7},(_,i)=>shift(firstDay,i))
+  const preview=pendingItems.filter(i=>i.date===day&&(!calFilter||i.group===calFilter)&&!p.items.some(old=>old.id===i.id))
   const dayItems=onDay(p,day).filter(i=>!calFilter||i.group===calFilter)
   const overnight=carried(p,day).filter(i=>!calFilter||i.group===calFilter)
   return <section className="panel full"><div className="line wrap"><div className="segment">{['Day','Week','Month'].map(t=><button key={t} className={view===t?'chosen':''} onClick={()=>mode(t)}>{tr(t)}</button>)}</div><span className="grow"/><button className="soft" onClick={()=>choose(today)}>{tr("Today")}</button><button className="icon" aria-label={tr("Previous")} onClick={()=>moveDay(-1)}><ChevronLeft/></button><strong>{formatDay(day,{month:'long',year:'numeric'})}</strong><button className="icon" aria-label={tr("Next")} onClick={()=>moveDay(1)}><ChevronRight/></button></div>
@@ -388,6 +416,7 @@ function Planner({user,guest,initial}:Workspace){
    return <button key={k} className={(day===k?'selected ':'')+(today===k?'today ':'')+(view==='Month'&&k.slice(5,7)!==day.slice(5,7)?'outside':'')} onClick={()=>choose(k)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const found=items.find(i=>i.id===e.dataTransfer.getData('text/plain'));if(found?.repeat==='Once'){void save({...found,date:k}).then(ok=>{if(ok)choose(k)})}}}>{j<7&&<small>{formatDay(k,{weekday:'short'})}</small>}<b>{Number(k.slice(-2))}</b><span>{list.slice(0,4).map((i,index)=><i key={i.id+index} style={{background:groupColour(i.group)}}/>)}</span></button>
   })}</div>}
   <div className="head"><h2>{homeDay(day)}</h2><span className="grow"/><select aria-label={tr("Filter calendar")} className="mini" value={calFilter} onChange={e=>calScope(e.target.value)}><option value="">{tr("All groups")}</option>{p.groups.map(g=><option key={g} value={g}>{groupLabel(g)}</option>)}</select></div>
+  {!!preview.length&&<div className="hint" data-calendar-draft><b>{uiLanguage==='pl'?'Szkic · czeka na zatwierdzenie':'Draft · awaiting approval'}</b>{preview.map(i=><p key={i.id}>{dayLines([i],uiLanguage==='pl')}</p>)}</div>}
   {overnight.map(i=>row(i,shift(day,-1),true,true))}
   {dayItems.length?dayItems.map(i=>row(i,day,true)):!overnight.length&&noItems('Event')}
   </section>
@@ -547,7 +576,8 @@ function Planner({user,guest,initial}:Workspace){
   </Dialog>
  }
  const focusTask=items.find(i=>i.id===focusItem)
- const inline=companion&&!edit&&['Settings','Search','Tasky memory','Reminders','Privacy','Install Taskify'].includes(popup)
+ const inline=companion&&!edit&&['Settings','Search','Tasky memory','Reminders','Privacy','Install Taskify','Monthly budget','Focus','Customise workspace'].includes(popup)
+ const editor=edit&&<div hidden={!!popup} className={companion?'inlineEditor':''}><Editor inline={companion} occurrence={!!billing?.scope} initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>open('Settings')}/></div>
  const home=tab==='Today'&&!companion
  const ordered=layout.sections.flatMap(section=>nav.filter(([title])=>title===section&&['Today','Calendar','Tasks'].includes(title)))
  const topGroups=layout.spaces.filter(s=>s.visible&&!areas.some(a=>a.key===areaOf(s)))
@@ -576,20 +606,20 @@ function Planner({user,guest,initial}:Workspace){
   <div className="crumb"><span className="desk">{tr("Workspace")}</span><ChevronRight className="desk"/>{group?groupLabel(group):area?areaLabel(area):tr(currentTab)}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>{tr("Demo · Start empty")}</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label={tr("Open focus timer")} onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title={tr("Undo last change")} aria-label={tr("Undo last change")} disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label={tr("Reminders")} onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label={tr("Settings")} className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
   {!home&&<button className="floatAI desk" onClick={()=>go('Tasky')}><MessagesSquare/>{tr("Ask Tasky")}</button>}
  </div>
- <Assistant compact={companion} reveal={date=>{if(tab==='Calendar'){choose(date);calScope('')}}} interrupted={!!(popup&&!inline||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant operate={operate} compact={companion} previewItems={previewItems} selectedDate={day} reveal={date=>{choose(date);calScope('')}} interrupted={!!(popup&&!inline||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home||companion} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+(first?', '+first:'')} date={homeDay(today)}>
   {home&&content()}
  </Assistant>
  {!!cheer&&(!home||dayOpen)&&<div className="taskyCheer" key={cheer} role="status"><CheckCircle2/> {tr("Task complete")}</div>}
  {!home&&<div className={companion?'commandBoard':'boardContents'}>
-  {inline?dialogs():<><div className="title"><div><p>{homeDay(today)}</p><h1>{group?groupLabel(group):areaTitle}</h1></div>{area&&!nav.some(([key])=>key===tab)&&!childrenOf(tab).length?<button className="white" onClick={()=>addGroup(tab)}>{tr("New group")}</button>:newItemButton}</div>
+  {companion&&edit?editor:inline?dialogs():<><div className="title"><div><p>{homeDay(today)}</p><h1>{group?groupLabel(group):areaTitle}</h1></div>{area&&!nav.some(([key])=>key===tab)&&!childrenOf(tab).length?<button className="white" onClick={()=>addGroup(tab)}>{tr("New group")}</button>:newItemButton}</div>
   {area&&<div className="line wrap">{childrenOf(area.key).map(s=><button className="soft" key={s.name} aria-label={tr('Open group ')+groupLabel(s.name)} onClick={()=>go('Tasks',s.name)}><Folder/>{groupLabel(s.name)}</button>)}<button className="link" onClick={()=>addGroup(tab)}><Plus/>{tr("Add subgroup")}</button></div>}
   {content()}
   <footer>{tr("Taskify by DevDul")} <span>·</span> {saving?tr('Saving…'):signed?tr('Saved on local server'):tr('Stored on this device')}</footer>
  </>}</div>}
  </div></main>
- {edit&&<div hidden={!!popup}><Editor occurrence={!!billing?.scope} initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>open('Settings')}/></div>}
+ {!companion&&editor}
  {!inline&&dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
