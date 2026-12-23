@@ -1,114 +1,207 @@
-<p align="center">
-  <img src="public/mark.svg" width="68" alt="Taskify logo">
-</p>
-
+<p align="center"><img src="public/mark.svg" width="62" alt="Taskify logo"></p>
 <h1 align="center">Taskify</h1>
+<p align="center">A personal planner I’m building at <strong>DevDul</strong> for the days when everything needs to fit around everything else.</p>
+<p align="center"><strong>Public release coming soon</strong> · Local development preview</p>
+<p align="center"><a href="#meet-tasky">Meet Tasky</a> · <a href="#screenshots">Screenshots</a> · <a href="#how-it-works">Architecture</a> · <a href="#testing-and-evaluation">Results</a> · <a href="#local-setup">Local setup</a></p>
 
-<p align="center">
-  A personal planner for the browser, built by <a href="https://github.com/AndrewDul">Andrzej Dul</a> under <strong>DevDul</strong>.
-</p>
+![Tasky changes just the second report session to high priority and leaves both entries open for review](docs/screenshots/change.webp)
 
-<p align="center">
-  <a href="https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml"><img src="https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml/badge.svg?branch=main" alt="Windows and Linux checks"></a>
-</p>
+*I have a meeting at six. I need two 45-minute sessions for a report, with a quarter of an hour either side of the meeting. Tasky finds two slots. I can change the second one before I save.*
 
-<img align="right" src="public/tasky.png" width="128" alt="Tasky, the silver bear">
+## Why I built Taskify
 
-Tell **Tasky** what you need to get done in English or Polish. It can fit work around appointments, break a goal into steps and remember how you prefer to plan. You can change a draft or cancel it before anything goes into your calendar.
+I started with a list of tasks. It told me that I had a report to write, but I still had to work out when to write it. A lecture, a journey home and a change of plan could make the list feel out of date by lunchtime.
 
-**Local preview** · Taskify runs in your browser with a server on your computer. The built-in planner works without an AI account. The older GitHub Pages demo does not include this version.
+I wanted to describe my day in my own words, see what would fit and correct one detail without starting again. That last part has shaped a lot of the code. Taskify keeps a proposal separate from my calendar until I review it.
+
+## Meet Tasky
+
+<img align="right" src="public/tasky.png" width="138" alt="Tasky, my silver bear with a glass face">
+
+Tasky is the silver bear sitting on the message box. Ask “When am I free for 45 minutes?” and follow up with “What about tomorrow?” Say “Open calendar” to keep the conversation beside your appointments. Select the bear to minimise that conversation or bring it back.
+
+On the main chat screen, select Tasky for a focus session, a check-in or a little break. Give him a flower and he brings one back. You can drag him along the panel and watch him walk home.
 
 <br clear="right">
 
-Choose **Settings → Language** or **Ustawienia → Język interfejsu** to switch between English, Polish, Hindi, Romanian, Czech, Russian, German, Bulgarian, Lithuanian, Simplified Chinese, French, Spanish, Italian, Korean and Japanese. The setting belongs to this browser. The additional translations are machine-assisted drafts. Tasky's conversation language is separate. Advanced multi-day planning works in Polish and English. For a multi-day draft, try “Help me plan project North. Tomorrow sketch the garden, the day after tomorrow draw the gate, the following day paint the sky. I’m free from 9 to 16. Breaks every 45 minutes for 10 minutes.” Review each day before saving. See [how drafts and corrections work](docs/planning-turns.md).
+Try the [step-by-step examples](docs/walkthrough.md) to see how the calendar, chat and memory work together.
 
-## Keep the calendar in view
+## What Taskify can do
 
-Tell Tasky “Open calendar” and then “Add a task tomorrow at 12”. Supply a title and review the proposal. The calendar changes after approval. Select the bear to hide or restore the input. Scroll the replies above the bear or say “Open chat” to revisit the full exchange.
+| Area | What works in the local preview |
+| --- | --- |
+| Today and calendar | Review the daily briefing, find a free slot, move an appointment, check overlaps and see overnight entries on both days. |
+| Study and projects | Set durations in hours and minutes, see the end time, link tasks to goals and put one-off tasks in order. Review a plan across several days. |
+| Changes of plan | Adjust a draft, cancel it or ask for overdue work to be spread over several days. The scheduler checks availability, existing commitments and supported dependencies. |
+| Money and shopping | Set monthly income, fixed costs and a reserve. Track spending, bills, purchases and deposits towards savings goals in pounds. |
+| Routines and focus | Set recurring reminders, use the focus timer and optionally record check-ins, study minutes and planning patterns. |
+| Workspace | Organise groups into areas, choose a light or dark theme, search entries and review saved notes. Use the browser on desktop or mobile. |
 
-Try “Reschedule overdue tasks from tomorrow over 3 days 9–17”. Tasky checks time windows, project dates and dependencies before proposing a change. See [how to check the result](docs/planning-turns.md).
+**Available with setup** · Local accounts, email reminders, push notifications, cloud chat, local language models and neural memory search each have their own requirements. A browser reminder cannot set a phone’s system alarm.
 
-## An evening with a deadline
+**Still experimental** · Long conversations, several instructions in one message, automatic rescheduling across different daily windows and inferred preferences need review. Mobile integrations still need more testing on physical devices.
 
-You have a team meeting from 18:00 to 19:00 and a report to finish. You want a short break before and after the meeting.
+**Languages** · Settings offers English, Polish, Hindi, Romanian, Czech, Russian, German, Bulgarian, Lithuanian, Simplified Chinese, French, Spanish, Italian, Korean and Japanese. The workspace and conversation languages are separate. I test complex planning mainly in English and Polish. The other thirteen interface translations are machine-assisted and need human review.
 
-> Tomorrow, schedule two 45-minute work blocks for the report from 17:00 to 20:00 with a 15-minute buffer.
+## Screenshots
 
-![Example plan with report sessions at 17:00 and 19:15, a fixed meeting at 18:00 and two fifteen-minute breaks](docs/evening-plan.svg)
+I used one fictional workspace in the English browser build. The conversation and proposals came from Taskify’s built-in local commands. These pictures show what works without a connected language model. Select a picture to inspect it at full size.
 
-Tasky offers both slots. Try “Change the second block to high priority” before selecting **Save plan**. The meeting stays where it is.
+| 1 · Review the proposal | 2 · Check the saved day |
+| --- | --- |
+| [![Two work sessions with a gap for a meeting](docs/screenshots/draft.webp)](docs/screenshots/draft.webp) | [![The calendar with the saved sessions either side of the meeting and Tasky beside it](docs/screenshots/side.webp)](docs/screenshots/side.webp) |
+| **3 · Plan three mornings** | **4 · Check the week** |
+| [![A three-day illustration project awaiting approval](docs/screenshots/multi.webp)](docs/screenshots/multi.webp) | [![Light theme with the selected day and weekly calendar](docs/screenshots/week.webp)](docs/screenshots/week.webp) |
 
-## Set a study session length
+<details>
+<summary>Daily briefing, tasks, linked goals, finances and memory</summary>
 
-Open **Study**, choose **New study** and set **Start time** to 14:00. Choose **4 h** and **Ends** shows 18:00. You can also enter hours and minutes separately. A session that crosses midnight shows **next day**. Leave the start time blank if you only want to plan how long to study.
+| Start the day | See the schedule |
+| --- | --- |
+| ![Tasky’s morning greeting and daily briefing](docs/screenshots/welcome.webp) | ![Schedule, priorities and progress](docs/screenshots/today.webp) |
+| **Open tasks** | **Goals and linked work** |
+| ![Open tasks by priority](docs/screenshots/tasks.webp) | ![Savings targets and linked report tasks](docs/screenshots/linked.webp) |
+| **Monthly budget** | **Review what Tasky remembers** |
+| ![Monthly income, spending and reserve](docs/screenshots/finance.webp) | ![Editable notes and optional planning patterns](docs/screenshots/memory.webp) |
 
-The same controls work for tasks, events, habits and Tasky's drafts. With **Planning patterns** enabled, you can also record how long a completed one-off task or study session took. Clearing the actual duration leaves the planned length in place.
+</details>
 
-## Carry on a conversation
+<details>
+<summary>Tasky’s shortcuts, gifts and phone layouts</summary>
 
-Try “Jutro muszę zrobić raport o 9 albo 10, potem pouczyć się ROS od 11 do 13, a potem przypomnij mi o spacerze”. Pick a start, supply the missing reminder time and adjust the draft with “Pierwsze na 8:30, drugie na 12:00”. Only the final approval changes the calendar.
+![Tasky menu, focus, check-in and gifts](docs/screenshots/play.webp)
 
-Ask “When am I free for 45 minutes?” and follow up with “What about tomorrow?”. For a new study plan, try “Plan 90 minutes study ROS tomorrow with breaks”. Say “Just listen” to talk without creating a plan or “Use a friendly tone” to review a communication preference.
+<p align="center">
+<img src="docs/screenshots/phone.webp" width="36%" alt="Tasky cuddling a heart on a narrow screen">
+<img src="docs/screenshots/mobile-day.webp" width="36%" alt="Today’s schedule in the light phone layout">
+</p>
 
-## What Tasky remembers
+</details>
 
-- **Your preferences.** Ask for shorter replies or one task at a time. Review the suggestion before saving it.
-- **Project decisions.** Save a deadline, clear the chat and ask about that project later. You can edit or forget the note in **Memory**.
-- **Planning patterns.** If you opt in, Tasky can notice when you tend to finish study sessions or which task you keep postponing. Try “Help me start” to find ten minutes for a first step.
+## How it works
 
-The planner also has a calendar, recurring reminders, shopping lists and a spending tracker. A wake-up reminder in a browser does not set the phone's system alarm.
+I built the interface, planning rules, memory selection, model adapters, action checks and save flow. I use existing models for language and embeddings. I haven’t trained the underlying models.
 
-## Everyday Polish
+```mermaid
+flowchart TD
+    UI["React workspace and Tasky chat"] --> Mode{"Cloud chat enabled with consent?"}
+    Mode -->|Yes| API["Node session and revision checks"]
+    API --> Context["Select context and include the full message"]
+    Context --> CF["Cloudflare Workers AI · GPT-OSS 120B"]
+    Mode -->|No| Rules["Local commands and planning state"]
+    Rules -->|When connected and needed| Ollama["Ollama · Qwen3 or Bielik"]
+    CF --> Check["Decode and check proposed actions"]
+    Ollama --> Check
+    Rules --> Check
+    Check --> Reply["Reply, clarification or supported navigation"]
+    Check --> Draft["Review, amend or cancel a proposal"]
+    Draft -->|Approve| Save["Validate and save"]
+    Save --> Guest["Guest browser storage"]
+    Save --> Account["Node.js and SQLite account store"]
+```
 
-Try “Chcialbym jutro pouczyc sie ROS od czternastej do osiemnastej”. The draft should start at 14:00 and last four hours. If tomorrow becomes unavailable, ask “Nie mam czasu jutro, rozloz zadania na kolejne trzy dni”. Review all changes before saving.
+### AI and language models
 
-## Try a change of plan
+| Path | When it runs | What it does |
+| --- | --- | --- |
+| Built-in planner | Available without an AI account, including the standalone build | Handles recognised commands, questions and follow-ups with local rules. It can ask for missing details and build drafts. Unfamiliar wording can fail. |
+| GPT-OSS 120B | The configured cloud chat model, `@cf/openai/gpt-oss-120b`, on a paired server after explicit consent | Receives each submitted chat message first, including greetings, corrections and navigation. Returns a reply and optional structured actions. This route takes precedence over Ollama. |
+| Qwen3 via Ollama | Optional local connection with cloud chat off | Handles eligible English conversation and new calendar drafts. I’ve tested the 4B Instruct route. The adapter also recognises selected 4B, 8B, 14B and 32B installations. |
+| Bielik 4.5B Instruct via Ollama | Optional Polish companion to Qwen3 | Handles Polish conversation in the paired local setup. New structured drafts still go to Qwen3. |
+| Multilingual MiniLM | Optional local encoder for signed-in memory search | Finds related notes by meaning. It produces vectors and does not write replies. |
 
-Tell Tasky “Ola pracuje nad projektem Atlas” and “Projekt Atlas dotyczy robotyki”. Confirm each fact. After a reload ask “Co wiesz o Oli?”. You can review, correct or remove the original notes in Memory.
+The [cloud adapter](server/brain.mjs) checks allowed actions, references, dates, amounts and conflicts. It can retry malformed output once. If the request fails validation, the proposed changes stay out of the calendar. The user can edit and retry. A cloud failure doesn’t silently trigger a local command.
 
-Try “Wypadło mi spotkanie jutro od 14:00 do 15:00”. Tasky offers to move overlapping one-off work or study sessions and shows the revised times before saving.
+Navigation, themes and timers can respond immediately. A proposed schedule or budget change goes through review. Clicking **Save** or pressing Enter with an empty composer when approval is available is a local decision. The model has no database write operation. Device permissions and sensitive account actions still need direct interaction.
 
-## Run locally
+### Memory and context
 
-These instructions are for the owner and authorised users. Use Node.js 24 and npm. From the project folder, run
+I keep the current exchange, an unfinished draft and approved notes separate. Clearing the conversation drops its short-term state. A confirmed project decision can survive a reload. In **Memory** you can review, correct or forget it. Optional history can retain previous facts. Planning patterns are opt-in.
+
+```mermaid
+flowchart LR
+    Q["Current question"] --> A["Active notes for this workspace"]
+    A --> E["Exact names and links"]
+    A --> S["MiniSearch spelling matches"]
+    A --> V["Optional local MiniLM similarity"]
+    E --> R["Prefer exact evidence and rank candidates"]
+    S --> R
+    V --> R
+    R --> C["Selected context"]
+    D["Recent turns, current view and draft"] --> C
+    P["Relevant schedule and budget"] --> C
+```
+
+For cloud chat I limit recent history to 12 excerpts of up to 700 characters each, the draft extract to 4,000 characters and the schedule to 24 entries. Other fields include selected notes, groups, projects, budget figures and the current view. The [context builder](server/brain.mjs) excludes private entries and medication from that schedule list. **The full message you type still goes to Cloudflare**, and details can reappear in recent history. The [local Ollama adapter](server/local-model.mjs) has its own context rules.
+
+### System architecture and tools
+
+| Part | What I use it for |
+| --- | --- |
+| [React and TypeScript](src/assistant.tsx) · Vite | Render the workspace, keep chat available beside a module and build the browser client. |
+| [Shared TypeScript](shared/planner.ts) · [XState](shared/planning-session.ts) · Zod | Calculate occurrences, track planning turns and validate the stored plan. [Constraints](shared/constraints.ts) help place flexible work around fixed commitments. |
+| [MiniSearch](shared/recall-index.ts) · [Python and ONNX](server/semantic.py) | Search spellings in memory and optionally rank related notes locally. |
+| [Node.js](server/main.mjs) · [SQLite](server/plan-store.mjs) | Handle sessions, account revisions, encrypted plans and notebook pages. Nodemailer handles optional email delivery. |
+| [Canvas](src/plush-play.ts) · [motion code](src/play-motion.ts) | Animate Tasky’s face, limbs and gifts against the measured positions of the controls. |
+| Node test runner · Playwright · GitHub Actions | Test rules and persistence, exercise Chromium and run offline checks on Windows and Linux. |
+
+## Engineering challenges and solutions
+
+I’ve written up [five investigations](docs/engineering.md) with the symptoms, decisions, checks and remaining gaps. They cover a date mistaken for a price, corrections to an unfinished plan, stale memory, competing saves and a bear whose feet used to slide.
+
+## Testing and evaluation
+
+| Check | Observed result | What it tells me |
+| --- | --- | --- |
+| `npm test` | 282 tests passed in this local review | The covered rules, adapters, storage and animation checks passed. |
+| `npm run test:memory` | 164 messages and 60 calendar entries. Input fell from 9,195 to 2,570 bytes excluding instructions. | This synthetic example kept the corrected evidence. It measures payload size. A [separate model run](docs/memory.md#a-reproducible-check) measured tokens. |
+| Chromium | The browser suite includes 58 simulated cloud messages on each of two layouts. | It exercises the real action decoder and UI with a controlled transport. |
+| [Historical cloud evaluation](docs/cloud-chat.md) | Both turns passed in 228 of 500 fictional dialogues initially and 294 of 500 after decoder changes. | I replayed the same model outputs. The final single-message prompt has yet to face a fresh full run. |
+
+The cloud benchmark grouped ten independent examples per request. A dialogue had to pass **both** turns. Dates, returning from search and editing several items were particularly difficult. Those results describe a specific benchmark. They can’t predict the success rate of an individual conversation. The [offline browser comparison](docs/dialogue-comparison.md) is a different experiment.
+
+## Privacy and security
+
+- Guest plans and approved notes live in browser storage for that origin. They are unencrypted. Guest data doesn’t migrate into a new account. Treat recovery exports as private.
+- A local account uses a session cookie and a separate tab binding. Passwords use scrypt. The server encrypts plan contents and notebook pages with AES-256-GCM. Some account metadata, including email, is separate. Anyone with both the database and local key can read the encrypted data.
+- Stale revisions are rejected. Keep the proposed edit or export it before reloading. Multi-device conflict recovery still needs field testing.
+- Cloud consent covers the entire submitted message, which can contain financial or health details. Leave cloud chat off if you want to keep chat local. Never put credentials in chat.
+
+## What I’m working on
+
+I’m getting Taskify ready for public use. My first priorities are checking account isolation and recovery, protecting backups and making it clearer what leaves the device. I’m testing requests that combine several actions, changes to dates and corrections made halfway through a plan. I also want to catch cases where a convincing answer leaves something out.
+
+**Next** · Review the extra languages with native speakers, repeat layout and reminder checks on real phones, test email delivery with a provider and measure costs before a hosted pilot. The [roadmap](ROADMAP.md) separates those checks from later work.
+
+## Local setup
+
+For the owner and authorised users, use Node.js 24 and npm. From the repository root run
 
 ```sh
 npm ci
 npm start
 ```
 
-Open [Taskify on this computer](http://127.0.0.1:4173/) and keep the terminal open. Start with the sample day or create an account in **Settings**. Guest data stays in that browser and does not transfer to a new account.
+Open [Taskify on this computer](http://127.0.0.1:4173/) and keep the terminal open. Try the sample day or create a local account in **Settings**. No model is required. For Ollama, see [local setup and model selection](docs/local-assistant.md). For the consent flow see [cloud chat](docs/cloud-chat.md).
 
-**Upgrading an existing installation?** Stop older servers and back up the entire private `.taskify/` folder before saving a plan. The new notebook format needs a matching version of the server. See [storage and upgrades](docs/memory.md#storage-and-upgrades).
-
-Windows users can also follow the [Polish setup guide](START-PL.txt).
-
-## How it works
-
-React and TypeScript power the browser interface. Shared planning rules find free time and check proposals. A Node.js server stores account plans and notes in SQLite. On a paired server, Tasky asks for consent to send every chat message to GPT-OSS 120B on Cloudflare Workers AI. With cloud chat on, the model selects actions before any local command or Ollama handler. See [chat routing and live results](docs/cloud-chat.md).
-
-To use a local model, start Ollama with a supported Qwen model and select **Settings → Tasky · Intelligence → Connect local AI · Ollama**. The local server accepts guests. See [local conversation and planning](docs/local-assistant.md) for Polish Bielik support, personal history, adaptive offers of help, measured journeys and task order. A signed-in account adds encrypted storage and optional semantic recall. See the [local readiness review](docs/local-readiness.md) for the scope of the checks and remaining limits.
-
-Cloud chat works for guests and signed-in users. Consent covers the entire message, including any health or financial details, and selected context from the planner and conversation. Keep sensitive information out of those conversations. See [architecture and data flow](docs/architecture.md) for storage, privacy and model settings.
-
-## Checks and results
-
-After building, run `node scripts/audit-layout.mjs` to inspect layouts and motion in Chromium. The measurements go to `artifacts/layout-audit.json`. See the [interface review](docs/ux-audit.md). Run `node scripts/check-bilingual.mjs` separately with both local models installed. It reports the missed cases and exits with a failure if any phrase check fails.
+**Upgrading?** Stop older servers and back up the entire private `.taskify/` directory first. Notebook storage needs a matching server. Read [storage and upgrades](docs/memory.md#storage-and-upgrades) and the [Windows guide in Polish](START-PL.txt).
 
 ```sh
 npm test
 npm run test:memory
 npm run build
+npx playwright-core install chromium
+npm run test:browser
 ```
 
-[GitHub Actions](https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml) runs the offline checks on Windows and Linux. Live model tests are separate.
+After building, run `node scripts/audit-layout.mjs` to inspect layouts and motion in Chromium. It writes `artifacts/layout-audit.json`. With both local models installed, `node scripts/check-bilingual.mjs` reports missed phrase checks and exits with a failure if any are missed.
 
-In one [reproducible memory test](docs/memory.md#a-reproducible-check) with 164 messages and 60 calendar entries, the model received **1,384 input tokens instead of 3,379**. It recovered both the corrected deadline and the priority. The 59% reduction applies to that example.
+Live inference is opt-in and can consume quota. See [development and tests](CONTRIBUTING.md) before running it.
 
-[Architecture](docs/architecture.md) · [Memory](docs/memory.md) · [Roadmap](ROADMAP.md) · [Change history](CHANGELOG.md) · [Development guide](CONTRIBUTING.md)
+[Architecture](docs/architecture.md) · [Planning examples](docs/planning-turns.md) · [Local readiness](docs/local-readiness.md) · [UX review](docs/ux-audit.md) · [Change history](CHANGELOG.md) · [Windows and Linux checks](https://github.com/AndrewDul/Taskify/actions/workflows/planner.yml)
 
-## Rights
+## Author and licence
 
-Copyright © 2025–2026 Andrzej Dul (DevDul). All rights reserved.
+[Andrzej Dul](https://github.com/AndrewDul) · **DevDul** · [Portfolio](https://dulandrew.com/)
 
-Taskify is proprietary. The source is public for inspection. Please read the [licence terms](LICENSE) before using the code, artwork or documentation. The [third-party notices](THIRD_PARTY_NOTICES.txt) cover bundled dependencies.
+Copyright © 2025–2026 Andrzej Dul. All rights reserved. Taskify is proprietary. The source is public for inspection. Read the [licence](LICENSE) before using the code, artwork or documentation. See [third-party notices](THIRD_PARTY_NOTICES.txt) for bundled dependencies.

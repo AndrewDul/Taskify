@@ -4,6 +4,10 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Showing the local preview
+
+I added an English screenshot tour, documented the model and memory paths and wrote up five engineering problems with their checks and limitations.
+
 ### Playing with Tasky
 
 - Give Tasky a heart, a sweet, a flower or a balloon. Ask for a kiss or a walk, or drag the bear along the top of the chat panel.
