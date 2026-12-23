@@ -6,7 +6,11 @@
 
 ![Tasky changes just the second report session to high priority and leaves both entries open for review](docs/screenshots/change.webp)
 
-*I have a meeting at six. I need two 45-minute sessions for a report, with a quarter of an hour either side of the meeting. Tasky finds two slots. I can change the second one before I save.*
+I booked a meeting for tomorrow from 18:00 to 19:00. Then I asked Tasky to fit some work around it.
+
+> Tomorrow, schedule two 45-minute work blocks for the report from 17:00 to 20:00 with a 15-minute buffer.
+
+Tasky offered 17:00 and 19:15. Try “Change the second block to high priority” before saving. The first block, both breaks and the meeting stay in place.
 
 ## Why I built Taskify
 
