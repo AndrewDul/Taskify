@@ -64,6 +64,9 @@ const keys=['hello','identity','today','tomorrow','week','add','event','study','
 const signals=languages.map(lang=>({lang,fields:keys.map(k=>[k,words(lang[k])] as const)}))
 export function detectLanguage(raw:string,preferred=''){
  const s=norm(raw)
+ // A literal title may also be a command in another language.
+ if(/^(?:stworz|utworz|dodaj|zaplanuj|przeplanuj|zmien|otworz|przenies|pokaz|zapamietaj|przypomnij|przesun)\b/.test(s))return language('pl-PL')
+ if(/^(?:create|add|reschedule|move|remember|open|show)\b/.test(s))return language('en-GB')
  let best=language(preferred),score=0
  for(const {lang,fields} of signals){
   let rank=0

@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "今日未完成",
  "Often postponed": "经常推迟",
  "Short by": "到21点还差",
- "min before 9 pm.": "分钟。"
+ "min before 9 pm.": "分钟。",
+ "Show chat": "显示聊天",
+ "Minimise chat": "最小化聊天",
+ "I’m not sure I understood. Could you put that another way?": "我不确定是否理解正确。可以换种说法吗？",
+ "Draft discarded. Nothing was saved.": "已放弃草稿。没有保存任何内容。"
 }

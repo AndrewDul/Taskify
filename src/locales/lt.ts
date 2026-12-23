@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "Šiandien nebaigta",
  "Often postponed": "Dažnai atidedama",
  "Short by": "Trūksta",
- "min before 9 pm.": "min. iki 21 val."
+ "min before 9 pm.": "min. iki 21 val.",
+ "Show chat": "Rodyti pokalbį",
+ "Minimise chat": "Suskleisti pokalbį",
+ "I’m not sure I understood. Could you put that another way?": "Nesu tikras, ar supratau. Gal gali pasakyti kitaip?",
+ "Draft discarded. Nothing was saved.": "Juodraštis atmestas. Niekas neišsaugota."
 }

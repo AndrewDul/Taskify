@@ -72,14 +72,17 @@ type Props={
  control:(command:Action)=>void
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
- openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
+ compact:boolean; reveal:(date:string)=>void; openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({compact,reveal,interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
+ const [minimised,minimise]=useState(false)
+ useEffect(()=>{if(!compact)minimise(false)},[compact])
  const term=useRef<string>(undefined)
+ const [untitled,setUntitled]=useState('')
  const [restart,setRestart]=useState('')
  useEffect(()=>{
   if(restart){setRestart('');void run(restart)}
@@ -175,7 +178,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const observer=new ResizeObserver(measure)
   observer.observe(composer)
   return ()=>observer.disconnect()
- },[active])
+ },[active,compact,minimised])
  useLayoutEffect(()=>{
   if(!active)return
   const field=area.current!
@@ -186,11 +189,11 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   size()
   window.addEventListener('resize',size)
   return ()=>window.removeEventListener('resize',size)
- },[prompt,active])
+ },[prompt,active,compact,minimised])
  useEffect(()=>{
   if(!active||!scroll.current)return
   scroll.current.scrollTop=scroll.current.scrollHeight
- },[messages,proposal,dialog,busy,active,survey,step,editing])
+ },[messages,proposal,dialog,busy,active,survey,step,editing,compact,minimised])
  useLayoutEffect(()=>{
   if(active&&proposal&&!editing&&document.activeElement===area.current&&window.matchMedia('(max-width: 940px), (pointer: coarse)').matches)
    area.current?.blur()
@@ -216,7 +219,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    root?.classList.remove('typing')
    root?.style.removeProperty('--visible-height')
   }
- },[active])
+ },[active,compact,minimised])
  const add=(text:string,me=false,omit=false,reaction:ReplyTone='reply')=>{
   if(!me)setTone(reaction)
   log(prev=>appendTurn(prev,{text,me,omit}))
@@ -287,6 +290,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   wait(true)
   const ok=await change(approve(p,proposal))
   if(ok){
+   if(compact&&proposal.items?.length)reveal(proposal.items[0].date)
    planning.current=undefined
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
@@ -314,17 +318,29 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const intent=clean(repairInput(input)).replace(/[.!? ]+$/,'')
   const current=planning.current
   const unfinished=!!(current?.agenda||current?.pending||current?.list)
-  const pendingTurn=missing||routine||reviewState||pick||dialog||follow||proposal||unfinished
+  const pendingTurn=untitled||missing||routine||reviewState||pick||dialog||follow||proposal||unfinished
   if(!shortcut&&pendingTurn&&(abandon(intent)||follow&&noDeadline(intent)||unfinished&&!proposal&&/^(?:stop|nie|no|cancel)$/.test(intent))){
    dismiss();showMenu(false);set('');add(input,true,true)
-   add(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.',false,true)
+   add(localLabel(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.','Draft discarded. Nothing was saved.'),false,true)
    return
   }
   const preview=previewRequest(intent)
+  if(untitled&&!shortcut&&!switchSubject(intent)){
+   if(/^(?:nie|no|stop|cancel|anuluj)$/.test(intent)){dismiss();set('');add(tr('Draft discarded. Nothing was saved.'),false,true);return}
+   const name=input.replace(/^(?:pod tytu[łl]em|o nazwie|tytu[łl]|titled|called|named)[: ]+/iu,'')
+   if(!name||name.length>130||sensitiveText(name)||/^(?:tak|yes|save|zapisz|ok|dodaj|add|usun|delete|przenies|move)\b/.test(intent)||input.includes('?')){
+    set('');add(input,true,true);add(polish?'Podaj sam tytuł albo napisz „odpuść”.':'Give just the title or say “cancel”.',false,true);return
+   }
+   setUntitled('');setRestart(untitled+(polish?', pod tytułem ':', titled ')+name);return
+  }
   if(!shortcut&&unfinished&&current&&preview&&(current.agenda||proposal)){
    const info=current.agenda
    const outline=info&&!proposal?[...info.tasks.map(i=>i.date+' · '+i.name),...info.deadlines.map(d=>d.name+' · '+d.dates.join(' / '))].join('\n')+'\n':''
    set('');add(input,true,true);add(outline+current.text,false,true);return
+  }
+  const navigate=!shortcut&&!preview&&pendingTurn?guide(input,p):undefined
+  if(navigate&&!navigate.ask&&['page','group','theme','panel'].includes(navigate.action.mode)){
+   set('');add(input,true,true);add(navigate.text,false,true);control(navigate.action);return
   }
   if(!shortcut&&pendingTurn&&!preview&&(switchSubject(intent)||afterTopicSwitch(input)||follow&&!/\d/.test(intent)&&!/^(?:jutro|pojutrze|dzis|tomorrow|today|w |we |on |nie$|no$|rano|wieczorem)/.test(intent))){
    dismiss();localTurns.current=[];previousNote.current=undefined;calendar.current=undefined;entity.current=undefined;recallThread.current=undefined
@@ -384,6 +400,11 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
+  if(!pendingTurn&&!shortcut&&/^(?:dodaj zadanie|add (?:a )?task) (?:dzis(?:iaj)?|jutro|pojutrze|today|tomorrow) (?:o |at )?\d\d?(?:[:.]\d\d)?(?: ?[ap]m)?$/.test(intent)){
+   const polishTitle=intent.startsWith('dodaj')
+   add(input,true,true);setUntitled(q.replace(/[.!?]+$/,''))
+   present({text:polishTitle?'Mam dzień i godzinę. Jak nazwać zadanie?':'I have the day and time. What should I call the task?'},polishTitle);return
+  }
   const list=current?.list
   const pendingPlan=current?.pending
   const agenda=current?.agenda
@@ -642,7 +663,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    r??=offline()
    if(!r){
     r=locale.code==='pl-PL'||pl?{text:'Nie jestem pewien, czy dobrze rozumiem. Możesz napisać to inaczej?'}:
-     locale.code==='en-GB'?{text:'I’m not sure I understood. Could you put that another way?'}:help(locale)
+     !preferred||locale.code==='en-GB'?{text:tr('I’m not sure I understood. Could you put that another way?')}:help(locale)
     puzzle(true)
    }
    if(r.dialog||r.follow)puzzle(true)
@@ -694,21 +715,22 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   notify(localLabel(pl?'Czat wyczyszczony. Zapisane notatki i plany pozostały bez zmian.':'Chat cleared. Saved notes and plans are unchanged.','Chat cleared. Saved notes and plans are unchanged.'))
  }
  function dismiss(){
-  planning.current=undefined;term.current=undefined;explanation.current=undefined;suggest(undefined);setHelpOffer(undefined);invitation.current=undefined
+  planning.current=undefined;setUntitled('');term.current=undefined;explanation.current=undefined;suggest(undefined);setHelpOffer(undefined);invitation.current=undefined
   setMissing(undefined)
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(planning.current?.list||planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
+ const openDraft=!!(untitled||planning.current?.list||planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
+ const collapsed=compact&&minimised
  const toggleMenu=()=>{setDayOpen(false);showMenu(!menu)}
- return <section data-tasky-pending={!!(openDraft||prompt||busy||listening||editing||survey||step||pick||helpOffer)} ref={stage} className={'taskyStage'+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
+ return <section data-tasky-pending={!!(openDraft||prompt||busy||listening||editing||survey||step||pick||helpOffer)} ref={stage} className={'taskyStage'+(compact?' companion':'')+(collapsed?' minimised':'')+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
     <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen&&!interrupted}/>
-     <button type="button" title={tr("Tasky options")} className="tapTeddy" aria-label={tr("Tasky shortcuts")} aria-expanded={menu} onClick={toggleMenu}/>
+     <button type="button" title={tr(compact?collapsed?'Show chat':'Minimise chat':'Tasky options')} className="tapTeddy" aria-label={tr(compact?collapsed?'Show chat':'Minimise chat':'Tasky shortcuts')} aria-expanded={compact?!collapsed:menu} onClick={compact?()=>{showMenu(false);minimise(!collapsed)}:toggleMenu}/>
     </div>
     {menu&&<div className="taskyMenu" role="group" aria-label={tr("Tasky options")}>
      <button onClick={focusNext}><Timer/>{localLabel(pl?'Skupienie':'Focus','Focus')}</button>
@@ -723,7 +745,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
      </label>
      {messages.length>0&&<button className="newChat" disabled={busy} onClick={clearChat}><Eraser/>{localLabel(pl?'Wyczyść rozmowę':'Clear chat','Clear chat')}</button>}
     </div>}
-    {!messages.length&&<div className="welcome">
+    {!messages.length&&!compact&&<div className="welcome">
      {!checkIn&&<h1 dir="auto">{uiLanguage==='pl'?'Cześć!':greeting}</h1>}
      {checkIn||(!openDraft&&<Briefing invite={invite} p={p} run={v=>run(v,true)} focus={focus} pulse={pulse} check={quickCheck} pl={pl}/>)}
      {!checkIn&&(openDraft?<div className="resume">
@@ -736,15 +758,15 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
        <span>{nextPlan.task.title}</span>
       </button>:null)}
     </div>}
-    {messages.length>0&&<div className="thread" ref={scroll} role="log" aria-label={tr("Tasky conversation")} aria-live="polite">
+    {(messages.length>0||compact)&&<div className="thread" ref={scroll} role="log" aria-label={tr("Tasky conversation")} aria-live="polite">
      <div className="transcript">
-      {messages.map((m,i)=>m.me
+      {messages.map((m,i)=>compact&&m.me?null:m.me
        ?<div dir="auto" className="myMessage" key={i}>{m.text}</div>
        :<div className="taskyMessage" key={i}><ReplyOrb phase={m===last?phase:'idle'}/><div dir="auto">{m.text}</div></div>)}
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{pl?(proposal?'Zapisuję plan…':'Sprawdzam plan…'):proposal?'Saving your plan…':'Checking your plan…'}</div>}
-      {(follow||planning.current?.list||planning.current?.pending||planning.current?.agenda)&&!proposal&&!busy&&<button className="link" onClick={()=>run(polish?'Odpuść szkic':'Discard draft')}>{tr('Discard draft')}</button>}
+      {(untitled||follow||planning.current?.list||planning.current?.pending||planning.current?.agenda)&&!proposal&&!busy&&<button className="link" onClick={()=>run(polish?'Odpuść szkic':'Discard draft')}>{tr('Discard draft')}</button>}
       {missing&&<button className="link" onClick={()=>run(missing.pl?'Anuluj':'Cancel')}>{missing.pl?'Anuluj':'Cancel'}</button>}
       {pick&&<button className="link" onClick={()=>run(pick.request.pl?'Anuluj':'Cancel')}>{pick.request.pl?'Anuluj':'Cancel'}</button>}
       {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}
@@ -780,7 +802,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     </div>}
    </div>
    <div className="composerWrap" ref={bar}>
-    <Ribbon/>
+    {!compact&&<Ribbon/>}
     <div className="composer" onClick={e=>{
      if(!(e.target as Element).closest('button,textarea')){
       setDayOpen(false)

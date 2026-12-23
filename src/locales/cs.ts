@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "Dnes nedokončeno",
  "Often postponed": "Často odkládané",
  "Short by": "Chybí",
- "min before 9 pm.": "min do 21:00."
+ "min before 9 pm.": "min do 21:00.",
+ "Show chat": "Zobrazit chat",
+ "Minimise chat": "Minimalizovat chat",
+ "I’m not sure I understood. Could you put that another way?": "Nejsem si jistý, zda rozumím. Můžeš to říct jinak?",
+ "Draft discarded. Nothing was saved.": "Koncept byl zahozen. Nic se neuložilo."
 }

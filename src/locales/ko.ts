@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "오늘 미완료",
  "Often postponed": "자주 미루는 일",
  "Short by": "21시까지",
- "min before 9 pm.": "분이 부족합니다."
+ "min before 9 pm.": "분이 부족합니다.",
+ "Show chat": "채팅 표시",
+ "Minimise chat": "채팅 최소화",
+ "I’m not sure I understood. Could you put that another way?": "제대로 이해했는지 모르겠어요. 다르게 표현해 주시겠어요?",
+ "Draft discarded. Nothing was saved.": "초안을 삭제했어요. 저장된 내용이 없습니다."
 }

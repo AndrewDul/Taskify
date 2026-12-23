@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "आज अधूरे",
  "Often postponed": "अक्सर टाले गए",
  "Short by": "रात 9 बजे तक",
- "min before 9 pm.": "मिनट की कमी है।"
+ "min before 9 pm.": "मिनट की कमी है।",
+ "Show chat": "चैट दिखाएँ",
+ "Minimise chat": "चैट छोटी करें",
+ "I’m not sure I understood. Could you put that another way?": "मुझे ठीक से समझ नहीं आया। क्या आप इसे दूसरे शब्दों में बता सकते हैं?",
+ "Draft discarded. Nothing was saved.": "ड्राफ़्ट हटा दिया गया। कुछ भी सहेजा नहीं गया।"
 }

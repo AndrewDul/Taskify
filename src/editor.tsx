@@ -8,8 +8,8 @@ import {gbp,correctDate,done,Item,itemSchema,kinds,Plan,scheduled} from '../shar
 import {DurationPicker} from './duration'
 import {calendar,native,sendDevice} from './device'
 import {eligible} from '../shared/memory'
-export function Dialog({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
- return <div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}><section className="popup" role="dialog" aria-label={title} aria-modal="true"><div className="popupTitle"><h2>{title}</h2><button className="icon" aria-label={tr("Close")} onClick={close}><X/></button></div>{children}</section></div>
+export function Dialog({title,close,children,inline}:{inline?:boolean,title:string,close:()=>void,children:React.ReactNode}){
+ return <div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}><section className="popup" role={inline?'region':'dialog'} aria-label={title} aria-modal={inline?undefined:true}><div className="popupTitle"><h2>{title}</h2><button className="icon" aria-label={tr("Close")} onClick={close}><X/></button></div>{children}</section></div>
 }
 export function Amount({label,v,set}:{label:string,v:number,set:(n:number)=>void}){
  return <label>{tr(label)} (£)<input type="number" step=".01" min="0" max="100000000" defaultValue={v?v/100:''} placeholder="0.00" onChange={e=>set(Math.round(+e.target.value*100))}/></label>

@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "Не завершено сегодня",
  "Often postponed": "Часто откладывается",
  "Short by": "Не хватает",
- "min before 9 pm.": "мин до 21:00."
+ "min before 9 pm.": "мин до 21:00.",
+ "Show chat": "Показать чат",
+ "Minimise chat": "Свернуть чат",
+ "I’m not sure I understood. Could you put that another way?": "Не уверен, что правильно понял. Можешь сказать иначе?",
+ "Draft discarded. Nothing was saved.": "Черновик отменён. Ничего не сохранено."
 }

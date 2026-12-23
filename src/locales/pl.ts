@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "Pozostało na dziś",
  "Often postponed": "Często odkładane",
  "Short by": "Do 21:00 brakuje",
- "min before 9 pm.": "min na dzisiejsze zadania."
+ "min before 9 pm.": "min na dzisiejsze zadania.",
+ "Show chat": "Pokaż czat",
+ "Minimise chat": "Zminimalizuj czat",
+ "I’m not sure I understood. Could you put that another way?": "Nie jestem pewien, czy dobrze rozumiem. Możesz napisać to inaczej?",
+ "Draft discarded. Nothing was saved.": "Odkładam szkic. Niczego nie zapisałem."
 }

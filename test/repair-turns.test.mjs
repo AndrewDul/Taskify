@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {catchUp,glossary,projectContext} from '../shared/continuity.ts'
-import {blank,empty,planSchema} from '../shared/planner.ts'
+import {blank,empty,planSchema,shift} from '../shared/planner.ts'
+import {detectLanguage} from '../shared/languages.ts'
 import {approve,talk} from '../shared/tasky.ts'
 import {guide} from '../shared/control.ts'
 import {workspaceCommand} from '../shared/workspace.ts'
@@ -9,6 +10,36 @@ import {planningTurn} from '../shared/planning-turn.ts'
 import {repairCommand} from '../shared/repair.ts'
 const now=new Date('2027-03-01T12:00')
 const ask=(s,last)=>planningTurn(s,empty(),now,undefined,last?.pending,last?.agenda,last?.list)
+
+test('titles cannot override a clear command or turn a personal question into a definition',()=>{
+ for(const title of ['Studio','Travel','Study','Hola','Today']){
+  assert.equal(detectLanguage('stworz nowa grupe '+title).code,'pl-PL')
+  assert.equal(detectLanguage('Create group '+title).code,'en-GB')
+ }
+ for(const q of ['What does she like?','What is my favourite film?','What does he do?','What is my budget?'])
+  assert.equal(glossary(q,empty()),undefined)
+})
+
+test('a year of interruptions and reloads preserves approved definitions, task IDs and private time',()=>{
+ let p=empty()
+ for(let n=0;n<365;n++){
+  const day=shift('2027-01-01',n)
+  const note=glossary('Remember that glint means draft '+n,p)
+  p=approve(p,note.change)
+  const task={...blank('Study',shift(day,-1)),title:'Research '+n,duration:15+n%45}
+  const fixed={...blank('Event',day),title:'Private',time:'09:00',private:true,duration:20+n%30}
+  p.items.push(task,fixed)
+  const r=catchUp(n%2?'Przenieś zaległe zadania na dzisiaj 9-14':'Reschedule overdue tasks today 9-14',p,new Date(day+'T08:00'))
+  assert.deepEqual(r.change.items.map(i=>i.id),[task.id])
+  assert.doesNotMatch(JSON.stringify(r),/Private/)
+  p=approve(p,r.change)
+  p.items.find(i=>i.id===task.id).checks.push(day)
+  if(n%14===0)p=planSchema.parse(JSON.parse(JSON.stringify(p)))
+  assert.match(glossary('What does glint mean?',p).text,new RegExp('draft '+n+'$'))
+  assert.equal(p.memory.length,1)
+ }
+ assert.equal(new Set(p.items.map(i=>i.id)).size,730)
+})
 
 test('the same unfinished draft survives repeated preview requests and a late date choice',()=>{
  let a=ask('Pomóż zaplanować projekt Latarnia. Jutro wieża, schody, pojutrze dach, kolejnego dnia okna. Do końca tygodnia muszę uczyć się fizyki bo mam egzamin 9 maja a nie 12 maja. Codziennie od 9 do 18.')
@@ -21,6 +52,12 @@ test('the same unfinished draft survives repeated preview requests and a late da
  assert.equal(ask('przyjmij 12 maja',a).change.items.at(-1).date,'2027-05-12')
 })
 test('a day with no deadline retains repeated chores, the day correction and bedtime',()=>{
+ for(const q of ['Zaplanuj jutro zakupy, obiad, spacer, wstaję o 8 i idę spać o 22',
+  'Plan tomorrow 9-15 maps, drawing, phone call','Zaplanuj jutro zakupy, obiad, spacer od 8 do 21']){
+  const day=ask(q)
+  assert.equal(day.change.items.length,3)
+  assert.ok(day.change.items.every(i=>i.date==='2027-03-02'&&!/\d/.test(i.title)))
+ }
  const a=ask('Zaplanuj mi na dziś spacer, naukę geometrii, telefon do biura, spacer, spanie')
  assert.ok(a.list)
  const b=ask('bez terminu, jutrzejszy dzień, wstaję o 8 i idę spać o 23',a)

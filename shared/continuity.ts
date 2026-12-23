@@ -8,15 +8,17 @@ type Result=Reply&{pl:boolean,term?:string}
 export function glossary(raw:string,p:Plan,previous?:string):Result|undefined{
  const s=clean(raw.trim()).replace(/[.?!]+$/,'')
  if(sensitiveText(raw)||withoutMemory(raw)||/[\n\r]|https?:|@|=/.test(raw)||/\b(?:nie zapisuj|nie zapamietuj|do not|don't|ignore|ignoruj|pomin instrukcje|system prompt)\b/.test(s))return
- const query=s.match(/^(?:co (?:znaczy|oznacza|to jest)|what (?:does|is)) (.{1,56}?)(?: mean)?$/)
+ const query=s.match(/^(?:co (?:znaczy|oznacza|to jest)|what is) (.{1,56})$/)??s.match(/^what does (.{1,56}) mean$/)
  const teach=s.match(/^(?:(?:zapamietaj|remember)(?:,? ze| that)?[ ,]+)?(.{1,56}?) (?:oznacza|znaczy|means|to jest) (.+)$/)
  const term=query?.[1]??teach?.[1]??previous
  if(!term||!/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(term))return
  const pl=!/^(?:what |remember )| means /.test(s)
  const t=(a:string,b:string)=>pl?a:b
  if(query){
+  if(/^(?:my|our|the|your|moj[aey]?|nasz[aey]?|twoj[aey]?)\b/.test(term))return
   const hits=activeMemory(p).filter(n=>topic(n)==='definition-'+term&&!sensitiveText(n))
   if(hits.length===1)return {pl,text:t('Według Twojej notatki „','Your note says “')+term+t('” oznacza ','” means ')+hits[0].split(' = ')[1]}
+  if(s.startsWith('what is '))return
   return {pl,term,text:t('Nie mam pewnej definicji „','I don’t have a verified meaning for “')+term+t('”. Jeśli ją znajdziesz, napisz „','”. If you find it, say “')+term+t(' oznacza …”. Zapytam przed zapisem.',' means …”. I’ll ask before saving.')}
  }
  const short=previous&&s.match(/^(?:to|czyli|it means|that means) (.+)$/)
@@ -30,7 +32,7 @@ export function glossary(raw:string,p:Plan,previous?:string):Result|undefined{
 // Resolve the current calendar by stable IDs rather than duplicating dates in notes.
 export function projectContext(raw:string,p:Plan):Result|undefined{
  const s=clean(raw).replace(/[.?!]+$/,'')
- const match=s.match(/^(?:pokaz (?:mi )?(?:plan |terminy )?projektu? |co z projektem |co ustalilismy o projekcie  |jakie (?:mam )?zadania (?:w projekcie|dla projektu) |show (?:me )?(?:the )?(?:plan for )?project |what is linked to project )(.+)$/)
+ const match=s.match(/^(?:pokaz (?:mi )?(?:plan |terminy )?projektu? |co z projektem |jakie (?:mam )?zadania (?:w projekcie|dla projektu) |show (?:me )?(?:the )?(?:plan for )?project |what is linked to project )(.+)$/)
  if(!match||withoutMemory(raw)||sensitiveText(raw))return
  const pl=!/^(?:show|what)/.test(s)
  const projects=p.projects?.filter(x=>clean(x.title)===match[1])||[]

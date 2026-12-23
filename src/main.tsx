@@ -30,6 +30,7 @@ import {api,cloudEnabled,pushEnabled,calendar,disablePush,download,enablePush,in
 import './styles.css'
 import './glass.css'
 import './workspace.css'
+import './companion.css'
 import './mascot.css'
 import './personal.css'
 const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tasks',ListChecks],['Study',GraduationCap],['Finance',Wallet],['Shopping',ShoppingBag],['Goals',Target],['Routines',Activity],['Insights',Timer]]
@@ -49,6 +50,7 @@ function Planner({user,guest,initial}:Workspace){
   const timer=window.setTimeout(()=>celebrate(0),1900)
   return ()=>clearTimeout(timer)
  },[cheer])
+ const [companion,dock]=useState(false)
  const [demo,demoMode]=useState(guest?.demo??false),[tab,show]=useState('Today'),[group,filter]=useState(''),[side,expand]=useState(localStorage.mobileSidebar==='open')
  const [today,setToday]=useState(dateKey()),[day,choose]=useState(dateKey()),[view,mode]=useState('Week'),[now,tick]=useState(when())
  const [popup,open]=useState(''),[edit,setEdit]=useState<Item>(),[dayOpen,setDayOpen]=useState(false),[search,query]=useState(''),[alert,notify]=useState('')
@@ -117,9 +119,10 @@ function Planner({user,guest,initial}:Workspace){
  function control({mode,target}:Action){
   if(mode==='mail')void act(()=>emailAlerts(target==='enable'))
   if(mode==='theme')theme(target==='pearl')
-  if(mode==='page')go(target)
-  if(mode==='group')go('Tasks',target)
+  if(mode==='page')go(target,'',target!=='Tasky')
+  if(mode==='group')go('Tasks',target,true)
   if(mode==='panel'){
+   if(['Settings','Search','Tasky memory','Reminders','Privacy','Install Taskify'].includes(target)){dock(true);setDayOpen(false)}
    if(target==='Monthly budget')budget()
    else open(target)
   }
@@ -151,9 +154,9 @@ function Planner({user,guest,initial}:Workspace){
  const invite=dueCheck(p,today)&&answered!==today
  const [checkRequest,requestCheck]=useState(0)
  function check(){go('Tasky');requestCheck(n=>n+1)}
- function go(section:string,g=''){
-  close();filter(g);scope('Open')
-  setDayOpen(section==='Today')
+ function go(section:string,g='',beside=companion&&section!=='Tasky'){
+  dock(beside);close();filter(g);scope('Open')
+  setDayOpen(!beside&&section==='Today')
   show(section==='Tasky'?'Today':section)
   window.scrollTo(0,0)
  }
@@ -506,7 +509,7 @@ function Planner({user,guest,initial}:Workspace){
  }
  function dialogs(){
   if(!popup)return null
-  return <Dialog title={tr(popup)} close={()=>{if(edit)open('');else close()}}>
+  return <Dialog inline={inline} title={tr(popup)} close={()=>{if(edit)open('');else close()}}>
    {popup==='Edit bill schedule'&&billing&&<div className="stack">
     <p>{billing.original.title} · {billing.when}{tr(". Earlier dates keep their prices.")}</p>
     {(['once','future'] as const).map(scope=><button key={scope} className="soft" disabled={scope==='future'&&billing.original.checks.some(day=>day>=billing.when)} onClick={()=>{
@@ -540,7 +543,8 @@ function Planner({user,guest,initial}:Workspace){
   </Dialog>
  }
  const focusTask=items.find(i=>i.id===focusItem)
- const home=tab==='Today'
+ const inline=companion&&!edit&&['Settings','Search','Tasky memory','Reminders','Privacy','Install Taskify'].includes(popup)
+ const home=tab==='Today'&&!companion
  const ordered=layout.sections.flatMap(section=>nav.filter(([title])=>title===section&&['Today','Calendar','Tasks'].includes(title)))
  const topGroups=layout.spaces.filter(s=>s.visible&&!areas.some(a=>a.key===areaOf(s)))
  const areaTitle=area?areaLabel(area):tr(tab)
@@ -562,27 +566,27 @@ function Planner({user,guest,initial}:Workspace){
  <button className="link customiseButton" title={tr("Customise workspace")} aria-label={tr("Customise workspace")} onClick={customise}><SlidersHorizontal/><span>{tr("Customise")}</span></button>
  <div className="foot"><button onClick={()=>open('Settings')}><span className="avatar">{!first?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||tr('My planner')}</b><small>{signed?tr('Local account'):demo?tr('Demo workspace'):tr('On this device')}</small></div><Settings/></button></div>
  </aside>
- <main className={home?'home':''}><div className="canvas">
+ <main className={home?'home':companion?'withCompanion':''}><div className="canvas">
  <div className="toolbar">
   <button ref={menuTrigger} className="icon mobile openMenu" onClick={()=>side?closeMenu():expand(true)} aria-label="Menu" title={side?tr('Collapse sidebar'):tr('Expand sidebar')} aria-expanded={side} aria-controls="plannerMenu"><Menu/></button>
   <div className="crumb"><span className="desk">{tr("Workspace")}</span><ChevronRight className="desk"/>{group?groupLabel(group):area?areaLabel(area):tr(currentTab)}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>{tr("Demo · Start empty")}</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label={tr("Open focus timer")} onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title={tr("Undo last change")} aria-label={tr("Undo last change")} disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label={tr("Reminders")} onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label={tr("Settings")} className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
   {!home&&<button className="floatAI desk" onClick={()=>go('Tasky')}><MessagesSquare/>{tr("Ask Tasky")}</button>}
  </div>
- <Assistant interrupted={!!(popup||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
-  cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
+ <Assistant compact={companion} reveal={date=>{if(tab==='Calendar'){choose(date);calScope('')}}} interrupted={!!(popup&&!inline||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+  cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home||companion} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+(first?', '+first:'')} date={homeDay(today)}>
   {home&&content()}
  </Assistant>
  {!!cheer&&(!home||dayOpen)&&<div className="taskyCheer" key={cheer} role="status"><CheckCircle2/> {tr("Task complete")}</div>}
- {!home&&<>
-  <div className="title"><div><p>{homeDay(today)}</p><h1>{group?groupLabel(group):areaTitle}</h1></div>{area&&!nav.some(([key])=>key===tab)&&!childrenOf(tab).length?<button className="white" onClick={()=>addGroup(tab)}>{tr("New group")}</button>:newItemButton}</div>
+ {!home&&<div className={companion?'commandBoard':'boardContents'}>
+  {inline?dialogs():<><div className="title"><div><p>{homeDay(today)}</p><h1>{group?groupLabel(group):areaTitle}</h1></div>{area&&!nav.some(([key])=>key===tab)&&!childrenOf(tab).length?<button className="white" onClick={()=>addGroup(tab)}>{tr("New group")}</button>:newItemButton}</div>
   {area&&<div className="line wrap">{childrenOf(area.key).map(s=><button className="soft" key={s.name} aria-label={tr('Open group ')+groupLabel(s.name)} onClick={()=>go('Tasks',s.name)}><Folder/>{groupLabel(s.name)}</button>)}<button className="link" onClick={()=>addGroup(tab)}><Plus/>{tr("Add subgroup")}</button></div>}
   {content()}
   <footer>{tr("Taskify by DevDul")} <span>·</span> {saving?tr('Saving…'):signed?tr('Saved on local server'):tr('Stored on this device')}</footer>
- </>}
+ </>}</div>}
  </div></main>
  {edit&&<div hidden={!!popup}><Editor occurrence={!!billing?.scope} initial={edit} p={p} close={close} save={save} remove={()=>remove(edit)} notify={flash} settings={()=>open('Settings')}/></div>}
- {dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
+ {!inline&&dialogs()}{conflict&&<Conflict plan={conflict} close={()=>setConflict(undefined)}/>}{alert&&<button className="toast" role="status" onClick={()=>notify('')}>{alert}<X/></button>}</>
 }
 if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render(<App/>)

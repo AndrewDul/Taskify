@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "Sin terminar hoy",
  "Often postponed": "Se aplaza a menudo",
  "Short by": "Faltan",
- "min before 9 pm.": "min antes de las 21:00."
+ "min before 9 pm.": "min antes de las 21:00.",
+ "Show chat": "Mostrar chat",
+ "Minimise chat": "Minimizar chat",
+ "I’m not sure I understood. Could you put that another way?": "No sé si te he entendido. ¿Puedes decirlo de otra manera?",
+ "Draft discarded. Nothing was saved.": "Borrador descartado. No se ha guardado nada."
 }

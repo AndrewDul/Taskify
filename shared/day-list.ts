@@ -11,7 +11,7 @@ type DayReply=Reply&{pl:boolean,list:DayList}
 export function dayList(raw:string,p:Plan,now:Date,prior?:DayList):DayReply|undefined{
  const s=clean(raw),today=dateKey(now)
  const days=s.match(marker)||[]
- if(days.length>1||sensitiveText(prior?s.replace(/\b(?:ide spac|go to bed)\b/g,''):raw))return
+ if(days.length>1||sensitiveText(s.replace(/\b(?:ide spac|go to bed|zasypiam)(?= (?:o |at )?\d)/g,'')))return
  const pl=prior?.pl??/\b(?:zaplanuj|uloz|rozplanuj|rozpisz|ogarnij|dzis|jutro)\b/.test(s)
  const t=(a:string,b:string)=>pl?a:b
  const range=s.match(hours)
@@ -26,7 +26,9 @@ export function dayList(raw:string,p:Plan,now:Date,prior?:DayList):DayReply|unde
   if(!/^(?:(?:prosze|please|pomoz mi) )?(?:zaplanuj|uloz|rozplanuj|rozpisz|ogarnij|plan|schedule)\b/.test(s)||!/[;,]/.test(s)||/\b(?:egzamin\w*|assessment|deadline|exam|projekt|project|codziennie|daily|zapamietaj|remember|dodaj|add|usun|delete)\b/.test(s))return
   const body=raw.replace(/^(?:(?:prosze|proszę|please|pom[oó][żz] mi) )?(?:zaplanuj|u[łl][oó][żz]|rozplanuj|rozpisz|ogarnij|plan|schedule)\s*(?:mi |my )?(?:na |for )?(?:dzis(?:iaj)?|dzi[sś]|jutro|pojutrze|today|tomorrow)?(?:\s+(?:dzie[nń]|day))?[\s:,-]*/iu,'')
   let text=body
-  if(range)text=body.replace(/^(?:od |from )?\d\d?(?::\d\d)?\s*(?:do|to|[-–])\s*\d\d?(?::\d\d)?[\s,:-]*/i,'')
+  if(wake&&sleep)text=text.replace(/[,;. ]+(?:wstaj[ęe]|budz[ęe] si[ęe]|wake up) (?:o |at )?\d\d?(?::\d\d)?[ ,]+(?:i |and )?(?:id[ęe] spa[ćc]|zasypiam|go to bed) (?:o |at )?\d\d?(?::\d\d)?[.! ]*$/iu,'')
+  if(range)text=text.replace(/^(?:od |from )?\d\d?(?::\d\d)?\s*(?:do|to|[-–])\s*\d\d?(?::\d\d)?[\s,:-]*/i,'')
+  if(range)text=text.replace(/[,; ]+(?:od |from )?\d\d?(?::\d\d)?\s*(?:do|to|[-–])\s*\d\d?(?::\d\d)?[.! ]*$/i,'')
   if(hours.test(clean(text))||/\b(?:wstaje|ide spac|wake up|go to bed)\b/.test(clean(text)))return
   parts=text.split(/\s*[,;]\s*|\s+(?:oraz|a potem|and then)\s+/i).map(v=>v.replace(/^(?:i |and )/i,'').trim()).filter(Boolean)
   if(parts.length<2)return

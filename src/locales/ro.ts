@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "Neterminate azi",
  "Often postponed": "Amânat frecvent",
  "Short by": "Lipsesc",
- "min before 9 pm.": "min până la 21:00."
+ "min before 9 pm.": "min până la 21:00.",
+ "Show chat": "Arată conversația",
+ "Minimise chat": "Minimizează conversația",
+ "I’m not sure I understood. Could you put that another way?": "Nu sunt sigur că am înțeles. Poți reformula?",
+ "Draft discarded. Nothing was saved.": "Ciornă eliminată. Nu s-a salvat nimic."
 }

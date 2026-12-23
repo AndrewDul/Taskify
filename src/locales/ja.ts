@@ -763,5 +763,9 @@ export default {
  "Unfinished today": "今日の未完了分",
  "Often postponed": "よく延期される項目",
  "Short by": "21時までにあと",
- "min before 9 pm.": "分不足しています。"
+ "min before 9 pm.": "分不足しています。",
+ "Show chat": "チャットを表示",
+ "Minimise chat": "チャットを最小化",
+ "I’m not sure I understood. Could you put that another way?": "うまく理解できませんでした。別の言い方で教えてもらえますか？",
+ "Draft discarded. Nothing was saved.": "下書きを破棄しました。何も保存していません。"
 }

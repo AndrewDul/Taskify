@@ -51,6 +51,7 @@ export function guide(raw:string,p:Plan):Guide|undefined{
  const area=findArea(layoutOf(p),name)
  const group=p.groups.find(g=>clean(g)===name)
  if(open&&group&&(!area||/grupe |group /.test(s)))return result('group',group,group)
+ if(open&&/^(?:tasky|czat|chat)$/.test(name))return result('page','Tasky','Tasky')
  if(open&&/^(?:plan|moj plan|moje plany|plan dnia|my plan|plan na dzis)$/.test(name))return result('page','Today',pl?'plan dnia':'today’s plan')
  if(open&&area)return result('page',area.key,area.name)
  if(ask&&/dodac|utworzyc|stworzyc|add|create|ustawic/.test(s)){
@@ -58,7 +59,7 @@ export function guide(raw:string,p:Plan):Guide|undefined{
   if(kind)return result('form',kind,({Alarm:'Routines → Alarm',Bill:'Finance → Add bill',Study:'Study → New study',Goal:'Goals → New goal',Expense:'Finance → New expense',Event:'Calendar → New event',Task:'Tasks → New task'})[kind])
  }
  if(open&&near(name,'kalendarz'))return result('page','Calendar','kalendarz')
- for(const [title,re,path] of panels)if(re.test(s))return result('panel',title,path)
+ for(const [title,re,path] of panels)if(re.test(s))return result('panel',title,pl&&!ask?({Privacy:'prywatność','Install Taskify':'instalację Taskify',Settings:'ustawienia','Tasky memory':'pamięć','Customise workspace':'ustawienia przestrzeni','Monthly budget':'budżet miesięczny',Focus:'minutnik',Reminders:'przypomnienia',Search:'wyszukiwarkę'} as Record<string,string>)[title]:path)
  for(const [title,re] of pages)if(re.test(s))return result('page',title,pl?({Today:'plan dnia',Calendar:'kalendarz',Tasks:'zadania',Insights:'statystyki',Finance:'finanse',Shopping:'zakupy',Study:'naukę',Goals:'cele',Routines:'rutyny'} as Record<string,string>)[title]:title)
  if(ask&&/taskify|pomoc|help/.test(s))return result('panel','Customise workspace',pl?'W Customise możesz ustawić sfery, grupy i kolejność menu':'Use Customise for areas, groups and menu order')
 }
