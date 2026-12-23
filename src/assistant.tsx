@@ -32,6 +32,7 @@ import {Drafts} from './drafts'
 import {Teddy} from './mascot'
 import {abandon,previewRequest,noDeadline,switchSubject} from '../shared/repair'
 import {glossary,projectContext,catchUp} from '../shared/continuity'
+import {createPlanningSession} from '../shared/planning-session'
 import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
@@ -87,7 +88,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
  useEffect(()=>{
   if(restart){setRestart('');void run(restart)}
  },[restart])
- const planning=useRef<ReturnType<typeof planningTurn>>(undefined)
+ const [planning]=useState(createPlanningSession)
  const live=useRef(p)
  live.current=p
  const recallThread=useRef<RecallThread|undefined>(undefined)
@@ -271,11 +272,12 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
  async function apply(){
   if(committing.current)return
   committing.current=true
-  try{await saveDraft()}finally{committing.current=false}
+  planning.save()
+  try{await saveDraft()}finally{planning.retry();committing.current=false}
  }
  async function saveDraft(){
   if(!proposal||busy||editing)return
-  if(snapshot.current!==p){offer(undefined);add(localLabel(polish?'Plan się zmienił. Zapytaj ponownie, żebym mógł sprawdzić aktualne dane.':'Your plan has changed. Please ask again so I can check the latest details.','Your plan has changed. Please ask again so I can check the latest details.'),false,false,'warning');return}
+  if(snapshot.current!==p||planning.stale(p)){planning.reset();offer(undefined);add(localLabel(polish?'Plan się zmienił. Zapytaj ponownie, żebym mógł sprawdzić aktualne dane.':'Your plan has changed. Please ask again so I can check the latest details.','Your plan has changed. Please ask again so I can check the latest details.'),false,false,'warning');return}
   for(const item of proposal.items||[]){
    const issue=itemIssue(item,p.items.find(old=>old.id===item.id),new Date(),polish)
    if(issue){add(issue,false,true,'warning');return}
@@ -291,7 +293,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   const ok=await change(approve(p,proposal))
   if(ok){
    if(compact&&proposal.items?.length)reveal(proposal.items[0].date)
-   planning.current=undefined
+   planning.reset()
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
    const saved=proposal.history!==undefined?(proposal.history?(localLabel(polish?'Historia pamięci włączona.':'Memory history enabled.','Memory history enabled.')):(localLabel(polish?'Poprzednie wersje usunięte.':'Older versions erased.','Older versions erased.'))):proposal.forget&&proposal.memory?(localLabel(polish?'Notatka poprawiona.':'Note updated.','Note updated.')):proposal.forget?(localLabel(polish?'Notatka usunięta.':'Note forgotten.','Note forgotten.')):proposal.remove?(localLabel(polish?'Wpis usunięty.':'Entry removed.','Entry removed.')):proposal.memory&&proposal.items?(localLabel(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.','Plan and preference saved in Taskify.')):proposal.topic?(localLabel(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.','Saved for our next conversation.')):
@@ -317,14 +319,19 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   }
   const intent=clean(repairInput(input)).replace(/[.!? ]+$/,'')
   const current=planning.current
-  const unfinished=!!(current?.agenda||current?.pending||current?.list)
+  const unfinished=!!current
+  if(unfinished&&planning.stale(p)){dismiss();add(polish?'Plan się zmienił. Przygotujmy szkic ponownie.':'The plan changed. Please start a fresh draft.',false,true);return}
   const pendingTurn=untitled||missing||routine||reviewState||pick||dialog||follow||proposal||unfinished
   if(!shortcut&&pendingTurn&&(abandon(intent)||follow&&noDeadline(intent)||unfinished&&!proposal&&/^(?:stop|nie|no|cancel)$/.test(intent))){
    dismiss();showMenu(false);set('');add(input,true,true)
    add(localLabel(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.','Draft discarded. Nothing was saved.'),false,true)
    return
   }
-  const preview=previewRequest(intent)
+  const preview=previewRequest(intent)&&!/^((otworz|pokaz) (mi )?(kalendarz|plan)|open (my )?(calendar|planner))$/.test(intent)
+  const navigate=!shortcut&&!preview&&pendingTurn?guide(input,p):undefined
+  if(navigate&&!navigate.ask&&['page','group','theme','panel'].includes(navigate.action.mode)){
+   set('');add(input,true,true);add(navigate.text,false,true);control(navigate.action);return
+  }
   if(untitled&&!shortcut&&!switchSubject(intent)){
    if(/^(?:nie|no|stop|cancel|anuluj)$/.test(intent)){dismiss();set('');add(tr('Draft discarded. Nothing was saved.'),false,true);return}
    const name=input.replace(/^(?:pod tytu[łl]em|o nazwie|tytu[łl]|titled|called|named)[: ]+/iu,'')
@@ -337,10 +344,6 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    const info=current.agenda
    const outline=info&&!proposal?[...info.tasks.map(i=>i.date+' · '+i.name),...info.deadlines.map(d=>d.name+' · '+d.dates.join(' / '))].join('\n')+'\n':''
    set('');add(input,true,true);add(outline+current.text,false,true);return
-  }
-  const navigate=!shortcut&&!preview&&pendingTurn?guide(input,p):undefined
-  if(navigate&&!navigate.ask&&['page','group','theme','panel'].includes(navigate.action.mode)){
-   set('');add(input,true,true);add(navigate.text,false,true);control(navigate.action);return
   }
   if(!shortcut&&pendingTurn&&!preview&&(switchSubject(intent)||afterTopicSwitch(input)||follow&&!/\d/.test(intent)&&!/^(?:jutro|pojutrze|dzis|tomorrow|today|w |we |on |nie$|no$|rano|wieczorem)/.test(intent))){
    dismiss();localTurns.current=[];previousNote.current=undefined;calendar.current=undefined;entity.current=undefined;recallThread.current=undefined
@@ -408,17 +411,15 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   const list=current?.list
   const pendingPlan=current?.pending
   const agenda=current?.agenda
-  planning.current=undefined
   if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||unfinished)){
    const result=planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list)
    if(result){
-    planning.current=result
+    planning.receive(result,p)
     setSupport(undefined);recallThread.current=undefined;calendar.current=undefined;entity.current=undefined
     previousNote.current=undefined;localTurns.current=[]
     add(input,true,true);present(result,result.pl);return
    }
    if(unfinished&&current&&!proposal&&!nextTopic){
-    planning.current=current
     add(input,true,true)
     add((current.pl?'Mam nadal Twój szkic. Możesz poprosić o podgląd albo napisać „odpuść”. ':'I still have your draft. Ask for a preview or say “cancel”. ')+current.text,false,true)
     return
@@ -428,6 +429,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
     add(input,true,true);present({text:polishInput?'Nie potrafię jeszcze bezpiecznie rozdzielić wszystkich spraw. Które zadania są na jutro, a które na kolejne dni?':'I could not reliably separate all the details. Which tasks are for tomorrow and which are for later days?'},polishInput);return
    }
   }
+  if(!confirm&&!preview&&current&&!proposal)planning.reset()
   const pendingWord=term.current
   term.current=undefined
   if(!pendingTurn&&!shortcut&&!support){
@@ -599,6 +601,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    if(dialog||follow)add(lastQuestion,false,true)
    return
   }
+  planning.reset()
   setEditing(false);offer(undefined);setDialog(undefined);question('');suggest(undefined)
   if(cancel||decline.test(clean(q))||/^(?:nie|no|cancel|anuluj|skip)[.!]?$/i.test(q)){
    if(proposal&&!editing&&snapshot.current===p){
@@ -715,7 +718,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   notify(localLabel(pl?'Czat wyczyszczony. Zapisane notatki i plany pozostały bez zmian.':'Chat cleared. Saved notes and plans are unchanged.','Chat cleared. Saved notes and plans are unchanged.'))
  }
  function dismiss(){
-  planning.current=undefined;setUntitled('');term.current=undefined;explanation.current=undefined;suggest(undefined);setHelpOffer(undefined);invitation.current=undefined
+  planning.reset();setUntitled('');term.current=undefined;explanation.current=undefined;suggest(undefined);setHelpOffer(undefined);invitation.current=undefined
   setMissing(undefined)
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)

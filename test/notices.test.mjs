@@ -16,7 +16,7 @@ test('the browser and standalone planner carry the original licence texts',t=>{
  }
  const deps=Object.keys(JSON.parse(read('package.json')).dependencies)
  for(const pkg of [...deps,'scheduler']){
-  for(const file of ['package.json','LICENSE'])copy('node_modules/'+pkg+'/'+file)
+  for(const file of ['package.json',pkg==='minisearch'?'LICENSE.txt':'LICENSE'])copy('node_modules/'+pkg+'/'+file)
  }
  for(const path of ['package.json','LICENSE','THIRD_PARTY_NOTICES.txt','public/mark.svg','public/tasky.png'])copy(path)
  mkdirSync(join(root,'dist'))
@@ -29,7 +29,7 @@ test('the browser and standalone planner carry the original licence texts',t=>{
  assert.equal(read(join(root,'dist/LICENSE.txt')),read('LICENSE'))
  assert.equal(read(join(root,'dist/THIRD_PARTY_NOTICES.txt')),renderNotices().trimEnd())
  for(const pkg of [...deps,'scheduler']){
-  assert.ok(html.includes(read('node_modules/'+pkg+'/LICENSE')),pkg)
+  assert.ok(html.includes(read('node_modules/'+pkg+(pkg==='minisearch'?'/LICENSE.txt':'/LICENSE'))),pkg)
  }
  writeFileSync(join(root,'THIRD_PARTY_NOTICES.txt'),'out of date')
  assert.match(build().stderr,/npm run notices/)

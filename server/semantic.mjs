@@ -4,15 +4,17 @@ import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {dateKey} from '../shared/planner.ts'
+import {sensitiveText,withoutMemory} from '../shared/memory.ts'
 import {memoryEntries,semanticMatches} from '../shared/recall.ts'
 
 export function semanticIndex(folder){
  const root=process.env.TASKIFY_SEMANTIC_DIR||join(folder,'semantic')
  const python=join(root,'venv',process.platform==='win32'?'Scripts/python.exe':'bin/python')
  const available=()=>[python,join(root,'model_quantized.onnx'),join(root,'tokenizer.json')].every(f=>existsSync(f))
- let worker,idle
+ let worker,idle,generation=0
  const pending=[]
  function stop(){
+  generation++
   clearTimeout(idle)
   const child=worker
   worker=undefined
@@ -41,10 +43,20 @@ export function semanticIndex(folder){
   })
  }
  async function find(user,p,query){
+  if(!query.trim()||sensitiveText(query)||withoutMemory(query))return []
   const texts=memoryEntries(p)
   if(!texts.length||!available())return []
-  const scores=await run({key:[user.id,user.rev,dateKey()],texts,query})
+  // Each page uses the same account revision. An interrupted search must
+  // never return partial rankings or reuse another account's vectors.
+  const version=generation,scores=[]
+  const day=dateKey()
+  for(let offset=0;offset<texts.length;offset+=512){
+   const page=texts.slice(offset,offset+512)
+   const batch=await run({key:[user.id,user.rev,day,offset],texts:page,query})
+   if(version!==generation||!batch||batch.length!==page.length)return []
+   scores.push(...batch)
+  }
   return semanticMatches(query,texts,scores)
  }
- return {find,stop,available,clear:()=>{if(worker)void run({drop:true})}}
+ return {find,stop,available,clear:()=>{generation++;if(worker)void run({drop:true})}}
 }

@@ -1,11 +1,13 @@
-import {isEpisode,activeMemory,briefKey,clean,namedTopics,profileName,remember,searchMemory,sensitiveText} from './memory.ts'
+import {lexical,combineRanks} from './recall-index.ts'
+import {timeline} from './timeline.ts'
+import {withoutMemory,isEpisode,activeMemory,briefKey,clean,namedTopics,profileName,remember,searchMemory,sensitiveText} from './memory.ts'
 import type {Reply} from './tasky.ts'
 import type {Plan} from './planner.ts'
 
 // Semantic recall is advisory. Never complete a named decision with a similar project's data.
 export function memoryEntries(p:Plan){
  return [...new Set([...activeMemory(p),...p.openTopics||[],...(p.projects||[]).map(x=>x.title)])]
-  .filter(x=>!sensitiveText(x)&&!briefKey(x)&&!/^(Sessions|Sesje) · /.test(x)).slice(-512)
+  .filter(x=>!sensitiveText(x)&&!briefKey(x)&&!/^(Sessions|Sesje) · /.test(x))
 }
 export function semanticMatches(query:string,texts:string[],scores?:number[]|null){
  if(!scores||scores.length!==texts.length||sensitiveText(query))return []
@@ -16,6 +18,7 @@ export function semanticMatches(query:string,texts:string[],scores?:number[]|nul
  return ranked.filter(x=>x.score>=ranked[0].score-.09).slice(0,4).map(x=>x.text)
 }
 export function lookup(raw:string){
+ if(withoutMemory(raw)||sensitiveText(raw))return
  const s=clean(raw.trim()).replace(/^(?:hej|sluchaj|tasky|hey)[, !]+/,'').replace(/[?.!]+$/,'')
  const match=s.match(/^(?:znajdz w pamieci|szukaj w pamieci|przeszukaj pamiec|search (?:my |your )?memory(?: for)?|find in memory|co (?:o mnie )?pamietasz (?:o|na temat)|(?:czy )?pamietasz(?: moze)?|przypomnij mi co|what do you remember about|do you remember|remind me what)[, :]+(.+)$/)
  const natural=/^(?:co (?:lubie|robie|zwykle|najchetniej)|kiedy (?:lubie|najlepiej mi|zwykle)|jaki jest moj ulubiony|jak spedza[m]|gdzie (?:jade|zwykle|lubie)|what (?:do i (?:like|usually|prefer)|is my favou?rite)|when do i (?:usually|prefer|like)|where do i usually)\b/.test(s)
@@ -26,16 +29,19 @@ export function lookup(raw:string){
  return {query,pl}
 }
 export function matches(p:Plan,query:string,neural:string[]=[]){
+ if(sensitiveText(query)||withoutMemory(query))return {exact:[],more:[]}
  const active=new Set(activeMemory(p))
- const exact=searchMemory(p,query).filter(n=>!p.memory.includes(n)||active.has(n))
- const valid=new Set(memoryEntries(p))
- const more=neural.filter(x=>valid.has(x)&&!exact.includes(x))
+ const exact=searchMemory(p,query).filter(n=>!sensitiveText(n)&&(!p.memory.includes(n)||active.has(n)))
+ if(exact.length)return {exact,more:[]}
+ const entries=memoryEntries(p)
+ const valid=new Set(entries)
+ const more=combineRanks(lexical(p,entries,query),neural.filter(x=>valid.has(x)))
  return {exact,more}
 }
 export function recalledNote(p:Plan,query:string,hits:string[]){
  const {exact,more}=matches(p,query,hits)
- const rows=exact.length?exact:more
- const single=rows.length===1?rows[0]:undefined
+ const rows=exact.length?exact:more.filter(x=>hits.includes(x))
+ const single=rows.length===1&&(!more.length||more.length===1)?rows[0]:undefined
  return single&&p.memory.includes(single)&&!briefKey(single)&&!sensitiveText(single)?single:undefined
 }
 // Only one preceding answer may resolve a pronoun. Never edit an approximate match silently.
@@ -79,6 +85,11 @@ export function recallAnswer(p:Plan,request:NonNullable<ReturnType<typeof lookup
  const {pl,query}=request
  const {exact,more}=matches(p,query,neural)
  if(exact.length)return exact.slice(0,8).join('\n')
+ if(!withoutMemory(query)&&!sensitiveText(query)&&query.length>=3){
+  const exactNames=new Set(searchMemory(p,query))
+  const events=timeline(p).filter(row=>!row.until&&isEpisode(row.note)&&exactNames.has(row.note)).reverse().slice(0,5)
+  if(events.length)return (pl?'Z zapisanej historii:':'From your history:')+'\n'+events.map(r=>r.note).join('\n')
+ }
  if(more.length)return (pl?'To może pasować do Twojego pytania.':'This might be what you meant.')+'\n'+more.join('\n')
  return pl?'Nie widzę takiego wpisu w zapisanej pamięci.':'No matches in saved memory.'
 }

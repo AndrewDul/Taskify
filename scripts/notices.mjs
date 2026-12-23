@@ -3,7 +3,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const read=path=>readFileSync(path,'utf8').replace(/\r\n/g,'\n').trimEnd()
-const names=['react','react-dom','scheduler','lucide-react','zod','nodemailer']
+const names=['react','react-dom','scheduler','lucide-react','zod','nodemailer','xstate','minisearch']
 const noticeFile='THIRD_PARTY_NOTICES.txt'
 
 export function renderNotices(){
@@ -15,7 +15,7 @@ export function renderNotices(){
   const dir='node_modules/'+pkg+'/'
   const {version}=JSON.parse(read(dir+'package.json'))
   const heading=pkg+' '+version
-  return [heading,'='.repeat(heading.length),'',read(dir+'LICENSE')].join('\n')
+  return [heading,'='.repeat(heading.length),'',read(dir+(pkg==='minisearch'?'LICENSE.txt':'LICENSE'))].join('\n')
  })
  return ['Third-party software distributed with Taskify',...notices].join('\n\n')+'\n'
 }

@@ -44,7 +44,7 @@ export function knowledge(raw:string,p:Plan,previous?:string,today=dateKey()):An
   const active=new Set(activeMemory(p,today))
   const hits=query?new Set(searchMemory(p,query)):undefined
   const found=p.memory.filter(n=>!sensitiveText(n)&&(review?!isEpisode(n)&&!active.has(n):key?topic(n)===key:hits?.has(n)))
-  if(query&&!found.some(n=>!active.has(n)))return
+  if(query&&!found.some(n=>!active.has(n)&&!isEpisode(n)))return
   if(!found.length)return {pl,text:review?t('Nie widzę notatek do sprawdzenia.','No notes need review.'):t('Nie mam takiej informacji w pamięci.','I don’t have that in memory.')}
   const note=found[0]
   if(found.length>1)return {pl,text:t('Która informacja jest aktualna? Podaj ją pełnym zdaniem.','Which fact is current? Tell me in a full sentence.')+'\n'+found.slice(0,8).join('\n')}

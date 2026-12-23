@@ -25,19 +25,25 @@ def encode(texts):
     return pooled / np.maximum(np.linalg.norm(pooled, axis=1, keepdims=True), 1e-9)
 
 # Only one account revision is cached. A change of owner or revision evicts all vectors.
-key, vectors = None, None
+owner, pages = None, {}
 
 def search(job):
-    global key, vectors
+    global owner, pages
     if job.get('drop'):
-        key, vectors = None, None
+        owner, pages = None, {}
         return []
+    revision, offset = job['key'][:3], job['key'][3]
+    if revision != owner:
+        owner, pages = revision, {}
     query = encode([job['query']])[0]
     texts = job['texts']
-    if job['key'] != key:
+    if offset not in pages:
         vectors = np.vstack([encode(texts[i:i+16]) for i in range(0, len(texts), 16)])
-        key = job['key']
-    return (vectors @ query).round(5).tolist()
+        # Bound resident memory even on large imports.
+        if len(pages) >= 16:
+            pages.pop(next(iter(pages)))
+        pages[offset] = vectors
+    return (pages[offset] @ query).round(5).tolist()
 
 for line in sys.stdin.buffer:
     try:
