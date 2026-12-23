@@ -265,3 +265,24 @@ body:has(.shade,dialog[open]) .taskyStage :is(.neuralSignal,.neuralGlow,.replyPu
 .phoneAlarm .soft {min-height:44px}
 .phoneAlarm summary {cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .phoneAlarm span,.phoneAlarm details {color:#d1d1d1}
+
+
+/* Size the shortcuts to the available row, including a pinned sidebar. */
+.ask {container-type:inline-size}
+@container (max-width: 735px) {
+ .presets button {width:42px;padding:0}
+ .presets button span {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+}
+@container (max-width: 355px) {
+ .quickActions .toggleDay {padding:0;width:42px}
+ .quickActions .toggleDay span,.quickActions .toggleDay .direction {display:none}
+ .quickActions .toggleDay svg:first-child {display:block}
+}
+@container (max-width: 288px) {
+ .quickActions button,.quickActions .toggleDay {width:38px}
+ .quickActions,.presets,.voiceSend {gap:4px}
+}
+@media(max-width:405px){
+ .home .toolbar:has(.demo) .crumb {display:none}
+ .home .toolbar .demo {margin-right:auto;min-width:0;flex-shrink:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+}

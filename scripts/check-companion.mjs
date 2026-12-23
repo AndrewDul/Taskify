@@ -95,6 +95,16 @@ export async function checkCompanion(browser,url,errors){
  })
  await say('otworz czat',/Otwieram Tasky/)
  await page.locator('.myMessage').first().waitFor({state:'attached'})
+ const chat=page.locator('.home .thread')
+ await chat.waitFor()
+ assert.equal(await chat.evaluate(el=>getComputedStyle(el).scrollbarWidth),'none')
+ await chat.evaluate(el=>{el.scrollTop=el.scrollHeight})
+ await chat.hover()
+ await page.mouse.wheel(0,-1200)
+ await page.waitForFunction(()=>{
+  const el=document.querySelector('.home .thread')
+  return el.scrollHeight-el.clientHeight-el.scrollTop>20
+ })
  assert.deepEqual(remote,[])
  await ctx.close()
  console.log('Interrupted drafts, learned meanings, group repair, calendar chat, touch and rescheduling passed')

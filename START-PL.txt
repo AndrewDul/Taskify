@@ -1,5 +1,12 @@
 TASKIFY   /   Wersja lokalna na Windows
 
+Kliknij misia nad polem wiadomości lub wielokropek w panelu Tasky’ego.
+W części „Pobaw się z Taskym” wybierz serce, cukierka, kwiatka albo balonik.
+Możesz też wybrać Buziak lub Spacer. Przeciągnij misia myszą lub palcem
+wzdłuż górnej krawędzi panelu i puść. Tasky sam wróci na swoje miejsce.
+Podczas spaceru możesz pisać. Ograniczenie ruchu w systemie wyłącza spacery.
+Czat przewiniesz kółkiem myszy, gładzikiem lub palcem. Pasek jest ukryty.
+
 W Ustawieniach wybierzesz jeden z 15 języków interfejsu. Zmiana dotyczy
 tej przeglądarki. Język rozmowy ustawisz oddzielnie w menu Tasky’ego.
 Rozbudowane plany działają po polsku i angielsku. Pozostałe tłumaczenia

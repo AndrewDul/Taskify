@@ -1,3 +1,4 @@
+import {usePlay,PlayMenu} from './tasky-play'
 import {tr,localLabel,uiLanguage} from './i18n'
 import {budgetLabel} from '../shared/languages'
 import {constraints} from '../shared/constraints'
@@ -41,7 +42,7 @@ import {needsInterpretation,interpretPlan} from '../shared/interpret.ts'
 import {createPlanningSession} from '../shared/planning-session'
 import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
+import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,BrainCircuit,Wallet} from 'lucide-react'
 import {itemIssue} from '../shared/schedule'
 import {empty,scheduled,formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
 import {approve,merge,explicitEntry,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
@@ -862,18 +863,19 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
  const collapsed=compact&&minimised
+ const play=usePlay(stage,active&&!dayOpen&&!interrupted&&!collapsed,showMenu)
  const toggleMenu=()=>{setDayOpen(false);showMenu(!menu)}
  return <section data-tasky-pending={!!(openDraft||prompt||busy||listening||editing||survey||step||pick||helpOffer)} ref={stage} className={'taskyStage'+(compact?' companion':'')+(collapsed?' minimised':'')+(dayOpen?' showDay':'')+(active?'':' hide')} aria-label="Tasky">
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
-    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen&&!interrupted}/>
+    <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen&&!interrupted} playing={play.playing}/>
      <button type="button" title={tr(compact?collapsed?'Show chat':'Minimise chat':'Tasky options')} className="tapTeddy" aria-label={tr(compact?collapsed?'Show chat':'Minimise chat':'Tasky shortcuts')} aria-expanded={compact?!collapsed:menu} onClick={compact?()=>{showMenu(false);minimise(!collapsed)}:toggleMenu}/>
     </div>
     {menu&&<div className="taskyMenu" role="group" aria-label={tr("Tasky options")}>
      <button onClick={focusNext}><Timer/>{localLabel(pl?'Skupienie':'Focus','Focus')}</button>
      <button onClick={quickCheck}><Heart/>{localLabel(pl?'Samopoczucie':'Check in','Check in')}</button>
      {pulse&&<button onClick={forget}>{localLabel(pl?'Zakończ sugestie':'End suggestions','End suggestions')}</button>}
-     <button disabled={busy} onClick={()=>run(pl?'Przeplanuj dzień':'Reschedule my day',true)}><RefreshCw/>{localLabel(pl?'Zmień plan dnia':'Reschedule my day','Reschedule my day')}</button>
+     <PlayMenu pick={action=>{showMenu(false);play.start.current(action)}}/>
      <button onClick={()=>{showMenu(false);customise()}}><SlidersHorizontal/>{localLabel(pl?'Dostosuj menu':'Customise workspace','Customise workspace')}</button>
      <label>{localLabel(pl?'Język Tasky’ego':'Tasky language','Tasky language')}
       <select aria-label={tr("Tasky language")} value={preferred} onChange={e=>{const code=e.target.value;localStorage.taskyLanguage=code;prefer(code);setLang(language(code||navigator.language))}}>

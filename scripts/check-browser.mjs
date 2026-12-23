@@ -26,6 +26,7 @@ import {checkInitiative} from './check-initiative.mjs'
 import {checkPolish} from './check-polish.mjs'
 import {checkIntelligence} from './check-intelligence.mjs'
 import {checkCoach} from './check-coach.mjs'
+import {checkTaskyPlay} from './check-tasky-play.mjs'
 import {checkPersonal} from './check-personal.mjs'
 
 const folder=mkdtempSync(join(tmpdir(),'taskify-browser-'))
@@ -206,6 +207,7 @@ try{
  await checkAccountChat(browser,url,errors)
  await checkCloudRouting(browser,url,errors)
  await checkCloudRouting(browser,url,errors,true)
+ await checkTaskyPlay(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{
  smtp.close()

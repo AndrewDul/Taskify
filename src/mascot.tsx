@@ -3,7 +3,7 @@ import {Clock3} from 'lucide-react'
 import {gestureSeconds,pickGesture,pose,renderTeddy,type Mood} from './teddy'
 
 const artwork='/tasky.png'
-export function Teddy({mood:requested,active=true}:{mood:Mood,active?:boolean}){
+export function Teddy({mood:requested,active=true,playing=false}:{mood:Mood,active?:boolean,playing?:boolean}){
  const picture=useRef<HTMLImageElement>(null),canvas=useRef<HTMLCanvasElement>(null)
  const [sleep,snooze]=useState(false)
  const mood=sleep&&requested==='idle'?'sleep':requested
@@ -27,7 +27,7 @@ export function Teddy({mood:requested,active=true}:{mood:Mood,active?:boolean}){
  const lastGesture=useRef<ReturnType<typeof pickGesture>>(undefined)
  useEffect(()=>{
   const target=canvas.current,photo=picture.current
-  if(!active||!loaded||!target||!photo||typeof CanvasRenderingContext2D==='undefined')return
+  if(!active||playing||!loaded||!target||!photo||typeof CanvasRenderingContext2D==='undefined')return
   const context=target.getContext('2d')
   if(!context)return
   const size=target.width
@@ -97,7 +97,7 @@ export function Teddy({mood:requested,active=true}:{mood:Mood,active?:boolean}){
   media.addEventListener('change',update)
   document.addEventListener('visibilitychange',update)
   return ()=>{clearTimeout(id);window.removeEventListener('pointermove',point);document.removeEventListener('visibilitychange',update);media.removeEventListener('change',update)}
- },[loaded,mood,active])
+ },[loaded,mood,active,playing])
  return <div className="teddy" data-mood={mood} aria-hidden="true">
   <img ref={picture} className="plush" alt="" src={artwork} onLoad={()=>setLoaded(true)} draggable={false}/>
   <canvas ref={canvas} width={208} height={208}/>

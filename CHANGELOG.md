@@ -4,6 +4,12 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Playing with Tasky
+
+- Give Tasky a heart, a sweet, a flower or a balloon. Ask for a kiss or a walk, or drag the bear along the top of the chat panel.
+- Tasky can also explore the message box and buttons while you type. Reduced motion keeps gift reactions still and disables walks.
+- The chat scrolls without a visible scrollbar. Quick actions use compact icons when space runs short. The rescheduling shortcut has left the bear menu.
+
 ### Sending chat messages to GPT-OSS first
 
 - Request new consent before sending every message to Cloudflare, including guest messages. Keep offline tools available when cloud chat is switched off.
