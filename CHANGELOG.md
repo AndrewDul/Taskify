@@ -4,6 +4,14 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Reviewing a plan across several turns
+
+- Correct one list entry, swap two tasks or change one day's availability while answering a deadline question.
+- Ask Tasky to open the calendar, review a move and check the budget in one message. Check the proposed change before saving.
+- Let a connected model extract unfamiliar planning requests. The planner checks the proposed details against the message and current calendar.
+- Find older notes beyond the first search page and review spelling suggestions alongside dated history.
+- Compare browser builds using the [synthetic dialogue checks](docs/dialogue-comparison.md).
+
 ### Staying in the conversation
 
 - Keep a multi-day draft while inspecting it, ask for waking hours for a daily list and discard pending questions when clearing chat.

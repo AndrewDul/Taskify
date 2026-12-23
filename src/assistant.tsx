@@ -32,12 +32,14 @@ import {Drafts} from './drafts'
 import {Teddy} from './mascot'
 import {abandon,previewRequest,noDeadline,switchSubject} from '../shared/repair'
 import {glossary,projectContext,catchUp} from '../shared/continuity'
+import {bundle} from '../shared/intent-bundle.ts'
+import {needsInterpretation,interpretPlan} from '../shared/interpret.ts'
 import {createPlanningSession} from '../shared/planning-session'
 import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
 import {itemIssue} from '../shared/schedule'
-import {formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
+import {empty,formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
 import {approve,merge,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
@@ -412,7 +414,25 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   const pendingPlan=current?.pending
   const agenda=current?.agenda
   if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||unfinished)){
-   const result=planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list)
+   const combined=!pendingTurn&&!support?bundle(input,p):undefined
+   if(combined?.view)control(combined.view)
+   let result:ReturnType<typeof planningTurn>=combined?.reply??planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list)
+   // Explicitly enabled models may interpret an unrecognised plan before
+   // a single-topic handler guesses a purchase, reminder or ordinary chat.
+   const route=local?'local':signed&&cloud&&cloudEnabled()&&input.length<=2400?'ask':undefined
+   if(!result&&!pendingTurn&&!support&&route&&needsInterpretation(input)){
+    planning.begin();wait(true)
+    try{
+     const data=await api(route,{interpret:true,prompt:input,consent:true,rev:revision,
+      ...(local?{model:local,plan:signed?undefined:empty()}:{})})
+     if(live.current!==p||local&&localStorage.ollama!==local||!local&&!cloudEnabled())throw Error('Changed plan')
+     result=interpretPlan(input,data,p,new Date(),pulse)
+    }catch{
+     planning.reset()
+     const pl=locale.code==='pl-PL'||/\b(?:jutro|dzis|musze|pomoz|moge)\b/.test(intent)
+     result={pl,text:pl?'Nie udało mi się sprawdzić wszystkich zadań i godzin. Podaj proszę zadania przy dniach, np. „jutro 9–12 szkic, pojutrze 16–18 montaż”. Niczego nie zapisałem.':'I could not verify every task and time. Could you group them by day, for example “tomorrow 9–12 sketch, the next day 16–18 editing”? Nothing was saved.'}
+    }finally{wait(false)}
+   }
    if(result){
     planning.receive(result,p)
     setSupport(undefined);recallThread.current=undefined;calendar.current=undefined;entity.current=undefined

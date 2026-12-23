@@ -30,6 +30,7 @@ test('hybrid search corrects transpositions across the old page limit and cannot
  const p={...empty(),memory:[note,...Array.from({length:520},(_,i)=>'Course '+i)]}
  assert.ok(memoryEntries(p).includes(note))
  assert.deepEqual(matches(p,'Merdiian').more,[note])
+ assert.deepEqual(matches(p,'Merdiian Gdanska').more,[note])
  assert.equal(recalledNote(p,'Merdiian',[]),undefined)
  assert.deepEqual(matches(p,'Gdanska').exact,[note])
  assert.deepEqual(matches(p,'Merdiian 5').more,[])

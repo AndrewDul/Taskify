@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {chromium} from 'playwright-core'
+import {checkInterpretation} from './check-interpretation.mjs'
 import {checkModules} from './check-modules.mjs'
 import {checkMemory} from './check-memory-browser.mjs'
 import {checkReminders} from './check-reminders.mjs'
@@ -177,6 +178,7 @@ try{
  await button(chat,'Close menu').click()
  assert.equal(await chat.evaluate(()=>document.documentElement.scrollWidth),320)
  console.log('Reduced motion, settings and narrow navigation passed')
+ await checkInterpretation(browser,url,errors)
  await checkModules(browser,url,errors)
  await checkMemory(browser,url,errors)
  await checkPersonal(browser,url,errors)

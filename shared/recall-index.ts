@@ -22,7 +22,7 @@ export function lexical(p:Plan,texts:string[],query:string){
   .map(hit=>texts[hit.id])
   .filter(text=>{
    const tokens=[...terms(text)]
-   return words.every(w=>tokens.some(v=>near(w,v)))&&numbers.every(n=>text.match(/\d+/g)?.includes(n))
+   return words.every(w=>tokens.some(v=>w===v||near(w,v)))&&numbers.every(n=>text.match(/\d+/g)?.includes(n))
   }).slice(0,8)
 }
 

@@ -9,7 +9,8 @@ import {extname,resolve,sep} from 'node:path'
 import {planIssue} from '../shared/schedule.ts'
 import {empty,nextAlerts,planSchema} from '../shared/planner.ts'
 import {sensitiveText,withoutMemory} from '../shared/memory.ts'
-import {cloudReply,getCloudConfig} from './cloud.mjs'
+import {extractPlan} from './interpret.mjs'
+import {cloudReply,getCloudConfig,requestAI} from './cloud.mjs'
 import {detect,infer} from './local-model.mjs'
 import {setupPush} from './push.mjs'
 import {emailService} from './email.mjs'
@@ -137,13 +138,13 @@ export const server=createServer(async(req,res)=>{
  }
  if(path==='/api/model'&&write)return ok({name:await detect(true)})
  if(path==='/api/local'&&write){
-  if(b.consent!==true||typeof b.model!=='string'||!b.model||typeof b.prompt!=='string'||!b.prompt.trim()||sensitiveText(b.prompt)||b.prompt.length>900||limit('local',15))return fail(400,'Check model settings')
+  if(b.consent!==true||typeof b.model!=='string'||!b.model||typeof b.prompt!=='string'||!b.prompt.trim()||sensitiveText(b.prompt)||b.prompt.length>(b.interpret===true?16000:900)||limit('local',15))return fail(400,'Check model settings')
   if(u&&b.rev!==u.rev)return send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'})
   const plan=u?plans.read(u):planSchema.parse(b.plan)
   const history=Array.isArray(b.history)?b.history:[]
-  const related=u&&!withoutMemory(b.prompt)&&!sensitiveText(b.prompt)?localNotes(plan,await vectors.find(u,plan,b.prompt)):[]
+  const related=u&&b.interpret!==true&&!withoutMemory(b.prompt)&&!sensitiveText(b.prompt)?localNotes(plan,await vectors.find(u,plan,b.prompt)):[]
   if(!stillCurrent())return
-  const {reply,tokens}=await infer(plan,b.prompt,history,related,b.model)
+  const {reply,tokens}=await infer(plan,b.prompt,history,related,b.model,b.interpret===true)
   if(!stillCurrent())return
   if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),tokens)
   return ok(reply)
@@ -235,10 +236,11 @@ export const server=createServer(async(req,res)=>{
  if(path==='/api/ask'){
   if(!hasAI||b.consent!==true)return fail(503,'Cloud AI is off.')
   if(limit('ai',12)||limit('user'+uid,5))return fail(429,'Please slow down.')
-  if(typeof b.prompt!=='string'||b.prompt.length>900)return fail(400,'Check the prompt length.')
+  if(typeof b.prompt!=='string'||b.prompt.length>(b.interpret===true?2400:900))return fail(400,'Check the prompt length.')
   const prompt=b.prompt
   if(sensitiveText(prompt))return fail(400,'Use private reminders.')
-  const result=await cloudReply(cloud,plans.read(u),prompt,b.history)
+  if(b.interpret===true&&b.rev!==u.rev)return send(409,{code:'STALE_PLAN',error:'Reload the updated plan.'})
+  const result=b.interpret===true?await extractPlan(prompt,(instructions,input)=>requestAI(cloud,{instructions,input,max_output_tokens:2600}),true):await cloudReply(cloud,plans.read(u),prompt,b.history)
   if(!stillCurrent())return
   track(0,0,result.tokens)
   return ok(result.reply)

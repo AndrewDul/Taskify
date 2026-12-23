@@ -2,9 +2,17 @@
 
 ## What happens to a request
 
-The browser accepts up to 16,000 characters. Oversized messages stay in the input for editing. The local multi-day route runs before the short command handlers. It needs recognisable days and planning cues. It handles Polish and English, including common omissions of Polish accents. The server limit for model prompts remains 900 characters. An unmatched long request prompts a clarification.
+The browser accepts up to 16,000 characters. Oversized messages stay in the input for editing. The local multi-day route runs before the short command handlers. It needs recognisable days and planning cues. It handles Polish and English, including common omissions of Polish accents. Ordinary model chat still has a 900-character limit. With a connected provider, an unmatched planning request with recognisable days and intent can instead use structured interpretation. Local input can span 16,000 characters. It is split at sentence boundaries into up to eight sections of at most 2,400 characters. The optional cloud path accepts one section only. A sentence which cannot be split safely, a blocked request, incomplete model output or a failed check leads to clarification rather than a partial save.
 
 The parser in `shared/planning-turn.ts` uses day boundaries, task descriptions, time windows, breaks and assessment dates. It corrects common editing mistakes in control words and keeps names from the original text. It uses ideas from [split parsing for multi-intent detection](https://aclanthology.org/2023.acl-industry.64/) and [incremental dialogue state tracking](https://aclanthology.org/2021.tacl-1.34/). Taskify implements these ideas with local rules. Neither research model is bundled.
+
+## Interpretation and review
+
+The model quotes tasks, study subjects, availability, durations and deadlines using a strict Zod schema. The extraction request contains no account plan, memory or chat history. The browser resolves relative dates using its own clock, checks the quoted names and numbers against the input, then runs the same agenda builder and conflict checks as other drafts. The model cannot approve a change. This structure catches many invented values but cannot prove that a natural-language request has been fully understood.
+
+An in-memory XState session moves between interpretation, clarification, review and saving. It rejects a changed plan snapshot. Use a numbered reference to rename, drop or swap an item in a daily list. Opening a view leaves the active draft in the current tab. Cancelling and clearing chat discard it. A separate local route can combine opening the calendar, moving one recognised task and reading the recorded budget. Only an explicit price in pounds participates in that calculation.
+
+Overdue work and new agendas share a reader for day-specific windows. The browser searches alternatives with a bounded number of attempts and retains the original task identifiers. A failed search is not proof that no schedule exists.
 
 ## Decisions and checks
 

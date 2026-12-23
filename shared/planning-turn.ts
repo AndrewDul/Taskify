@@ -11,7 +11,7 @@ import type {Reply} from './tasky.ts'
 
 export const chatLimit=16000
 type Work={date:string,description:string,study:boolean}
-type Request={pl:boolean,work:Work[],project:string,exam:string[],subject:string,start:number,end:number,block:number,rest:number}
+type Request={overrides?:Record<string,{start:number,end:number}>,pl:boolean,work:Work[],project:string,exam:string[],subject:string,start:number,end:number,block:number,rest:number}
 type Turn=Reply&{pl:boolean,list?:DayList,pending?:Request,agenda?:Agenda}
 import {marker,hours,pause,exam,study,trim,workDate,normalise,windowMinutes,rhythm} from './calendar-words.ts'
 function deadlines(text:string,today:string){
@@ -117,6 +117,7 @@ function schedule(req:Request,p:Plan,now:Date,pulse?:Pulse,adapt=true):Turn{
  if(subject&&!scheduled.some(w=>w.study))return retry(t('Zaliczenie wypada przed nauką. Kiedy jest zaliczenie?','The assessment comes before the study sessions. When is it due?'))
  let studyMinutes=0,total=0
  for(const day of [...new Set(scheduled.map(w=>w.date))].sort()){
+  const {start,end}=req.overrides?.[day]??req
   const blocked=busyIntervals({...p,items:p.items.concat(items)},day,rest)
   let cursor=Math.max(start,day===today?now.getHours()*60+now.getMinutes()+1:0)
   let from=-1
@@ -197,6 +198,25 @@ export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previ
  if(!previous&&!agenda&&!list){
   const overdue=catchUp(input,p,now)
   if(overdue)return overdue
+ }
+ if(previous&&input.length<240&&!sensitiveText(input)){
+  // A deadline choice and a change of availability may arrive together.
+  // Bind the day to a date already in this draft, never to the whole week.
+  const marks=[...s.matchAll(marker)]
+  if(marks.length===1){
+   const m=marks[0],prefix=s.slice(0,m.index).trim().replace(/(?:[,. ]+(?:a|ale|i|and|but))?[, ]*$/,'')
+   const tail=s.slice(m.index+m[0].length).trim().replace(/^(?:(?:moge|mam czas|tylko|jednak|dopiero|only|actually|just|starting|i am free) )+/,'').replace(/[.!]$/,'')
+   const range=tail.match(hours)
+   const lower=tail.match(/^(?:od|from|after) (\d{1,2})(?::(\d\d))?$/)
+   if((range&&range[0]===tail||lower)&&(!prefix||/^\d{1,2}$/.test(prefix))){
+    const day=workDate(m[0],today,today)
+    const choice=previous.exam.filter(d=>d&&+d.slice(-2)===Number(prefix))
+    const window=range?windowMinutes(range):{start:Number(lower![1])*60+Number(lower![2]||0),end:previous.overrides?.[day]?.end??previous.end}
+    if(!previous.work.some(w=>w.date===day)||prefix&&choice.length!==1||!(window.end>window.start)||lower&&(+lower[1]>23||Number(lower[2])>59))
+     return {pl:previous.pl,pending:previous,text:previous.pl?'Sprawdź dzień i godziny w tym szkicu.':'Please check the day and hours in this draft.'}
+    return schedule({...previous,exam:prefix?choice:previous.exam,overrides:{...previous.overrides,[day]:window}},p,now,pulse)
+   }
+  }
  }
  const advanced=agendaTurn(input,p,now,pulse,agenda)
  if(advanced)return advanced

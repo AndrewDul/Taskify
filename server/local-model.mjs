@@ -1,3 +1,4 @@
+import {format as planFormat,extractPlan} from './interpret.mjs'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
@@ -198,7 +199,7 @@ export function adviceConstraint(prompt,pl){
   ' Choose a single practical action. Give it in one plain sentence without listing alternatives.'
 }
 let running=false
-export async function infer(p,prompt,history,related=[],selected){
+export async function infer(p,prompt,history,related=[],selected,interpret=false){
  if(!prompt?.trim()||sensitiveText(prompt))throw Error('Use local commands')
  if(running)throw Error('Model busy')
  running=true
@@ -207,6 +208,18 @@ export async function infer(p,prompt,history,related=[],selected){
   const [primary,polishModel]=available.split(' + ')
   // Previously connected installations stay on the model the user selected.
   if(!primary||selected&&selected!==available&&selected!==primary)throw Error('No local model')
+  if(interpret){
+   const signal=AbortSignal.timeout(150000)
+   return await extractPlan(prompt,async(system,part)=>{
+    const messages=[{role:'system',content:system},{role:'user',content:part}]
+    const r=await fetch(base+'chat',{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',signal,
+     body:JSON.stringify({model:primary,stream:false,format:planFormat,think:false,keep_alive:'15m',messages,options:{temperature:0,num_ctx:8192,num_predict:2600}})})
+    if(!r.ok)throw Error('Model could not interpret')
+    const out=await r.json()
+    if(!out.done||out.done_reason==='length'||out.model!==primary)throw Error('Incomplete extraction')
+    return {text:out.message.content,tokens:(+out.prompt_eval_count||0)+(+out.eval_count||0)}
+   })
+  }
   const input=localInput(p,prompt,history,related)
   const drafting=wantsDraft(prompt)
   const correction=!drafting&&(correctedWording(prompt,input.recent)??exactWord(prompt)??personalAnswer(p,prompt))
