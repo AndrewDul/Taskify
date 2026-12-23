@@ -4,7 +4,12 @@ Kliknij misia nad polem wiadomości lub wielokropek w panelu Tasky’ego.
 W części „Pobaw się z Taskym” wybierz serce, cukierka, kwiatka albo balonik.
 Możesz też wybrać Buziak lub Spacer. Przeciągnij misia myszą lub palcem
 wzdłuż górnej krawędzi panelu i puść. Tasky sam wróci na swoje miejsce.
-Podczas spaceru możesz pisać. Ograniczenie ruchu w systemie wyłącza spacery.
+Tasky rusza też sam po losowej przerwie od 5 do 20 minut. Podczas spaceru
+możesz pisać i klikać w przyciski, nawet kiedy miś je zasłania.
+Serce wywołuje buziaki, cukierek machanie łapką, a za kwiatka Tasky
+przynosi swój kwiatek. Pierwszy balonik lekko unosi misia. Drugi
+zabiera go aż pod górną krawędź czatu. Potem cykl się powtarza.
+Ograniczenie ruchu w systemie wyłącza spacery i loty.
 Czat przewiniesz kółkiem myszy, gładzikiem lub palcem. Pasek jest ukryty.
 
 W Ustawieniach wybierzesz jeden z 15 języków interfejsu. Zmiana dotyczy

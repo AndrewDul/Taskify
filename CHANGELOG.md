@@ -7,7 +7,9 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 ### Playing with Tasky
 
 - Give Tasky a heart, a sweet, a flower or a balloon. Ask for a kiss or a walk, or drag the bear along the top of the chat panel.
-- Tasky can also explore the message box and buttons while you type. Reduced motion keeps gift reactions still and disables walks.
+- Tasky walks at full size, lands on the send button, jumps to the last visible shortcut and crosses the buttons towards Today. The buttons give slightly under each paw. Tasky climbs back and walks along the rim to sit down.
+- Automatic walks are spaced randomly between five and twenty minutes. You can still type and click during a walk. Reduced motion keeps gift reactions still and disables walks and flights.
+- Tasky waves for a sweet, blows kisses for a heart and carries a flower back to you. Balloons alternate between a short lift and a drifting flight to the top of the chat.
 - The chat scrolls without a visible scrollbar. Quick actions use compact icons when space runs short. The rescheduling shortcut has left the bear menu.
 
 ### Sending chat messages to GPT-OSS first

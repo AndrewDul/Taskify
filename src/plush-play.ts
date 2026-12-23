@@ -1,6 +1,6 @@
 import {pose,renderTeddy} from './teddy'
 import {gift} from './tasky-gifts'
-import type {Action,Frame} from './play-motion'
+import type {Action,Frame,Point} from './play-motion'
 
 const tau=Math.PI*2
 const fade=(x:number)=>Math.min(1,Math.max(0,x))
@@ -15,74 +15,161 @@ export function playPainter(photo:HTMLImageElement,canvas:HTMLCanvasElement){
  head.width=head.height=176
  const h=head.getContext('2d')!,pixels=h.createImageData(176,176)
  const render=renderTeddy(a.getImageData(0,0,440,440).data,440,176)
- const mask=new Path2D('M0 0H440V209C367 291 75 291 0 209Z')
- function patch(x:number,y:number,w:number,height:number,u:number,v:number,rx:number,ry:number,angle=0){
+ const mask=new Path2D('M0 0H440V203Q372 269 219 268Q68 269 0 203Z')
+ function patch(x:number,y:number,w:number,height:number,u:number,v:number,rx:number,ry:number,angle=0,depth=0){
   c.save();c.translate(x,y);c.rotate(angle)
   c.beginPath();c.ellipse(0,0,w,height,0,0,tau);c.clip()
   c.drawImage(atlas,u-rx,v-ry,rx*2,ry*2,-w,-height,2*w,2*height)
+  if(depth){
+   c.scale(w,height)
+   const light=c.createRadialGradient(-.31,-.37,.11,0,0,1.07)
+   light.addColorStop(0,'#ffffff18');light.addColorStop(.53,'#24182e00')
+   light.addColorStop(1,'rgba(29,21,35,'+depth+')')
+   c.fillStyle=light;c.fillRect(-1,-1,2,2)
+  }
   c.restore()
+ }
+ const limb=(x:number,y:number,tx:number,ty:number,r:number,bend:number)=>{
+  const dx=tx-x,dy=ty-y
+  // Bend perpendicular to the line of reach so elbows also articulate
+  // on a horizontal reach, and ease the bend as the limb straightens.
+  const d=Math.hypot(dx,dy)
+  const offset=bend*Math.sqrt(Math.max(.08,1-(d/190)**2))/Math.max(1,d)
+  const midX=(x+tx)*.5+Math.abs(dy)*offset,midY=(y+ty)*.5-dx*offset*Math.tanh(dy/30)
+  const bone=(ax:number,ay:number,bx:number,by:number)=>{
+   const len=Math.hypot(ax-bx,ay-by)
+   patch((ax+bx)/2,(ay+by)/2,r,r+len/2,119,304,27,22,Math.atan2(ax-bx,by-ay),.17)
+  }
+  bone(x,y,midX,midY);bone(midX,midY,tx,ty)
  }
  return (f:Frame,act:Action,age:number)=>{
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(canvas.width/1320,0,0,canvas.height/1320,canvas.width/2,canvas.height*2/3)
-  const {stand,crawl,phaseAngle,hold,kiss,smile,turn}=f
-  const stride=Math.sin(phaseAngle)*stand
-  const shadow=c.createRadialGradient(0,-4,1,0,-4,180)
-  shadow.addColorStop(0,'#05051680');shadow.addColorStop(1,'#05051600')
-  c.save();c.scale(1,.13);c.fillStyle=shadow;c.fillRect(-180,-184,360,360);c.restore()
-  c.save()
-  // Rotate around the centre of mass while tumbling, the hips while seated.
-  const pivot=f.phase==='roll'?218:102
-  c.translate(0,-pivot);c.rotate(f.tilt);c.translate(0,pivot)
-  c.scale(1+f.squish*.5,1-f.squish)
-  const lift=stand*39-crawl*142
+  const {stand,hold,kiss,smile,turn,hang,air,wave,offer,pull}=f
+  const balloon=act==='balloon'||act==='flight'
+  const walking=f.phase==='walk'||f.phase==='buttons'||f.phase==='deliver'
+  const side=stand*Math.abs(turn)
+  const weight=f.sway
+  const hipX=weight*19
+  const hipY=-96-51*stand+f.crouch*30-Math.abs(weight)*4
+  const twist=walking?Math.sin(Math.PI*f.steps):0
+  const shoulderX=hipX+(f.lean+f.roll)*70
+  const shoulderY=hipY-53
+  const headX=shoulderX+(f.lean+f.roll*.6)*110
+  const headY=hipY-186+12*hold+f.crouch*8
   const p=pose('idle',0)
-  p.yaw=turn*.27+stride*.05+hold*.045*Math.sin(age*3)
-  p.pitch=hold*.14+stand*.05
-  p.gazeX=turn*9;p.gazeY=hold*7
-  p.happy=smile;p.blink=Math.max(0,hold*1.7-.83,Math.sin(age*3.6)**52)
+  p.yaw=turn*.374+twist*.04+f.shake*.38+hold*.045*Math.sin(age*3)
+  p.pitch=f.nod+stand*.035
+  p.gazeX=turn*10+f.shake*8;p.gazeY=f.nod*46
+  p.happy=smile;p.blink=Math.max(0,f.phase==='hug'?hold*1.7-.83:0,Math.sin(age*2.1)**70)
   pixels.data.set(render(p));h.putImageData(pixels,0,0)
-  const arm=(s:number)=>{
-   const reach=hold*(act==='balloon'?s<0 ? .12 : .82:1)
-   const x=s*(101-34*reach)+stride*24
-   const y=-128-23*reach+30*stride*s-lift+25*crawl
-   // Upper arms pass behind the parcel, paws wrap over it.
-   c.save();c.translate(x,y);c.rotate(s*reach*.65)
-   patch(0,0,37,37,220+s*100,312,36,33)
-   c.restore()
+  function shade(x:number,y:number,w:number,opacity:number){
+   c.save();c.translate(x,y);c.scale(w,10)
+   const g=c.createRadialGradient(0,0,0,0,0,1)
+   g.addColorStop(0,'rgba(0,0,10,'+opacity+')');g.addColorStop(1,'transparent')
+   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
   }
-  // A planted foot stays low for the supporting half of each step.
-  function leg(s:number){
-   const raise=stand*Math.max(0,s*Math.sin(phaseAngle))*38
-   const x=s*(87-26*stand)+turn*stand*s*Math.cos(phaseAngle)*33-crawl*turn*60
-   const y=-55+stand*14-raise
-   patch(x,y-35,45,57,221,334,44,60,s*stride*.45)
-   patch(x,y,59-10*stand,54-14*stand,220+s*88,382,58,51,s*.18+stride*.28)
-  }
-  if(stand>.45){leg(-1);leg(1)}
-  patch(-turn*crawl*47,-132-lift*.63,110+17*crawl,102-27*crawl,219,335,72,79)
-  for(const s of [-1,1])patch(s*93+stride*10,-145-lift,42,45,220+s*99,301,39,43,-s*.23)
-  if(stand<=.45){leg(-1);leg(1)}
-  c.save();c.translate(-220+turn*crawl*64,-440-lift+13*hold)
-  c.clip(mask);c.drawImage(head,0,0,440,440);c.restore()
-  if(hold>0){
-   c.save()
-   c.globalAlpha=fade(hold*3)
-   if(act==='heart'||act==='sweet'||act==='flower'){
-    const y=-127-7*hold
-    c.save();c.translate(0,y);c.rotate(.105*Math.sin(age*3))
-    c.shadowColor='#30061b77';c.shadowBlur=4;c.shadowOffsetY=3
-    gift(c,act,0,0,hold*173*(1+.046*Math.sin(age*7)),.51*Math.cos(age*2.1))
-    c.restore()
-   }else if(act==='balloon'){
-    const x=176+Math.sin(age*3)*22,y=-410-270*f.fly
-    c.strokeStyle='#ffe3c7';c.lineWidth=3;c.beginPath();c.moveTo(95,-142-270*f.fly)
-    c.quadraticCurveTo(185,-220-270*f.fly,x,y+32);c.stroke()
-    gift(c,act,x,y,hold*211)
+  if(!pull&&!f.reach)shade(0,-2,156,.41*(1-hang)*(1-air))
+  c.save();c.translate(0,-120);c.rotate(f.tilt);c.translate(0,120)
+  const leg=(s:number)=>{
+   const foot=f.feet[s===-1?0:1]
+   const fx=s*(88-32*stand-31*side)+foot.x+hang*Math.sin(age*4+s)*21-air*s*35
+   const fy=foot.y-53+stand*20-air*(34+s*13)-hang*(12+9*Math.sin(age*5+s))
+   const knee=turn*(13*stand+Math.max(0,-foot.y)*.5+air*23)
+   if(foot.load>0)shade(fx,0,71,foot.load*.58)
+   limb(hipX+s*(47-side*20),hipY+47,fx,fy,36,knee)
+   const angle=foot.pitch+s*.16*(1-stand)+hang*s*.24+air*.25*s
+   // Seated soles turn down as the legs straighten. The ankle rolls from
+   // heel to toe only while that paw is off the ground.
+   c.save();c.translate(fx,fy);c.rotate(angle)
+   patch(0,0,59-stand*6,53-stand*20,220+s*88,381,58,51)
+   if(stand){
+    c.globalAlpha=stand
+    patch(turn*4,-6,51,28,221+s*101,308,26,17,0,.25)
+    c.globalAlpha=1
    }
    c.restore()
   }
-  arm(-1);arm(1)
+  const paw=(s:number)=>{
+   const j=s===-1?0:1
+   const taking=act==='flower'&&f.phase==='flower'&&f.exchange<.5
+   const giftArm=act==='flower'?(taking?s===1:s===-1):balloon?s===1:true
+   const carry=giftArm?hold:0
+   const swing=walking?-f.feet[j].x*.98:0
+   let x=s*(102-38*side)+swing*(1-carry)+shoulderX
+   let y=shoulderY+34+stand*49-Math.abs(swing)*.28
+   if(balloon&&s>0){
+    x+=(153-x)*carry;y+=(-171-85*hang-y)*carry
+   }else if(act==='flower'&&giftArm){
+    x+=(s*110+hipX-x)*carry-60*offer
+    y+=(hipY-13-y)*carry-31*offer
+   }else{
+    x+=(s*67-x)*carry;y+=(-151-y)*carry
+   }
+   if(s===1&&wave>0){
+    x+=(171+Math.sin(age*12)*36-x)*wave
+    y+=(-240+Math.cos(age*12)*15-y)*wave
+   }
+   if(f.phase==='flower'){
+    x+=s*f.reach*32
+    y+=23*f.reach
+   }else{
+    x+=s*(62*f.reach+37*air+54*pull)
+    y-=f.reach*98+187*f.grip[j]+air*32
+   }
+   return {x,y}
+  }
+  const arm=(s:number,end:Point,front:boolean)=>{
+   const x=shoulderX+s*(87-side*29)
+   if(!front)limb(x,shoulderY-6,end.x,end.y,34,s*(14+hold*15+wave*20)-turn*17*stand)
+   else patch(end.x,end.y,38,37,220+s*102,306,29,21,s*hold*.6,.32)
+  }
+  const far=turn<0?-1:1,near=-far
+  const l=paw(-1),r=paw(1)
+  if(stand>.5)leg(far)
+  const behind=side>.6&&!pull&&!hold&&!f.reach
+  const blossom=(behindBack:boolean)=>{
+   if(act!=='flower'||hold<=0)return
+   const first=f.phase==='flower'&&f.exchange<.5
+   const hand=first?r:l
+   const hidden=f.phase==='flower'?f.reach:0
+   if(behindBack!==(hidden>.32))return
+   c.save()
+   c.globalAlpha=fade(hold*4)
+   const s=first?1:-1
+   c.translate(hand.x+s*(32-126*hidden),hand.y-55+77*hidden)
+   c.rotate(s*(.34+hidden)+.11*Math.sin(age*4))
+   gift(c,act,0,0,fade(hold*3)*(152+99*offer))
+   c.restore()
+  }
+  blossom(true)
+  if(behind){arm(far,far===1?r:l,false);arm(far,far===1?r:l,true)}
+  patch(hipX,hipY-31,110-11*side,98,219+turn*9,313,54,50,f.roll+f.lean,.3)
+  if(stand<=.5){leg(-1);leg(1)}else leg(near)
+  if(behind)arm(near,near===1?r:l,false)
+  else{arm(-1,l,false);arm(1,r,false)}
+  shade(headX,headY+103,112,.30)
+  c.save();c.translate(headX,headY);c.rotate(f.roll*.44+f.shake*.078)
+  c.translate(-220,-158);c.clip(mask);c.drawImage(head,0,0,440,440);c.restore()
+  if(hold>0){
+   c.save()
+   c.globalAlpha=fade(hold*3)
+   if(act==='heart'||act==='sweet'){
+    c.translate(0,-127-7*hold);c.rotate(.105*Math.sin(age*3))
+    c.shadowColor='#30061b77';c.shadowBlur=4;c.shadowOffsetY=3
+    gift(c,act,0,0,hold*173*(1+.046*Math.sin(age*7)),.51*Math.cos(age*2.1))
+   }else if(act==='flower'){
+    blossom(false)
+   }else if(balloon){
+    const x=155+Math.sin(age*2.2)*31-42*hang,y=-417-77*hang-215*f.fly
+    c.strokeStyle='#ffe3c7';c.lineWidth=3;c.beginPath();c.moveTo(r.x,r.y-200*f.fly)
+    c.quadraticCurveTo(204-44*hang,-280-204*f.fly,x,y+36);c.stroke()
+    gift(c,'balloon',x,y,hold*211)
+   }
+   c.restore()
+  }
+  if(behind)arm(near,near===1?r:l,true)
+  else{arm(-1,l,true);arm(1,r,true)}
   if(kiss>0){
    const blow=Math.sin(Math.min(1,kiss*3)*Math.PI)
    c.fillStyle='#ff97b7';c.beginPath();c.ellipse(-10,-243,5+blow*9,blow*11,0,0,tau);c.fill()

@@ -1,47 +1,73 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {motion,origin} from '../src/play-motion.ts'
+import {motion,origin,walkDelay} from '../src/play-motion.ts'
 
 for(const width of [280,520,1140]){
- const send={x:12,y:126}
- const track={size:width<300?46:78,send,left:70-width,edge:33,
-  well:[{x:19,y:123},{x:47-width,y:123}],
-  buttons:[{x:55-width,y:126},{x:106-width,y:126},{x:-40,y:126},send]}
- test('Tasky visits each control and settles on the rim at width '+width,()=>{
-  const phases=new Set(),visited=new Set()
-  let previous
-  for(let i=0;i<2400;i++){
-   const f=motion(track,'tour',i/60)
-   phases.add(f.phase)
-   assert.ok(f.scale>0&&f.scale<=1)
-   assert.ok(f.x>=-width&&f.x<56&&f.y<=140)
-   if(previous)assert.ok(Math.hypot(f.x-previous.x,f.y-previous.y)<14)
-   if(f.phase==='step'||f.phase==='patter'){
-    for(const p of track.buttons)if(Math.hypot(f.x-p.x,f.y-p.y)<2)visited.add(p)
-   }
-   previous=f
+ const size=width===280?46:78
+ const track={size,ceiling:500,send:{x:6,y:128},left:66-width,
+  spending:{x:-width*.34,y:126},today:{x:70-width,y:126}}
+ const clip=(name,from=origin)=>{
+  const frames=[]
+  for(let i=0;i<5400;i++){
+   const f=motion(track,name,i/60,from)
+   frames.push(f)
+   assert.ok(Number.isFinite(f.x+f.y+f.turn)&&f.x>=-width&&f.y<135)
    if(f.done)break
   }
-  assert.deepEqual([...phases],['drop','roll','crawl','step','patter','climb','walk','settle'])
-  assert.equal(visited.size,track.buttons.length)
-  assert.deepEqual([previous.x,previous.y,previous.scale,previous.done],[0,0,1,true])
- })
- test('Dragging across '+width+' pixels leads to a walk and a soft landing',()=>{
-  const at={x:track.left,y:0}
-  const end=.8+Math.abs(track.left)/176
-  assert.equal(motion(track,'drag',.3,at).x,track.left)
-  assert.equal(motion(track,'return',0,at).x,at.x)
-  assert.equal(motion(track,'return',end/2,at).stand,1)
-  assert.ok(motion(track,'return',end+.1,at).squish>0)
-  assert.equal(motion(track,'return',end+1,at).done,true)
- })
- test('Gifts lead to kisses and a return to the normal pose at '+width,()=>{
-  for(const gift of ['heart','sweet','flower','balloon']){
-   assert.equal(motion(track,gift,1).hold,1)
-   assert.equal(motion(track,gift,3).fly>0,gift==='balloon')
-   assert.ok(motion(track,gift,4).kiss>0)
-   const f=motion(track,gift,6)
-   assert.deepEqual([f.x,Math.abs(f.y),f.done],[origin.x,origin.y,true])
+  const end=frames.at(-1)
+  assert.ok(end.done&&end.x===0&&end.y===0&&end.stand===0)
+  return frames
+ }
+ const phases=frames=>Array.from(new Set(frames.map(f=>f.phase)))
+ test('Grounded walk across the buttons and rim at width '+width,()=>{
+  const frames=clip('tour')
+  assert.deepEqual(phases(frames),['lower','drop','shake','prepare','jump','land','buttons','climb','turn','walk','sit'])
+  for(const phase of ['walk','buttons']){
+   const steps=frames.filter(f=>f.phase===phase)
+   for(const [i,f] of steps.entries()){
+    assert.ok(f.feet.some(foot=>foot.y<.01&&foot.y>-.01&&foot.load>=.5))
+    for(const [j,foot] of f.feet.entries()){
+     const last=steps[i-1],previous=last?.feet[j]
+     if(previous?.load>0&&foot.load>0){
+      const drift=f.x-last.x+(foot.x-previous.x)*size/440
+      assert.ok(Math.abs(drift)<1e-6,'Planted foot slid by '+drift)
+     }
+    }
+   }
+   for(const j of [0,1])assert.ok(steps.some(f=>f.feet[j].y<-41))
   }
+  assert.ok(frames.every(f=>Math.abs(f.tilt)<.25))
+  assert.equal(frames.find(f=>f.phase==='shake').x,track.send.x)
+  assert.equal(frames.find(f=>f.phase==='land').x,track.spending.x)
+  assert.ok(frames.some(f=>f.phase==='shake'&&Math.abs(f.shake)>.8))
+  const climbing=frames.filter(f=>f.phase==='climb')
+  for(const j of [0,1]){
+   assert.ok(climbing.some(f=>f.grip[j]>.95))
+   assert.ok(climbing.some(f=>f.feet[j].y<-40))
+  }
+  assert.ok(climbing.every((f,i)=>i===0||f.y<=climbing[i-1].y))
+ })
+ test('Returning from a drag and carrying a flower at width '+width,()=>{
+  const from={x:track.left,y:0}
+  assert.equal(motion(track,'drag',.3,from).x,track.left)
+  assert.deepEqual(phases(clip('return',from)),['balance','walk','sit'])
+  const flower=clip('flower')
+  assert.deepEqual(phases(flower),['flower','deliver','offer','slip','recover','climb','turn','walk','sit'])
+  assert.equal(flower.find(f=>f.phase==='recover').x,track.today.x)
+  assert.ok(flower.some(f=>f.offer>.9&&f.hold>.9))
+ })
+ test('Each present has its own reaction at width '+width,()=>{
+  assert.deepEqual(phases(clip('heart')),['hug','kiss','sit'])
+  assert.deepEqual(phases(clip('sweet')),['hug','wave','sit'])
+  assert.ok(clip('balloon').length>4.2*60)
+  const high=clip('flight')
+  assert.ok(Math.min(...high.map(f=>f.y))<-380)
+  assert.ok(high.every(f=>f.y>=-track.ceiling&&f.x<=1))
+  assert.ok(high[246].x<high[376].x&&high[376].x>high[460].x)
  })
 }
+test('Every automatic wait is between five and twenty minutes',()=>{
+ const samples=Array.from({length:100},walkDelay)
+ assert.ok(samples.every(ms=>ms>=300000&&ms<1200000))
+ assert.ok(new Set(samples).size>1)
+})
