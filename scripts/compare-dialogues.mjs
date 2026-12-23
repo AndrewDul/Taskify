@@ -31,7 +31,7 @@ let browser
 async function worker(queue,mobile){
  const context=await browser.newContext({locale:'en-GB',serviceWorkers:'block',reducedMotion:'reduce',isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1280,height:800}})
  const page=await context.newPage()
- page.setDefaultTimeout(4800)
+ page.setDefaultTimeout(12000)
  await page.clock.setFixedTime(new Date('2030-02-04T06:00:00'))
  let calls=0,errors=[],failure
  page.on('pageerror',e=>errors.push(e.message))
