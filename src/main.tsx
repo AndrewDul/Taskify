@@ -19,7 +19,7 @@ import {reviewable} from '../shared/coach'
 import {dueCheck} from '../shared/wellbeing'
 import {Insights} from './insights'
 import {WorkspaceEditor} from './workspace'
-import {areaOf,areaKind,defaultAreas,layoutOf,colours} from '../shared/workspace'
+import {areaOf,areaKind,defaultAreas,layoutOf,colours,removeGroup} from '../shared/workspace'
 import {Finance} from './finance'
 import {Assistant,Ribbon} from './assistant'
 import {Startup,Conflict,type Workspace} from './startup'
@@ -337,8 +337,8 @@ function Planner({user,guest,initial}:Workspace){
   if(!g||g===group)return
   if(!del&&(g.length>42||p.groups.some(n=>n!==group&&n.toLowerCase()===g.toLowerCase())))return flash(tr('Use a unique name up to 42 characters.'))
   if(del&&!await confirmAction(tr('Move these items to Personal and remove this group?'),tr('Remove group')))return
-  const spaces=layout.spaces.filter(s=>!del||s.name!==group).map(s=>s.name===group?{...s,name:g,area:areaOf(s)}:s)
-  if(await change({...p,layout:{...layout,spaces},items:items.map(i=>i.group===group?{...i,group:g}:i),groups:del?p.groups.filter(n=>n!==group):p.groups.map(n=>n===group?g:n)})){calScope('');go('Tasks',g)}
+  const spaces=layout.spaces.map(s=>s.name===group?{...s,name:g,area:areaOf(s)}:s)
+  if(await change(del?removeGroup(p,group):{...p,layout:{...layout,spaces},items:items.map(i=>i.group===group?{...i,group:g}:i),groups:p.groups.map(n=>n===group?g:n)})){calScope('');go('Tasks',g)}
  }
  function row(i:Item,d=listDate(i,today),scheduledRow=false,continuation=false){
   const Icon=symbols[i.kind],checked=done(i,d),canCheck=!!d&&(!!i.objective||!['Goal','Expense'].includes(i.kind))
@@ -369,6 +369,10 @@ function Planner({user,guest,initial}:Workspace){
  const total=allToday.length,percent=total?Math.round((total-incomplete)/total*100):0
  function ring(){return <span className="ring" style={{background:'conic-gradient(#f4f4f6 '+percent+'%,#393b41 0)'}}><b>{percent}%</b></span>}
  const [calFilter,calScope]=useState('')
+ useEffect(()=>{
+  if(group&&!p.groups.includes(group))filter('')
+  if(calFilter&&!p.groups.includes(calFilter))calScope('')
+ },[p.groups,group,calFilter])
  function moveDay(step:number){
   if(view==='Month'){const dt=new Date(day+'T12:00');dt.setDate(1);dt.setMonth(dt.getMonth()+step);choose(dateKey(dt))}
   else choose(shift(day,step*(view==='Day'?1:7)))

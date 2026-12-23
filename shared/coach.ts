@@ -88,14 +88,17 @@ export function progressCommand(q:string,p:Plan):Response|undefined{
   const pl=!/^(show|how)/.test(s)
   return {pl,text:progress(p,dateKey(),pl)}
  }
- const create=q.trim().match(/^(?:dodaj cel|utw[oó]rz cel|add (?:a )?goal|create (?:a )?goal) (.+?) (?:w grupie|in group) (.+?)(?: (?:do|by) (\d{4}-\d{2}-\d{2}))?$/iu)
+ const create=q.trim().match(/^(?:(?:dodaj|utw[oó]rz|stw[oó]rz|zapisz) (?:nowy )?cel|(?:add|create|save) (?:a )?(?:new )?goal)(?:\s*:\s*|\s+)(.+?)(?: (?:w grupie|in group) (.+?))?(?: (?:do|by) (\d{4}-\d{2}-\d{2}))?$/iu)
  if(create){
-  const pl=/^(dodaj|utworz)/.test(s)
-  const group=p.groups.find(g=>clean(g)===clean(create[2]))
+  const pl=/^(dodaj|utworz|stworz|zapisz)/.test(s)
+  const group=p.groups.find(g=>clean(g)===clean(create[2]||'Personal'))
   const date=create[3]||dateKey(),title=create[1].trim()
-  if(!group||title.length>160||!title||date<dateKey()||/£|gbp|pln|zł|oszcz|saving|\d+:\d+|przypom|remind/i.test(title))
+  if(p.items.some(i=>i.kind==='Goal'&&!i.private&&i.group===group&&clean(i.title)===clean(title)))
+   return {pl,text:pl?'Masz już taki cel w tej grupie.':'That goal is already in this group.'}
+  if(!group||title.length>160||!title||date<dateKey()||dateKey(new Date(date+'T12:00'))!==date||/£|gbp|pln|zł|oszcz|saving|\d+:\d+|\b(?:usun|delete|dodaj|jutro|tomorrow|zaplanuj)\b|przypom|remind/i.test(title))
    return {pl,text:pl?'Podaj zwykły cel, istniejącą grupę i opcjonalną datę RRRR-MM-DD. Kwotę dodasz w Goals.':'Give an objective, an existing group and an optional YYYY-MM-DD date. Use Goals for savings amounts.'}
-  return {pl,text:pl?'Sprawdź cel, grupę i termin. W szkicu możesz dodać przypomnienie.':'Check the goal, group and date. You can add a reminder in the draft.',
+  const summary=pl?'Dodać cel „'+title+'” do grupy „'+group+'”? W szkicu ustawiłem dzisiejszą datę. Możesz ją zmienić.':'Add “'+title+'” to “'+group+'”? I used today’s date. You can change it in the draft.'
+  return {pl,text:!create[3]?summary:pl?'Sprawdź cel, grupę i termin. W szkicu możesz dodać przypomnienie.':'Check the goal, group and date. You can add a reminder in the draft.',
    change:{items:[{...blank('Goal',date,group),title,objective:true}]}}
  }
  const link=s.match(/^(?:powiaz zadanie|polacz zadanie|link task) (.+?) (?:z celem|to goal) (.+)$/)

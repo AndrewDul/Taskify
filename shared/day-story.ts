@@ -1,5 +1,6 @@
 import {blank,busyIntervals,clock,dateKey,done,onDay,shift,type Item,type Plan} from './planner.ts'
-import {hours as words,spokenHours} from './polish.ts'
+import {activityName,commute,dayClauses} from './day-clauses.ts'
+import {hours as words} from './polish.ts'
 import {clean,sensitiveText} from './memory.ts'
 import {marker,windowMinutes,hours} from './calendar-words.ts'
 import {dayKey,lines} from './day-actions.ts'
@@ -33,12 +34,20 @@ function parse(body:string,p:Plan):Pick<Story,'steps'|'privatePart'|'askBedtime'
   body=body.slice(0,cut)+(tail<0?'':', '+body.slice(at+tail).replace(/^i /i,''))
  }
  if(sensitiveText(body.replace(/(?:i[sś][cć]|id[eę]) spa[cć]|spa[cć]/giu,'')))return
- const parts=spokenHours(body).replace(/(\S)\s+(?=\d{1,2}(?::\d\d)? (?:na uczelni|w pracy|w szkole|wyk[lł]ad|zaj[eę]cia)\b)/giu,'$1, ')
-  .replace(/(powr[oó]t do domu|wracam do domu)\s+(?=obiad|kolacja|[sś]niadanie)/giu,'$1, ')
-  .split(/\s*[,;]\s*|\s+(?:(?:a |i )?(?:p[oó][zź]niej|potem|nast[eę]pnie|znowu|na koniec)|oraz|i (?=nauk|sesj|praca|spotkanie|id[eę] spa|i[sś][cć] spa))\s*/iu)
-  .map(x=>x.replace(/^(?:i |a |potem |p[oó][zź]niej |nast[eę]pnie |chc[eę] |musz[eę] )+/iu,'').trim()).filter(Boolean)
+ const parts=dayClauses(body)
  const steps:Step[]=[]
+ let returnMinutes:number|undefined
  for(const part of parts){
+  const trip=commute(part)
+  if(trip){
+   if(trip.duration<1||trip.duration>240)return
+   const appointment=steps.at(-1)
+   const index=appointment?.kind==='Event'&&appointment.start!==undefined?steps.length-1:steps.length
+   const start=index<steps.length?appointment!.start!-trip.duration:undefined
+   steps.splice(index,0,{...trip,kind:'Task',start,estimate:start===undefined})
+   returnMinutes=trip.duration
+   continue
+  }
   const text=numeric(clean(part))
   const around=text.match(/^(\d\d?(?::\d\d)?) (.+?) do (\d\d?(?::\d\d)?(?: w nocy| wieczorem)?)$/)
   const match=text.match(hours)
@@ -58,11 +67,20 @@ function parse(body:string,p:Plan):Pick<Story,'steps'|'privatePart'|'askBedtime'
    const value=(h+(single[4]==='wieczorem'&&h<12?12:0))*60+m
    if(single[1]==='do')end=value
    else start=value
-   title=single.index===0?part.replace(/^(?:(?:o|na|od|okolo|około) )?\S+(?: (?:rano|wieczorem|w nocy))?\s*/iu,''):part.slice(0,single.index)+part.slice(single.index!+single[0].length)
+   title=single.index===0?part.replace(/^(?:(?:o|na|od|do|okolo|około) )?\S+(?: (?:rano|wieczorem|w nocy))?\s*/iu,''):part.slice(0,single.index)+part.slice(single.index!+single[0].length)
   }
-  title=title.replace(/\banuki\b/gi,'nauki').replace(/^(?:na uczelni|uczelnia)$/iu,'Zajęcia na uczelni')
-    .replace(/^(?:i[sś][cć] spa[cć]|id[eę] spa[cć]|spa[cć])$/iu,'Koniec dnia').replace(/^powr[oó]t do domu$/i,'Powrót do domu').trim()
+  title=activityName(title)
   const key=clean(title)
+  // A later end clause can describe the same appointment even if a
+  // journey was mentioned in between. Preserve the start already given.
+  const previous=steps.at(-1)
+  if(end!==undefined&&start===undefined&&previous?.kind==='Event'&&previous.start!==undefined&&previous.end===undefined&&
+   (key===clean(previous.title)||/^(?:zajecia|zajecia na uczelni)$/.test(clean(previous.title))&&/^(?:wyklad[uy]?|zajecia|lekcje|laboratoria|cwiczenia)$/.test(key))){
+   previous.end=end
+   previous.title=title
+   previous.estimate=false
+   continue
+  }
   if(!title||title.length>140||/\b(?:nie|oprocz|usun|bez|anuluj|zamiast|jutro|pojutrze|dodaj|godzin\w*|minut\w*)\b/.test(key)||/\d:\d/.test(key))return
   const study=/\b(?:nauk\w*|ucz\w* sie|sesj\w* nauki)\b/.test(key)
   const travelStep=/\b(?:wyjazd|dojazd|powrot|wracam)\b/.test(key)
@@ -72,7 +90,7 @@ function parse(body:string,p:Plan):Pick<Story,'steps'|'privatePart'|'askBedtime'
    if(travel>0)steps.push({title:'Dojazd na uczelnię',kind:'Task',duration:travel,start:start-travel,estimate:true})
   }
   const duration=start!==undefined&&end!==undefined?end-start:
-   /pobudka|koniec dnia/.test(key)?10:study||event||/praca/.test(key)?60:travelStep?p.travel||30:30
+   /pobudka|koniec dnia/.test(key)?10:study||event||/praca/.test(key)?60:travelStep?returnMinutes||p.travel||30:30
   steps.push({title,kind:study?'Study':event?'Event':'Task',start,end,duration,estimate:start===undefined||end===undefined})
  }
  return steps.length&&steps.length<=40?{steps,privatePart,askBedtime}:undefined
@@ -90,6 +108,8 @@ function arrange(story:Story,p:Plan,now:Date):Turn{
   if(existing?.has(compare(step.title)))continue
   existing?.add(compare(step.title))
   const at=step.start??(!items.length?Math.max(540,cursor):cursor)
+  if(step.title==='Koniec dnia'&&step.start!==undefined&&at<720&&cursor>at&&cursor<=at+720)
+   return retry('Wcześniejsze zajęcia kończą się po '+clock(at)+'. Czy chodzi o zakończenie dnia o '+clock(at+720)+'? Odpowiedz „tak” lub podaj godzinę.',{index:i,field:'start',suggestion:at+720})
   if(step.start!==undefined&&at<cursor)return retry('Godzina '+clock(at)+' dla „'+step.title+'” już minęła albo koliduje z wcześniejszym punktem. Podaj nową godzinę rozpoczęcia lub inny dzień.',{index:i,field:'start'})
   let start=at
   if(step.start===undefined)for(const b of busy){
@@ -106,7 +126,8 @@ function arrange(story:Story,p:Plan,now:Date):Turn{
   if(start<0||start>=1560||duration>1440||busy.some(b=>start<b.end&&start+duration>b.start))
    return retry('Nie mieści się „'+step.title+'”. Podaj inny dzień lub inną godzinę rozpoczęcia.',{index:i,field:'start'})
   items.push({...blank(step.kind,shift(date,Math.floor(start/1440)),step.kind==='Study'?'University':'Personal'),title:step.title,time:clock(start),duration})
-  cursor=start+duration+(p.rest||0)
+  const leadsToEvent=step.title.startsWith('Dojazd')&&steps[i+1]?.kind==='Event'
+  cursor=start+duration+(leadsToEvent?0:p.rest||0)
  }
  if(!items.length)return {pl:true,text:date+' · Te pozycje są już w kalendarzu. Niczego nie dodaję.'}
  if(overlaps(p,items,dateKey(now)))return retry('Ten układ koliduje z kalendarzem. Na który dzień go przenieść?')
@@ -157,6 +178,6 @@ export function dayStory(raw:string,p:Plan,now:Date,prior?:Story):Turn|undefined
  if(!narrative&&!prior&&!/dziesiejszy|dziejszy|dzisiejszy|jutrzejszy/.test(label||'')&&!(label&&/czwartek|poniedzialek|wtorek|srod|piatek|sobot|niedziel/.test(label)))return
  if(!prior&&hours.test(flat)&&/[,;]/.test(flat)&&(!narrative&&!/^(?:od )?\d/.test(flat)||/[,;] *(?:od )?\d\d?\s*[-–]\s*\d\d?$/.test(flat)))return
  const parsed=parse(body,p)
- if(!parsed)return {pl:true,story:{date,steps:[]},text:'Nie rozpoznałem wszystkich punktów na '+date+'. Podaj proszę czynności oddzielone przecinkami i godziny w formacie 24-godzinnym. Niczego nie zapisałem.'}
+ if(!parsed)return {pl:true,story:{date,steps:[]},text:'Nie udało mi się połączyć wszystkich czynności z godzinami na '+date+'. Które punkty mają stałą godzinę rozpoczęcia lub zakończenia? Niczego nie zapisałem.'}
  return arrange({date,...parsed},p,now)
 }

@@ -4,6 +4,10 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Planning around travel and managing goals
+
+Tasky now links a journey to the start of an appointment and can ask about an ambiguous bedtime. Eligible requests with an empty day outline get another attempt with a connected local model. Calendar commands distinguish opening from closing before spelling correction. Goal drafts can use Personal by default. Removing a group through chat requires an exact name and confirmation, and moves its entries to Personal.
+
 ### Following the whole day in chat
 
 Tasky can keep a sequence of activities together while asking about an ambiguous hour or a change of day in Polish. The saved reply lists the entries. Users can ask about missing activities, return to chat from a workspace view and review a day's tasks before removing them.

@@ -25,6 +25,13 @@ export const layoutOf=(p:Plan):Layout=>{
  }))
  return {areas:p.layout?.areas||defaultAreas(),sections:[...p.layout?.sections||sections],spaces:[...saved,...extra]}
 }
+// Removing a group never deletes entries. Keep the same destination in chat and the workspace editor.
+export function removeGroup(p:Plan,name:string):Plan{
+ if(clean(name)==='personal'||!p.groups.includes('Personal')||!p.groups.includes(name))return p
+ const layout=layoutOf(p)
+ return {...p,layout:{...layout,spaces:layout.spaces.filter(s=>s.name!==name)},
+  groups:p.groups.filter(g=>g!==name),items:p.items.map(i=>i.group===name?{...i,group:'Personal'}:i)}
+}
 export const templates={
  School:{sections:['Today','Calendar','Tasks','Study','Goals'],spaces:[['Homework','Study'],['Play','Task'],['Clubs','Event']]},
  University:{sections:['Today','Calendar','Study','Tasks','Goals','Insights'],spaces:[['Lectures','Event'],['Assignments','Study'],['Projects','Task']]},
@@ -51,7 +58,7 @@ import {near,repairCommand} from './repair.ts'
 export function workspaceCommand(raw:string,p:Plan):Reply|null{
  raw=repairCommand(raw)
  const s=clean(raw.trim()).replace(/[.!?]+$/,'')
- const pl=/^(?:mam |moj|na co dzien|ukryj|schowaj|pokaz|usun|przenies|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
+ const pl=/^(?:mam |moj|na co dzien|ukryj|schowaj|pokaz|usun|skasuj|przenies|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
  const text=pl?'Tak może wyglądać Twoje menu. Zapisać układ?':'Here is a possible sidebar. Save this layout?'
  const profile=s.replace(/^(?:(?:mam \d{1,2} lat|i am \d{1,2}(?: years old)?)[, ]+(?:(?:i|and) )?|na co dzien )/,'')
  const key=/^(?:i (?:run|own) a (?:small )?(?:business|company)|i manage a company|prowadze (?:mala |wlasna )?(?:firme|dzialalnosc|biznes)|business layout|uklad firmowy)/.test(profile)?'Business':
@@ -62,6 +69,15 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
  const title=raw.trim().replace(/[.!?]+$/,'')
  const areas=layout.areas!
  const invalid={text:pl?'Sprawdź nazwę sfery i grupy. Użyj niepowtarzalnej nazwy.':'Check the area and group names. Use a unique name.'}
+ const drop=s.match(/^(?:(?:usun|skasuj) grupe|(?:delete|remove) (?:the )?group) (.+)$/)
+ if(drop){
+  const groups=p.groups.filter(g=>clean(g)===drop[1])
+  if(groups.length!==1)return {text:pl?'Nie znajduję jednej grupy o tej nazwie. Sprawdź dokładną nazwę w menu grup.':'I could not find a unique group with that name. Check the spelling in the groups menu.'}
+  const name=groups[0]
+  if(clean(name)==='personal'||!p.groups.includes('Personal'))return {text:pl?'Grupa Personal jest potrzebna do przechowywania wpisów.':'Personal is needed to keep entries.'}
+  const count=p.items.filter(i=>i.group===name).length
+  return {text:pl?'Usunąć grupę „'+name+'”? Liczba wpisów do przeniesienia do Personal: '+count+'. Zachowam wszystkie wpisy.':'Remove “'+name+'”? Entries to move to Personal: '+count+'. All entries will be kept.',change:{removeGroup:name}}
+ }
  const area=title.match(/^(?:add|create|dodaj|utw[oó]rz|stw[oó]rz|usu[nń]|remove|delete) (?:sfer[ęe]|obszar|area) (.{1,42})$/iu)
  if(area){
   const name=area[1].trim(),existing=findArea(layout,name)

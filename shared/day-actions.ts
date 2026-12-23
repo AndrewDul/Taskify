@@ -26,14 +26,16 @@ export function removable(i:Item,date:string){
 }
 type Answer=Reply&{pl:boolean}
 export function dayAction(raw:string,p:Plan,now=new Date()):Answer|undefined{
- const s=clean(raw.trim()).replace(/\s+/g,' ').replace(/[.!?]+$/,'')
+ const s=clean(raw.trim()).replace(/\s+/g,' ').replace(/[.!?]+$/,'').trim()
  const today=dateKey(now)
  const pl=!/^(?:how |what |show |remove |delete |clear |tell )/.test(s)
  const t=(a:string,b:string)=>pl?a:b
  if(/^(?:ile masz lat|jak stary jestes|ile lat masz|how old are you)$/.test(s))
   return {pl,text:t('Nie mam wieku jak człowiek. Jestem Tasky, cyfrowy miś w Taskify.','I don’t age like a person. I’m Tasky, the digital bear in Taskify.')}
- if(/^(?:co (?:jeszcze )?(?:mozesz|potrafisz) (?:dla mnie zrobic|zrobic dla mnie)|w czym mozesz mi pomoc|what (?:else )?can you do for me)$/.test(s))
+ if(/^(?:co (?:ty )?(?:jeszcze )?(?:mozesz|potrafisz)(?: (?:robic|zrobic|dla mnie zrobic|zrobic dla mnie))?|w czym mozesz mi pomoc|what (?:else )?can you do for me)$/.test(s))
   return {pl,text:t('Mogę ułożyć Twój dzień, znaleźć wolną godzinę, przenieść zadania, sprawdzić wydatki albo otworzyć kalendarz. Możesz opisać kilka spraw naraz. Przed zapisem pokażę Ci plan.','I can plan your day, find time, move tasks, check spending or open your calendar. Tell me what you have in mind. I’ll show you a draft before saving.')}
+ if(/^(?:(?:ty |tasky )?(?:jestes (?:do niczego|bezuzyteczny)|(?:(?:wgl|w ogole|dalej|nadal|znowu) )?nie (?:dzialasz|dzialsz|rozumiesz|pomagasz))|(?:you are|you're) (?:useless|not working))$/.test(s))
+  return {pl:!s.startsWith('you'),text:s.startsWith('you')?'Sorry I missed the mark. What went wrong with the last request? I can check the plan or try a different action.':'Przepraszam, że nie pomogłem. Co poszło źle przy ostatnim poleceniu? Jeśli pominąłem coś w planie, napisz „pominąłeś” i podaj brakujący punkt.'}
  const view=s.match(/^(?:jak (?:mi )?(?:zaplanowales|ulozyles|rozpisales|zorganizowales)(?: mi)?|jak wyglada(?: moj)?|pokaz(?: mi)?(?: moj)?|co zaplanowales(?: mi)?(?: na)?|show(?: me)?(?: my)?|how did you plan(?: my)?|what did you plan for)(?: plan(?: na)?| dzien(?: na)?| harmonogram(?: na)?| schedule for| plan for)? (.+)$/)
  const erase=s.match(/^(?:(?:usun|skasuj|wyczysc) (?:wszystkie )?(?:zadania|wpisy|plan)(?: z| na)?|(?:remove|delete|clear) all (?:tasks|entries)(?: for| from| on)?) (.+)$/)
  // Keep the existing agenda shortcuts, including the user's brief reply preference.

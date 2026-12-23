@@ -22,6 +22,17 @@ np. „od 9 do 11 warsztaty, potem lunch, potem trening”. Jeśli Tasky zapyta
 o godzinę, podaj ją w formacie 24-godzinnym. Sprawdź szacowane czasy
 w szkicu. Prywatne przypomnienie ustaw osobno z dokładną godziną.
 
+Przykład z dojazdem. Napisz „Rozpisz jutro o 8 mam zajęcia, jadę na uczelnię
+25 minut, do 12 mam wykłady, potem biblioteka”. Tasky odejmie czas dojazdu
+od godziny rozpoczęcia. Sprawdź propozycję przed zatwierdzeniem.
+
+„Włącz kalendarz” otwiera widok, a „wyłącz kalendarz” go zamyka.
+„Zapisz nowy cel: Nauka włoskiego” przygotuje cel w grupie Personal
+z dzisiejszą datą. Możesz ją zmienić w szkicu lub napisać od razu
+„Dodaj cel Kurs w grupie Work do 2030-09-01”.
+„Usuń grupę Studio” wymaga dokładnej nazwy i potwierdzenia przyciskiem
+Usuń. Wpisy z tej grupy trafią do Personal.
+
 „Wróć do czatu” lub „zamknij kalendarz” przywraca pełną rozmowę.
 „Jak wygląda mój czwartek?” pokazuje otwarte wpisy na ten dzień.
 Przy usuwaniu zadań z całego dnia sprawdź datę i listę. Dopiero przycisk

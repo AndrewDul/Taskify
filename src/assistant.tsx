@@ -304,7 +304,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
     proposal.memory?(localLabel(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.','I’ll use this when planning.')):
     proposal.items?.some(i=>i.kind==='Alarm')?(localLabel(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.','Saved in Taskify. Use your phone clock for a reliable alarm.')):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
-   offer(undefined);question('');add(proposal.removeDay?(polish?'Usunięto wybrane wpisy.':'Selected entries removed.'):saved+(proposal.items&&proposal.items.length>1?'\n'+dayLines(proposal.items,polish,true):''),false,true,'saved');count({reply:true})
+   offer(undefined);question('');add(proposal.removeGroup?(polish?'Grupa usunięta. Wpisy pozostały w Personal.':'Group removed. Entries kept in Personal.'):proposal.removeDay?(polish?'Usunięto wybrane wpisy.':'Selected entries removed.'):saved+(proposal.items&&proposal.items.length>1?'\n'+dayLines(proposal.items,polish,true):''),false,true,'saved');count({reply:true})
    const advice=reminderHelp(proposal.items?.filter(i=>!p.items.some(old=>old.id===i.id&&old.remind&&old.time===i.time&&old.date===i.date&&old.repeat===i.repeat))||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled(),emailStatus)
    if(advice)add(advice,false,true)
   }
@@ -330,9 +330,10 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    add(localLabel(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.','Draft discarded. Nothing was saved.'),false,true)
    return
   }
-  if(proposal?.removeDay&&!shortcut){
+  if((proposal?.removeDay||proposal?.removeGroup)&&!shortcut){
    set('');add(input,true,true)
    if(/^(?:anuluj|nie|cancel|no|stop)$/.test(intent)){dismiss();add(polish?'Nic nie usunąłem.':'Nothing removed.',false,true);return}
+   if(proposal.removeGroup){add(polish?'Sprawdź nazwę grupy i wybierz „Usuń” lub „Anuluj”.':'Check the name and choose Remove or Cancel.',false,true);return}
    add(polish?'Sprawdź listę i kliknij „Usuń” lub „Anuluj”.':'Check the list and click Remove or Cancel.',false,true);return
   }
   const preview=previewRequest(intent)&&!/^((otworz|pokaz) (mi )?(kalendarz|plan)|open (my )?(calendar|planner))$/.test(intent)
@@ -426,7 +427,10 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    // Explicitly enabled models may interpret an unrecognised plan before
    // a single-topic handler guesses a purchase, reminder or ordinary chat.
    const route=local?'local':signed&&cloud&&cloudEnabled()&&input.length<=2400?'ask':undefined
-   if(!result&&!pendingTurn&&!support&&route&&needsInterpretation(input)){
+   // An empty day outline is a failed parse, not a resolved intent. A local
+   // model may try the whole request only when the privacy checks allow it.
+   const emptyOutline=route==='local'&&result?.story?.steps.length===0&&!result.change
+   if((!result||emptyOutline)&&!pendingTurn&&!support&&route&&needsInterpretation(input)){
     planning.begin();wait(true)
     try{
      const data=await api(route,{interpret:true,prompt:input,consent:true,rev:revision,
@@ -436,7 +440,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
     }catch{
      planning.reset()
      const pl=locale.code==='pl-PL'||/\b(?:jutro|dzis|musze|pomoz|moge)\b/.test(intent)
-     result={pl,text:pl?'Nie udało mi się sprawdzić wszystkich zadań i godzin. Podaj proszę zadania przy dniach, np. „jutro 9–12 szkic, pojutrze 16–18 montaż”. Niczego nie zapisałem.':'I could not verify every task and time. Could you group them by day, for example “tomorrow 9–12 sketch, the next day 16–18 editing”? Nothing was saved.'}
+     result??={pl,text:pl?'Nie udało mi się sprawdzić wszystkich zadań i godzin. Podaj proszę zadania przy dniach, np. „jutro 9–12 szkic, pojutrze 16–18 montaż”. Niczego nie zapisałem.':'I could not verify every task and time. Could you group them by day, for example “tomorrow 9–12 sketch, the next day 16–18 editing”? Nothing was saved.'}
     }finally{wait(false)}
    }
    if(result){
@@ -615,7 +619,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   const pending=proposal?.memory&&briefKey(proposal.memory)?proposal.memory.split('\n').slice(1):[]
   const draftSource=pending.reduce((state,text)=>appendTurn(state,{me:true,text,omit:false}),nextTopic?emptyChat():chat)
   const planned=direct??decisionDraft(draftSource,q,p.memory)??(memoryRequest(q)?organise(q,p,new Date()):!shortcut&&!follow?organise(q,p,new Date(),dialog):null)
-  const pl=dialog?.pl??planned?.dialog?.pl??(locale.code==='pl-PL'||!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
+  const pl=dialog?.pl??planned?.dialog?.pl??(locale.code==='pl-PL'||!!follow&&polish||/\b(?:dodaj|zaplanuj|zapamietaj|ustaw|obudz|budzik|jutro|przesun|jednak|studiuje|wole|jestem|nazywam|pracuje|mam|wrocmy|wroc|usun|skasuj|mnie|pisz|krocej|denerwuje|pokazuj|za|irytuje|proponuj|odpowiadaj|czy|zostawic)\b/.test(clean(q+' '+(planned?.text||''))))
   setAlarms([])
   add(input,true,privateTurn||!!planned||!!local);count({message:true})
   if(!messages.length&&confirm){
@@ -807,6 +811,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
       {proposal&&<div className="preview">
        <b>{(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Pamięć Tasky':'Tasky memory','Tasky memory')):localLabel(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes','Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
+       {proposal.removeGroup&&<p>{polish?'Usuń grupę':'Remove group'} · {proposal.removeGroup} → Personal</p>}
        {proposal.removeDay&&p.items.filter(i=>proposal.removeDay!.ids.includes(i.id)).map(i=><p key={i.id}>{dayLines([i],polish,true)}</p>)}
        {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{localLabel(polish?'Usuń':'Remove','Remove')} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
        {proposal.facts?.map(note=><React.Fragment key={note}>
@@ -824,7 +829,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
         <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items,memory:proposal.memory&&items.some((i,k)=>i.duration!==proposal.items![k].duration||i.title!==proposal.items![k].title)?undefined:proposal.memory})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
-        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {proposal.removeDay?(polish?'Usuń':'Remove'):(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Zapamiętaj':'Remember','Remember')):lang.code==='en-GB'?tr('Save plan'):localLabel(primary(lang.save),'Save')}</button>
+        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.removeDay||proposal.removeGroup)?(polish?'Usuń':'Remove'):(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Zapamiętaj':'Remember','Remember')):lang.code==='en-GB'?tr('Save plan'):localLabel(primary(lang.save),'Save')}</button>
         <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{localLabel(primary(lang.cancel),'Cancel')}</button>
        </div>
       </div>}

@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {chromium} from 'playwright-core'
+import {checkDayCommands} from './check-day-commands.mjs'
 import {checkDayStory} from './check-day-story.mjs'
 import {checkInterpretation} from './check-interpretation.mjs'
 import {checkModules} from './check-modules.mjs'
@@ -179,6 +180,7 @@ try{
  await button(chat,'Close menu').click()
  assert.equal(await chat.evaluate(()=>document.documentElement.scrollWidth),320)
  console.log('Reduced motion, settings and narrow navigation passed')
+ await checkDayCommands(browser,url,errors)
  await checkDayStory(browser,url,errors)
  await checkInterpretation(browser,url,errors)
  await checkModules(browser,url,errors)

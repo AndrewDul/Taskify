@@ -12,12 +12,13 @@ import {adjustments,clarifyFeedback,hasRule,proposeAdjustment,type Adjustment} f
 import {clean,foreignCurrency,planningContext,preferredStart,preferredTime,relevance,relevantNotes,activeMemory,writeNote,setLearning,sensitiveText,savedLength,sessionLength,terms} from './memory.ts'
 import {compactHistory} from './conversation.ts'
 import {languageCommand,detectLanguage,fatigue,repairInput} from './languages.ts'
-import {workspaceCommand} from './workspace.ts'
+import {progressCommand} from './coach.ts'
+import {workspaceCommand,removeGroup} from './workspace.ts'
 import {dayCommand} from './day.ts'
 import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
-export type Change={facts?:string[],journey?:{id:string,samples?:Item['journey']},outreach?:Plan['outreach']|null,travel?:number,rest?:number,order?:{id:string,after?:string},history?:boolean,removeDay?:{date:string,ids:string[]},remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
+export type Change={facts?:string[],journey?:{id:string,samples?:Item['journey']},outreach?:Plan['outreach']|null,travel?:number,rest?:number,order?:{id:string,after?:string},history?:boolean,removeGroup?:string,removeDay?:{date:string,ids:string[]},remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,explanation?:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(recordChoice(p,c,true),c)
@@ -32,6 +33,7 @@ export function merge(p:Plan,c:Change){
  if(c.rest!==undefined)p={...p,rest:c.rest}
  if(c.order)p={...p,items:p.items.map(i=>i.id===c.order!.id?{...i,after:c.order!.after}:i)}
  if(c.history!==undefined)p={...p,past:c.history?p.past||[]:undefined}
+ if(c.removeGroup)return removeGroup(p,c.removeGroup)
  if(c.removeDay){
   const {date,ids}=c.removeDay
   const valid=new Set(p.items.filter(i=>removable(i,date)).map(i=>i.id))
@@ -162,7 +164,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
    const energy=fatigue(line,lang)
    if(energy==='low')return {text:lang.ask}
    if(energy==='fine')return {text:lang.intro}
-   const direct=billCommand(line,p,now)??workspaceCommand(line,p)??dayCommand(line,p,now)??languageCommand(line,lang,p,now)
+   const direct=progressCommand(line,p)??billCommand(line,p,now)??workspaceCommand(line,p)??dayCommand(line,p,now)??languageCommand(line,lang,p,now)
    if(direct)return direct
   }
   const reply=organise(line,p,now,dialog)

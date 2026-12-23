@@ -10,6 +10,10 @@ The parser in `shared/planning-turn.ts` uses day boundaries, task descriptions, 
 
 A Polish request that names a day without activities opens a question. An ordered description can mix appointments, activities without a time and a finish such as “do dziewiątej”. The browser keeps these points together while the user clarifies an hour or changes the day. It checks existing calendar entries again when it builds the preview. The user can edit estimates in the preview. A range ending after midnight shows “(+1)”.
 
+A start and finish may describe the same appointment even if the journey length appears between them. The parser splits the description at time and activity cues with or without commas. It works backwards from the appointment to propose a departure. An explicit return home uses the outward journey as an estimate. A bedtime that would precede the evening activities prompts a question about the evening hour. Confirming that interpretation only opens the draft.
+
+If a first attempt produces an empty outline for a complex day, an explicitly connected local model can attempt structured extraction. Existing eligibility, privacy and evidence checks still apply. A failed extraction keeps the local question. This does not enable a new cloud route. The browser suite uses a simulated response for repeatability. The same check can use a selected local model on synthetic data.
+
 When a statement about taking medication accompanies ordinary activities, the planner can set the private clause aside and flag the omission. It never turns that clause into a guessed alert. Set the reminder separately with an exact time. If the planner cannot separate the activities safely, it can ask the user to rephrase them. These are local language rules. They do not guarantee coverage of arbitrary prose.
 
 After saving multiple entries Tasky lists their dates, times and titles, masking private names. Asking about a day reads the calendar again. If the user reports missing activities, Tasky asks for the day before comparing titles and offering additions. Spelling variants can still need manual review.
