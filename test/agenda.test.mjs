@@ -8,6 +8,14 @@ import {talk,approve} from '../shared/tasky.ts'
 const now=new Date('2026-12-22T12:00')
 const ask=(s,old,p=empty())=>planningTurn(s,p,now,undefined,old?.pending,old?.agenda)
 const mixed='Zaplanuj egzamin z optyki 3 stycznia albo 5 stycznia i egzamin z algebry 7 stycznia. Jutro 9-13, pojutrze 15-21.'
+test('a missing exam cannot borrow a date from a longer name or a private event',()=>{
+ const event={...blank('Event','2027-01-05'),title:'Exam · Art'}
+ const plan={...empty(),items:[{...event,private:true},{...event,title:'Exam · Cartography'}]}
+ const result=knowledge('When is my exam in art?',plan,undefined,'2026-12-22')
+ assert.match(result.text,/calendar/)
+ assert.doesNotMatch(result.text,/2027|Cartography|Art/)
+ assert.ok(!result.change)
+})
 test('separate deliverables can precede availability, explanations and a day off',()=>{
  const a=ask('Zaplanuj raport do 3 stycznia, prezentację do 5 stycznia')
  assert.match(a.text,/godzinach/)

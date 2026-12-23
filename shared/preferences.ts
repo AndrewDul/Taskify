@@ -12,9 +12,11 @@ export function preferenceTurn(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boo
  if(deadline){
   const needle=deadline[2]?.replace(/\s+/g,' ')
   const all=/termin|deadline/.test(deadline[1])
-  const dates=p.items.filter(i=>i.kind==='Event'&&i.date>=today&&!i.private&&!sensitiveText(i.title)&&(all?/^(?:termin|deadline|zaliczenie|assessment|egzamin|exam|kolokwium|test|oddanie|submission)\b/:/^(?:zaliczenie|assessment|egzamin|exam|kolokwium|test)\b/).test(clean(i.title))&&(!needle||clean(i.title).includes(needle)))
+  const words=(text:string)=>' '+clean(text).replace(/[^\p{L}\p{N}\p{M}]+/gu,' ').trim()+' '
+  const dates=p.items.filter(i=>i.kind==='Event'&&i.date>=today&&!i.private&&!sensitiveText(i.title)&&(all?/^(?:termin|deadline|zaliczenie|assessment|egzamin|exam|kolokwium|test|oddanie|submission)\b/:/^(?:zaliczenie|assessment|egzamin|exam|kolokwium|test)\b/).test(clean(i.title))&&(!needle||words(i.title).includes(words(needle))))
    .sort((a,b)=>a.date.localeCompare(b.date))
   if(dates.length)return {pl,text:dates.slice(0,8).map(i=>i.title+' · '+i.date+(i.time?' '+i.time:'')).join('\n')}
+  if(needle&&!all)return {pl,text:t('Nie widzę takiego egzaminu w nadchodzących wydarzeniach. Jak jest zapisany w kalendarzu?','I can’t find that exam in your upcoming events. What is it called in the calendar?')}
  }
  const earlier=/^(?:co (?:kiedys lubil[ae]m|lubil[ae]m wczesniej)|what did i (?:use to |previously )?like)$/.test(s)
  const ask=/^(?:(?:czy )?(?:nadal |jeszcze )?(?:lubie|uwielbiam)|do i (?:still )?(?:like|love|enjoy)) (.+)$/.exec(s)
