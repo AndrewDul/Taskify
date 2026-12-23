@@ -6,7 +6,7 @@ Taskify now combines the daily planner and Tasky in a browser workspace. This en
 
 ### Showing the local preview
 
-I added an English screenshot tour, documented the model and memory paths and wrote up five engineering problems with their checks and limitations.
+I added an English screenshot tour, documented the model and memory paths and wrote up fifteen engineering problems with their checks and limitations. I included the cases where the local planner and the cloud model still behave differently.
 
 ### Playing with Tasky
 

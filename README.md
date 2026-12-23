@@ -151,7 +151,38 @@ For cloud chat I limit recent history to 12 excerpts of up to 700 characters eac
 
 ## Engineering challenges and solutions
 
-I’ve written up [five investigations](docs/engineering.md) with the symptoms, decisions, checks and remaining gaps. They cover a date mistaken for a price, corrections to an unfinished plan, stale memory, competing saves and a bear whose feet used to slide.
+I used to check the reply in the chat window. Then Tasky told me a plan was saved and I couldn’t find the journey to university in my calendar. I started checking the draft, the screen and the saved data separately.
+
+### I asked for a whole day and got one study session
+
+I described breakfast, lectures, the library, the journey home and dinner. Tasky picked up the word *study* and asked for a deadline. Answering that question took me further away from the day I was trying to plan.
+
+I changed the local planner to carry the ordered activities through questions about dates and times. I tested the same journey with [all 128 combinations of seven optional commas](docs/engineering.md#the-journey-had-to-start-before-the-lecture). In a separate [browser check](docs/engineering.md#a-whole-day-became-one-study-session), I changed the day halfway through, reviewed ten entries, saved them and checked all ten after a reload.
+
+### I could open the calendar and then got stuck in it
+
+In Polish, *włącz* means switch on and *wyłącz* means switch off. One extra letter reverses the instruction. I made the local controls check the exact verb before looking for a possible typo. Then I [tested six ways back to chat](docs/engineering.md#i-could-open-the-calendar-but-i-could-not-close-it), including a misspelt English command. Each time I checked that the panel actually closed.
+
+### Why two simple commands can still fail together
+
+I can ask for several appointments in a cloud draft. Asking Tasky to close the calendar **and** switch to the light theme can still fail. I traced this to a limit in my own code. The decoder accepts one interface action at a time. Reversing the order can even change which action survives. I [tested both orders](docs/engineering.md#two-commands-worked-separately-and-failed-together) so I could separate that behaviour from the model’s answer.
+
+<details>
+<summary>More problems I ran into and how I tested the changes</summary>
+
+| What I noticed | What I changed or checked |
+| --- | --- |
+| One exam correction risked moving another deadline | [Kept separate dates and daily availability](docs/engineering.md#a-project-and-an-exam-with-two-possible-dates) |
+| My wake-up blocked the rest of my day | [Reused the alarm and showed draft entries separately](docs/engineering.md#my-alarm-was-blocking-my-own-day) |
+| A question about Tasky brought up my appointments | [Separated help from reading the calendar](docs/engineering.md#asking-for-help-brought-up-my-appointments) |
+| A date looked like a price | [Checked the words around each number](docs/engineering.md#a-calendar-date-looked-like-a-price) |
+| A budget update created a task | [Checked the month, the amount in pence and the destination](docs/engineering.md#my-budget-became-a-task) |
+| Two groups had almost the same name | [Kept spelling suggestions separate from permission to remove a group](docs/engineering.md#a-spelling-mistake-could-point-at-the-wrong-group) |
+| The review had higher priority than the work it depended on | [Checked dependencies before moving missed work](docs/engineering.md#why-the-outline-had-to-come-before-the-review) |
+
+</details>
+
+[Read all fifteen investigations](docs/engineering.md), including how I handled changes to a draft, outdated memories, competing saves and Tasky’s sliding feet.
 
 ## Testing and evaluation
 
