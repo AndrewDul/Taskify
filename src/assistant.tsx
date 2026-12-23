@@ -30,6 +30,8 @@ import {dueCheck,logCheck} from '../shared/wellbeing'
 import {Briefing,CheckIn,NextStep} from './briefing'
 import {Drafts} from './drafts'
 import {Teddy} from './mascot'
+import {abandon,previewRequest,noDeadline,switchSubject} from '../shared/repair'
+import {glossary,projectContext,catchUp} from '../shared/continuity'
 import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,RefreshCw,BrainCircuit,Wallet} from 'lucide-react'
@@ -77,6 +79,11 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  const {messages}=chat
  const [routine,setRoutine]=useState<Routine>()
+ const term=useRef<string>(undefined)
+ const [restart,setRestart]=useState('')
+ useEffect(()=>{
+  if(restart){setRestart('');void run(restart)}
+ },[restart])
  const planning=useRef<ReturnType<typeof planningTurn>>(undefined)
  const live=useRef(p)
  live.current=p
@@ -304,7 +311,25 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    notify(localLabel(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.','Finish editing your draft first.'))
    return
   }
-  const pendingTurn=missing||routine||reviewState||pick||dialog||follow||proposal
+  const intent=clean(repairInput(input)).replace(/[.!? ]+$/,'')
+  const current=planning.current
+  const unfinished=!!(current?.agenda||current?.pending||current?.list)
+  const pendingTurn=missing||routine||reviewState||pick||dialog||follow||proposal||unfinished
+  if(!shortcut&&pendingTurn&&(abandon(intent)||follow&&noDeadline(intent)||unfinished&&!proposal&&/^(?:stop|nie|no|cancel)$/.test(intent))){
+   dismiss();showMenu(false);set('');add(input,true,true)
+   add(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.',false,true)
+   return
+  }
+  const preview=previewRequest(intent)
+  if(!shortcut&&unfinished&&current&&preview&&(current.agenda||proposal)){
+   const info=current.agenda
+   const outline=info&&!proposal?[...info.tasks.map(i=>i.date+' · '+i.name),...info.deadlines.map(d=>d.name+' · '+d.dates.join(' / '))].join('\n')+'\n':''
+   set('');add(input,true,true);add(outline+current.text,false,true);return
+  }
+  if(!shortcut&&pendingTurn&&!preview&&(switchSubject(intent)||afterTopicSwitch(input)||follow&&!/\d/.test(intent)&&!/^(?:jutro|pojutrze|dzis|tomorrow|today|w |we |on |nie$|no$|rano|wieczorem)/.test(intent))){
+   dismiss();localTurns.current=[];previousNote.current=undefined;calendar.current=undefined;entity.current=undefined;recallThread.current=undefined
+   setRestart(input);return
+  }
   if(input.length>900&&pendingTurn&&!planning.current?.pending&&!planning.current?.agenda){
    notify(localLabel(lang.code==='pl-PL'?'Zakończ szkic lub go anuluj, aby wysłać nowy długi plan.':'Finish or cancel the draft before sending a new long plan.','Finish or cancel the draft before sending a new long plan.'))
    return
@@ -359,20 +384,40 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const cancel=exact(q,lang.cancel)
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
-  const pendingPlan=planning.current?.pending
-  const agenda=planning.current?.agenda
+  const list=current?.list
+  const pendingPlan=current?.pending
+  const agenda=current?.agenda
   planning.current=undefined
-  if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||pendingPlan||agenda)){
-   const result=planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda)
+  if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||unfinished)){
+   const result=planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list)
    if(result){
     planning.current=result
     setSupport(undefined);recallThread.current=undefined;calendar.current=undefined;entity.current=undefined
     previousNote.current=undefined;localTurns.current=[]
     add(input,true,true);present(result,result.pl);return
    }
+   if(unfinished&&current&&!proposal&&!nextTopic){
+    planning.current=current
+    add(input,true,true)
+    add((current.pl?'Mam nadal Twój szkic. Możesz poprosić o podgląd albo napisać „odpuść”. ':'I still have your draft. Ask for a preview or say “cancel”. ')+current.text,false,true)
+    return
+   }
    if(input.length>900){
     const polishInput=locale.code==='pl-PL'||/\b(?:chce|prosze|jutro|musze|moge|zaplanuj)\b/.test(clean(input))
     add(input,true,true);present({text:polishInput?'Nie potrafię jeszcze bezpiecznie rozdzielić wszystkich spraw. Które zadania są na jutro, a które na kolejne dni?':'I could not reliably separate all the details. Which tasks are for tomorrow and which are for later days?'},polishInput);return
+   }
+  }
+  const pendingWord=term.current
+  term.current=undefined
+  if(!pendingTurn&&!shortcut&&!support){
+   const reply=glossary(input,p,pendingWord)??projectContext(input,p)??catchUp(q,p)
+   if(reply){term.current=reply.term;add(input,true,true);present(reply,reply.pl);return}
+   if(/^(?:super|ekstra|swietnie|fajnie|brzmi dobrze|great|awesome|nice)$/.test(intent)){
+    const pol=!/^(great|awesome|nice)$/.test(intent)
+    add(input,true,true);present({text:pol?'Cieszę się! Co teraz zrobimy?':'Great! What’s next?'},pol);return
+   }
+   if(/^jak sie (?:anzywasz|nazywasz|nazywas)$/.test(intent)){
+    add(input,true,true);present({text:'Jestem Tasky, Twój asystent w Taskify.'},true);return
    }
   }
   const lastRecall=recallThread.current
@@ -595,7 +640,11 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     try{r=await localAI(p,q,history)}catch{notify(localLabel(pl?'Model na urządzeniu nie odpowiedział. Sprawdzam polecenia lokalne.':'Device model could not finish. Checking local commands.','Device model could not finish. Checking local commands.'))}
    }
    r??=offline()
-   if(!r){r=help(locale);puzzle(true)}
+   if(!r){
+    r=locale.code==='pl-PL'||pl?{text:'Nie jestem pewien, czy dobrze rozumiem. Możesz napisać to inaczej?'}:
+     locale.code==='en-GB'?{text:'I’m not sure I understood. Could you put that another way?'}:help(locale)
+    puzzle(true)
+   }
    if(r.dialog||r.follow)puzzle(true)
    explanation.current=r.explanation
    if(r.change){planSchema.parse(merge(p,r.change));offer(r.change);snapshot.current=p}
@@ -630,8 +679,8 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   showMenu(false);focus(next.minutes||pace(pulse),next.minutes?next.item:undefined)
  }
  function clearChat(){
-  planning.current=undefined
   if(editing||busy){notify(localLabel(polish?'Najpierw zakończ edycję szkicu.':'Finish editing your draft first.','Finish editing your draft first.'));return}
+  dismiss();term.current=undefined;setRestart('')
   recallThread.current=undefined
   relativeChoice.current=undefined
   invitation.current=undefined
@@ -645,12 +694,12 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   notify(localLabel(pl?'Czat wyczyszczony. Zapisane notatki i plany pozostały bez zmian.':'Chat cleared. Saved notes and plans are unchanged.','Chat cleared. Saved notes and plans are unchanged.'))
  }
  function dismiss(){
-  planning.current=undefined
+  planning.current=undefined;term.current=undefined;explanation.current=undefined;suggest(undefined);setHelpOffer(undefined);invitation.current=undefined
   setMissing(undefined)
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
+ const openDraft=!!(planning.current?.list||planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
@@ -695,6 +744,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{pl?(proposal?'Zapisuję plan…':'Sprawdzam plan…'):proposal?'Saving your plan…':'Checking your plan…'}</div>}
+      {(follow||planning.current?.list||planning.current?.pending||planning.current?.agenda)&&!proposal&&!busy&&<button className="link" onClick={()=>run(polish?'Odpuść szkic':'Discard draft')}>{tr('Discard draft')}</button>}
       {missing&&<button className="link" onClick={()=>run(missing.pl?'Anuluj':'Cancel')}>{missing.pl?'Anuluj':'Cancel'}</button>}
       {pick&&<button className="link" onClick={()=>run(pick.request.pl?'Anuluj':'Cancel')}>{pick.request.pl?'Anuluj':'Cancel'}</button>}
       {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}

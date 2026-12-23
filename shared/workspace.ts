@@ -47,7 +47,9 @@ function defaultKind(type:string):Space['kind']{
   /shopping|zakup/.test(type)?'Shopping':/habit|nawyk/.test(type)?'Habit':
   /expense|wydatk/.test(type)?'Expense':/goal|cele/.test(type)?'Goal':'Task'
 }
+import {near,repairCommand} from './repair.ts'
 export function workspaceCommand(raw:string,p:Plan):Reply|null{
+ raw=repairCommand(raw)
  const s=clean(raw.trim()).replace(/[.!?]+$/,'')
  const pl=/^(?:mam |moj|na co dzien|ukryj|schowaj|pokaz|usun|przenies|zmien|dodaj|stworz|utworz|prowadze|jestem|chce|ucze|potrzebuje|zorganizuj|ustaw)/.test(s)
  const text=pl?'Tak może wyglądać Twoje menu. Zapisać układ?':'Here is a possible sidebar. Save this layout?'
@@ -84,10 +86,14 @@ export function workspaceCommand(raw:string,p:Plan):Reply|null{
  const group=title.match(/^(?:create|add|move|dodaj|utw[oó]rz|stw[oó]rz|przenie[sś]) (?:subgroup|group|(?:pod)?grup[ęe]) (.{1,42}?) (?:in|to|w|do) (?:(?:the )?area |sferze |sfery )?(.+)$/iu)
  if(group&&!/\b(?:i dodaj|and add|and create|i utworz)\b/.test(s)){
   const parent=findArea(layout,group[2]),name=group[1].trim()
-  const old=layout.spaces.find(s=>clean(s.name)===clean(name))
+  const exact=layout.spaces.find(s=>clean(s.name)===clean(name))
+  const moving=/^(move|przenies)/.test(s)
+  const similar=moving&&!exact?layout.spaces.filter(s=>near(clean(s.name),clean(name))):[]
+  if(similar.length>1)return {text:(pl?'Którą grupę chcesz przenieść? ':'Which group do you mean? ')+similar.map(g=>g.name).join(', ')}
+  const old=exact??similar[0]
   if(!parent||!name||/^(move|przenies)/.test(s)!==!!old)return invalid
   const space={...old||{name,kind:areaKind(parent.key),colour:layout.spaces.length%6},visible:true,area:parent.key}
-  return {text,change:{groups:old?[]:[name],layout:{...layout,spaces:[space,...layout.spaces.filter(s=>s!==old)]}}}
+  return {text:old?(pl?'Przenieść grupę „'+old.name+'” do „'+parent.name+'”?':'Move “'+old.name+'” to “'+parent.name+'”?'):text,change:{groups:old?[]:[name],layout:{...layout,spaces:[space,...layout.spaces.filter(s=>s!==old)]}}}
  }
  const hide=s.match(/^(ukryj|schowaj|pokaz|hide|show|restore) (?:zakladke |sekcje |modul |the |section )?(.+)$/)
  if(hide){

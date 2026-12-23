@@ -241,7 +241,7 @@ function update(a:Agenda,raw:string,p:Plan,now:Date,pulse?:Pulse):Result|undefin
  if(date||/^\d\d?[.!]?$/.test(s)){
   const words=new Set(s.split(/\W+/))
   const named=a.deadlines.filter(d=>clean(d.name).split(/\W+/).some(word=>word.length>=3&&words.has(word)&&(!event.test(word)||words.has(clean(d.name)))))
-  const bare=date&&/^(?:(?:to|na|jednak|actually|zmien|przesun|move|change|poprawka|instead)\s+)*$/.test(s.slice(0,s.indexOf(date)).trimStart())
+  const bare=date&&/^(?:(?:to|na|przyjmij|wybieram|wez|use|choose|jednak|actually|zmien|przesun|move|change|poprawka|instead)\s+)*$/.test(s.slice(0,s.indexOf(date)).trimStart())
   const target=named.length===1?named[0]:!named.length&&(!date||bare)?(pending.length===1?pending[0]:a.deadlines.length===1?a.deadlines[0]:undefined):undefined
   if(!target)return clarify(a,t('Który termin zmienić? ','Which deadline should I change? ')+a.deadlines.map(d=>d.name).join(', '))
   const choices=target.dates.filter(d=>d&&+d.slice(-2)===parseInt(s))

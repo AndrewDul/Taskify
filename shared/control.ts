@@ -1,3 +1,4 @@
+import {repairCommand,near} from './repair.ts'
 import {clean} from './memory.ts'
 import {findArea,layoutOf} from './workspace.ts'
 import {type Plan} from './planner.ts'
@@ -21,7 +22,7 @@ const pages=[
  ['Shopping',/zakup|shopping/],['Study',/nauk|study/],['Goals',/cele?|celu|oszczed|goals?|saving/],['Routines',/rutyn|routines?|habit|nawyk|budzik|alarm/]
 ] as const
 export function guide(raw:string,p:Plan):Guide|undefined{
- const s=clean(raw.trim()).replace(/^(?:tasky|sluchaj)[ ,!]+/,'').replace(/[?.!]+$/,'')
+ const s=clean(repairCommand(raw.trim())).replace(/^(?:tasky|sluchaj)[ ,!]+/,'').replace(/[?.!]+$/,'')
  const pl=/^(?:dodaj|utworz|jak|gdzie|co |ustaw|wlacz|przelacz|zmien|otworz|przejdz|pokaz|zwin|rozwin|pomoc|pomoz)/.test(s)
  const ask=/^(?:jak (?:moge |mam |sie |w taskify )?(?:ustawi|zmieni|przelacz|wlacz|wylacz|doda|stworzy|utworzy|znale|zapis|usun|zobacz|sprawdzi|korzyst|edyt|skas|zrobic|zaplano)|gdzie |where |how (?:can |do |to )|pomoc$|help$)/.test(s)
  const open=/^(?:otworz|przejdz do|open|go to|take me to) /.test(s)
@@ -32,7 +33,7 @@ export function guide(raw:string,p:Plan):Guide|undefined{
   const enable=!/wylacz|turn off|disable/.test(s)
   return result('mail',enable?'enable':'disable','Settings → Device & reminders → Email reminders',pl?'Sprawdź ustawienia i potwierdź zmianę.':'Check the settings and confirm the change.')
  }
- if((ask||/^(?:ustaw|wlacz|zmien|przelacz|change|set|switch|use) /.test(s))&&/motyw|theme|wyglad|tryb (?:jasny|ciemny)|dark mode|light mode/.test(s)){
+ if((ask||/^(?:ustaw|wlacz|zmien|przelacz|change|set|switch|use) /.test(s))&&/motyw|theme|wyglad|tryb (?:jasny|ciemny)|dark mode|light mode|^(?:zmien|przelacz|ustaw) (?:(?:z ?powrotem|s ?powrotem|jednak) )?(?:na )?(?:jasn|ciemn)\w*$|^(?:switch|change|set) (?:back )?to (?:light|dark)$/.test(s)){
   const light=/jasn|light|pearl/.test(s)
   if(!light&&!/ciemn|dark/.test(s))return result('panel','Settings','Settings → Pearl theme / Dark theme')
   return result('theme',light?'pearl':'dark','Settings → '+(light?'Pearl theme':'Dark theme'),pl?(light?'Włączam jasny motyw.':'Włączam ciemny motyw.'):(light?'Switching to Pearl.':'Switching to dark mode.'))
@@ -50,12 +51,14 @@ export function guide(raw:string,p:Plan):Guide|undefined{
  const area=findArea(layoutOf(p),name)
  const group=p.groups.find(g=>clean(g)===name)
  if(open&&group&&(!area||/grupe |group /.test(s)))return result('group',group,group)
+ if(open&&/^(?:plan|moj plan|moje plany|plan dnia|my plan|plan na dzis)$/.test(name))return result('page','Today',pl?'plan dnia':'today’s plan')
  if(open&&area)return result('page',area.key,area.name)
  if(ask&&/dodac|utworzyc|stworzyc|add|create|ustawic/.test(s)){
   const kind=/budzik|alarm/.test(s)?'Alarm':/rachun|bill/.test(s)?'Bill':/nauk|study/.test(s)?'Study':/cel|goal/.test(s)?'Goal':/wydatek|expense/.test(s)?'Expense':/wydarzen|event/.test(s)?'Event':/zadani|task\b/.test(s)?'Task':''
   if(kind)return result('form',kind,({Alarm:'Routines → Alarm',Bill:'Finance → Add bill',Study:'Study → New study',Goal:'Goals → New goal',Expense:'Finance → New expense',Event:'Calendar → New event',Task:'Tasks → New task'})[kind])
  }
+ if(open&&near(name,'kalendarz'))return result('page','Calendar','kalendarz')
  for(const [title,re,path] of panels)if(re.test(s))return result('panel',title,path)
- for(const [title,re] of pages)if(re.test(s))return result('page',title,title)
+ for(const [title,re] of pages)if(re.test(s))return result('page',title,pl?({Today:'plan dnia',Calendar:'kalendarz',Tasks:'zadania',Insights:'statystyki',Finance:'finanse',Shopping:'zakupy',Study:'naukę',Goals:'cele',Routines:'rutyny'} as Record<string,string>)[title]:title)
  if(ask&&/taskify|pomoc|help/.test(s))return result('panel','Customise workspace',pl?'W Customise możesz ustawić sfery, grupy i kolejność menu':'Use Customise for areas, groups and menu order')
 }

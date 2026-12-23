@@ -79,9 +79,10 @@ export function detectLanguage(raw:string,preferred=''){
 }
 export const exact=(s:string,values:string)=>words(values).includes(norm(s))
 // Only repair the first command, never a title, an amount or a confirmation.
+import {repairCommand} from './repair.ts'
 export function repairInput(raw:string){
  const fixes:Record<string,string>={dodja:'dodaj',doaj:'dodaj',doddaj:'dodaj',dodajj:'dodaj',zaplanu:'zaplanuj',zaplnauj:'zaplanuj',ustwa:'ustaw',pokza:'pokaż',przypomij:'przypomnij',czsec:'cześć',czes:'cześć',helllo:'hello',shwo:'show',scheduel:'schedule',remidn:'remind',adad:'add',addd:'add'}
- return raw.replace(/^(?:tasky[ ,!]+)?([a-z]+)(?=\s|$|[!?])/i,(match,word)=>Object.hasOwn(fixes,word.toLowerCase())?fixes[word.toLowerCase()]:match)
+ return repairCommand(raw).replace(/^(?:tasky[ ,!]+)?([a-z]+)(?=\s|$|[!?])/i,(match,word)=>Object.hasOwn(fixes,word.toLowerCase())?fixes[word.toLowerCase()]:match)
 }
 export function fatigue(raw:string,l:Language){
  const s=norm(raw)

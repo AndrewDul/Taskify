@@ -230,7 +230,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   if(brief&&!price)return answer([t('Wydano ','Spent ')+gbp(r.spent),budgetAt(p,today).income?t('Pozostało ','Remaining ')+gbp(r.free):''].filter(Boolean).join(' · '))
   return answer(t(`Wydatki w tym miesiącu: ${gbp(r.spent)}. ${budgetAt(p,today).income?'Po uwzględnieniu budżetu i rezerwy pozostaje '+gbp(r.free)+(price?', po zakupie '+gbp(r.free-price):'')+'.':'Ustaw dochód w Finansach.'} Obliczenia dotyczą tylko zapisanych danych.`,`You logged ${gbp(r.spent)} this month. ${budgetAt(p,today).income?'After budgeted costs and your reserve: '+gbp(r.free)+(price?'. After this purchase: '+gbp(r.free-price):'')+'.':'Set your income in Finance.'} Based on recorded figures only.`))
  }
- if(!hasRange(withoutDate(s))&&/^(rozplanuj|zaplanuj|plan|prepare|pomoz)/.test(s)&&/nauk|uczy|powtork|study|revision|przygotow/.test(s)&&/do |until |by |deadline|assessment|exam|egzamin/.test(s)){
+ if(!hasRange(withoutDate(s))&&/^(rozplanuj|zaplanuj|plan|prepare|pomoz)/.test(s)&&/nauk|uczy|powtork|study|revision|przygotow/.test(s)&&/\b(?:do (?:\d|jutra|poniedzialku|piatku|konca)|until |by |deadline|assessment|exam|egzamin)/.test(s)){
   const end=dueDate(s.split(/\b(?:do|until|by|przed|before)\s+/).pop()!,today)
   if(!end)return answer(t('Kiedy jest termin? Podaj np. 29 stycznia lub datę RRRR-MM-DD.','When is the deadline? Try 29 January or YYYY-MM-DD.'),undefined,withoutDate(raw).trim())
   if(end<=today)return answer(t('Potrzebuję daty po dzisiejszym dniu.','Choose a date after today.'))

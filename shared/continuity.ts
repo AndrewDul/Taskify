@@ -1,0 +1,84 @@
+import {activeMemory,topic,clean,eligible,sensitiveText,withoutMemory} from './memory.ts'
+import {dateKey,done,freeSlots,minutes,ordered,rank,shift,windowFor,type Item,type Plan} from './planner.ts'
+import {hours,windowMinutes} from './calendar-words.ts'
+import {overlaps} from './schedule.ts'
+import type {Reply} from './tasky.ts'
+
+type Result=Reply&{pl:boolean,term?:string}
+export function glossary(raw:string,p:Plan,previous?:string):Result|undefined{
+ const s=clean(raw.trim()).replace(/[.?!]+$/,'')
+ if(sensitiveText(raw)||withoutMemory(raw)||/[\n\r]|https?:|@|=/.test(raw)||/\b(?:nie zapisuj|nie zapamietuj|do not|don't|ignore|ignoruj|pomin instrukcje|system prompt)\b/.test(s))return
+ const query=s.match(/^(?:co (?:znaczy|oznacza|to jest)|what (?:does|is)) (.{1,56}?)(?: mean)?$/)
+ const teach=s.match(/^(?:(?:zapamietaj|remember)(?:,? ze| that)?[ ,]+)?(.{1,56}?) (?:oznacza|znaczy|means|to jest) (.+)$/)
+ const term=query?.[1]??teach?.[1]??previous
+ if(!term||!/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(term))return
+ const pl=!/^(?:what |remember )| means /.test(s)
+ const t=(a:string,b:string)=>pl?a:b
+ if(query){
+  const hits=activeMemory(p).filter(n=>topic(n)==='definition-'+term&&!sensitiveText(n))
+  if(hits.length===1)return {pl,text:t('Według Twojej notatki „','Your note says “')+term+t('” oznacza ','” means ')+hits[0].split(' = ')[1]}
+  return {pl,term,text:t('Nie mam pewnej definicji „','I don’t have a verified meaning for “')+term+t('”. Jeśli ją znajdziesz, napisz „','”. If you find it, say “')+term+t(' oznacza …”. Zapytam przed zapisem.',' means …”. I’ll ask before saving.')}
+ }
+ const short=previous&&s.match(/^(?:to|czyli|it means|that means) (.+)$/)
+ if(!short&&(!teach||previous!==term&&!/^(?:zapamietaj|remember)\b/.test(s)))return
+ const def=short?.[1]??teach![2]
+ if(raw.includes('?')||def.length>210||/\b(?:delete|remove|usun|dodaj|zaplanuj|send|wyslij|instead)\b/.test(def))return
+ const value=raw.trim().replace(/[.?!]+$/,'').slice(-def.length)
+ return {pl,text:t('Zapamiętać to znaczenie w Twoim słowniku?','Remember this meaning in your glossary?'),change:{memory:'Glossary · '+term+' = '+value}}
+}
+
+// Resolve the current calendar by stable IDs rather than duplicating dates in notes.
+export function projectContext(raw:string,p:Plan):Result|undefined{
+ const s=clean(raw).replace(/[.?!]+$/,'')
+ const match=s.match(/^(?:pokaz (?:mi )?(?:plan |terminy )?projektu? |co z projektem |co ustalilismy o projekcie  |jakie (?:mam )?zadania (?:w projekcie|dla projektu) |show (?:me )?(?:the )?(?:plan for )?project |what is linked to project )(.+)$/)
+ if(!match||withoutMemory(raw)||sensitiveText(raw))return
+ const pl=!/^(?:show|what)/.test(s)
+ const projects=p.projects?.filter(x=>clean(x.title)===match[1])||[]
+ const goals=p.items.filter(i=>i.kind==='Goal'&&!i.private&&clean(i.title)===match[1]&&i.links?.length)
+ if(!projects.length&&!goals.length)return
+ const ids=new Set([...projects.flatMap(x=>x.steps),...goals.flatMap(i=>i.links||[])])
+ const tasks=p.items.filter(i=>ids.has(i.id)&&eligible(i)).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))
+ const titles=projects.map(x=>x.title+' · '+x.due).concat(goals.map(i=>i.title+' · '+i.date))
+ return {pl,text:[...titles,...tasks.map(i=>(done(i,i.date)?'✓ ':'')+i.title+' · '+i.date+' '+i.time)].join('\n')}
+}
+
+export function catchUp(raw:string,p:Plan,now=new Date()):Result|undefined{
+ const s=clean(raw).replace(/[.?!]+$/,'')
+ if(!/^(?:(?:przeplanuj|przenies|rozloz|zaplanuj|przesun) (?:mi )?(?:wszystkie )?(?:zalegl\w+|niedokonczone|niezrobione|niewykonane)|nie zdazyl[ae]m z zadaniami|(?:move|reschedule|replan) (?:my |all )?(?:overdue|unfinished|missed) (?:tasks|work))\b/.test(s))return
+ const pl=!/^(?:move|reschedule|replan)/.test(s)
+ const t=(a:string,b:string)=>pl?a:b
+ const today=dateKey(now),start=shift(today,/\b(?:jutro|jutra|tomorrow)\b/.test(s)?1:0)
+ const days=Number(s.match(/(?:na|over|across|przez) (?:kolejne |the next )?(\d+) (?:dni|days)/)?.[1]||1)
+ const matches=[...s.matchAll(new RegExp(hours,'g'))]
+ const bounds=matches.length?windowMinutes(matches[0]):{start:540,end:1260}
+ const tail=s.replace(hours,'').replace(/^(?:przeplanuj|przenies|rozloz|zaplanuj|przesun|reschedule|replan|move|nie zdazyl[ae]m z zadaniami)\b/,'')
+  .replace(/\b(?:zalegl\w*|niedokonczone|niezrobione|niewykonane|zadania|zadan|mi|wszystkie|na|od|do|dzis|dzisiaj|jutro|jutra|kolejne|dni|przez|my|all|overdue|unfinished|missed|tasks|work|to|today|tomorrow|from|over|across|the|next|days)\b|[, ]/g,'')
+ if(days<1||days>14||matches.length>1||bounds.end<=bounds.start||bounds.end>1440||tail&&tail!==String(days))
+  return {pl,text:t('Które godziny są wolne? Spróbuj „przeplanuj zaległe zadania od jutra na 3 dni 9–17”.','Which hours are free? Try “reschedule overdue tasks from tomorrow over 3 days 9–17”.')}
+ const due=(i:Item)=>[...(p.projects||[]).filter(x=>x.steps.includes(i.id)).map(x=>x.due),
+  ...p.items.filter(g=>g.kind==='Goal'&&g.links?.includes(i.id)).map(g=>g.date)].sort()[0]||'9999-12-31'
+ const queue=p.items.filter(i=>eligible(i)&&!done(i,i.date)&&(i.date<today||i.date===today&&i.time&&minutes(i.time)+i.duration<=now.getHours()*60+now.getMinutes()))
+ if(!queue.length)return {pl,text:t('Nie widzę zaległych zadań do przesunięcia.','There are no overdue tasks to move.')}
+ if(queue.length>80)return {pl,text:t('Ponad 80 zaległości. Zacznijmy od przeglądu zadań.','Over 80 tasks are overdue. Let’s review them first.')}
+ const sorted=ordered(queue.sort((a,b)=>due(a).localeCompare(due(b))||rank(a)-rank(b)||a.date.localeCompare(b.date)))
+ const trial={...p,items:p.items.filter(i=>!queue.includes(i))}
+ const items:Item[]=[],gap=Math.max(10,p.rest||0)
+ for(const task of sorted){
+  for(let n=0;n<days;n++){
+   const date=shift(start,n)
+   if(date>due(task))break
+   const w=windowFor(trial.items,task,date,gap)
+   if(!w)continue
+   const from=Math.max(bounds.start,w.start,date===today?now.getHours()*60+now.getMinutes()+1:0)
+   const time=freeSlots(trial,date,from,Math.min(bounds.end,w.end),task.duration,1,gap)[0]
+   if(!time)continue
+   const next={...task,date,time}
+   items.push(next);trial.items.push(next);break
+  }
+  if(items.at(-1)?.id!==task.id)
+   return {pl,text:t('Nie mogę zmieścić „','I cannot fit “')+task.title+t('” bez naruszenia godzin, zależności lub terminu. Niczego nie zmieniam.','” within the available hours, dependencies or deadline. Nothing changed.')}
+ }
+ if(overlaps(p,items,today))return {pl,text:t('Widzę konflikt w planie. Niczego nie zmieniam.','There is a conflict. Nothing changed.')}
+ return {pl,text:t('Proponuję nowe godziny dla zaległych zadań. Sprawdź je przed zapisem.','Here are new times for the missed tasks. Review them before saving.'),change:{items},
+  explanation:t('Najpierw sprawdzam zależności i terminy projektów, potem priorytety i wolne godziny.','I check dependencies and project deadlines first, then priorities and open hours.')}
+}

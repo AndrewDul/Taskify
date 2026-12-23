@@ -97,6 +97,8 @@ export function opinion(note:string){
  return {key,value,negative}
 }
 export function topic(note:string){
+ const definition=note.match(/^Glossary · (.+?) = /)
+ if(definition)return 'definition-'+clean(definition[1])
  const like=opinion(note)
  if(like)return 'opinion-'+like.key
  const personal=lifeKey(note)
