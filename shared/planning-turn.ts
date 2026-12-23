@@ -9,11 +9,22 @@ export const chatLimit=16000
 type Work={date:string,description:string,study:boolean}
 type Request={pl:boolean,work:Work[],project:string,exam:string[],subject:string,start:number,end:number,block:number,rest:number}
 type Turn=Reply&{pl:boolean,pending?:Request}
-const marker=/\b(?:day after tomorrow|jutro|tomorrow|pojutrze|dzis(?:iaj)?|today|(?:the )?(?:next|following) day|(?:kolejnego|nastepnego) dnia|(?:kolejny|nastepny) dzien|za \d+ dni|in \d+ days?)\b/g
+const weekdays=['monday|poniedzialek','tuesday|wtorek','wednesday|sroda|srode','thursday|czwartek','friday|piatek','saturday|sobota|sobote','sunday|niedziela|niedziele']
+const marker=/\b(?:(?:w |we |on )?(?:poniedzialek|wtorek|srod[ae]|czwartek|piatek|sobot[ae]|niedziel[ae]|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:the )?day after tomorrow|jutro|tomorrow|pojutrze|dzis(?:iaj)?|today|(?:the )?(?:next|following) day|(?:kolejnego|nastepnego) dnia|(?:kolejny|nastepny) dzien|za \d+ dni|in \d+ days?)\b/g
 const hours=/(?<![\d.:-])\b(?:(?:miedzy|od|from|between)\s+)?(\d{1,2})(?::(\d\d))?\s*(rano|w nocy|wieczorem|am|pm)?\s*(?:a|do|to|and|[-–])\s*(\d{1,2})(?::(\d\d))?\s*(rano|w nocy|wieczorem|am|pm)?\b/
 const pause=/\b(?:przerw\w*|breaks?|odpoczyn\w*)\b/
-const exam=/\b(?:assessment\w*|assesment\w*|egzamin\w*|kolokwium|zaliczeni\w*|exam\w*|deadline)\b/
-const study=/\b(?:uczyc sie|powtarzac|ucze sie|nauk[aie]|study|revise|revision|learn)\b/
+const exam=/\b(?:assessment\w*|assesment\w*|egzamin\w*|kolokwium|zaliczeni\w*|exams?|deadline)\b/
+const study=/\b(?:uczyc sie|powtarzac|ucze sie|nauk[aie]|study|revise|revision|learn|learning|studying)\b/
+function workDate(key:string,today:string,previous:string){
+ const day=weekdays.findIndex(names=>names.split('|').includes(key.replace(/^(?:on |w |we )/,'')))
+ if(day>=0){
+  const date=shift(monday(previous),day)
+  return date<previous?shift(date,7):date
+ }
+ const distance=key.match(/\d+/)
+ if(distance)return shift(today,Math.min(61,Number(distance[0])))
+ return dueDate(key,today)??shift(previous,1)
+}
 const trim=(s:string)=>s.replace(/^[\s,.:;–!?-]+|[\s,.:;–!?-]+$/g,'').trim()
 
 // Correct only structural words. Keep the original offsets to preserve names and free text.
@@ -60,6 +71,7 @@ function rhythm(s:string){
  return {block,rest:rest?Number(rest[1]):10}
 }
 function deadlines(text:string,today:string){
+ text=text.replace(/\b(january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})(?:st|nd|rd|th)?(?:,)?\b/g,'$2 $1')
  const dates:string[]=[]
  let phrase
  while((phrase=datePhrase(text))){
@@ -80,25 +92,30 @@ function extract(raw:string,today:string):Request|undefined{
   !/\b(?:planuj\w*|zaplan\w*|rozplan\w*|uloz\w*|ogar[nm]\w*|pomoz\w*|organiz\w*|plan\w*|schedule|help|fit|chce|need|musze)\b/.test(s))return
  if(marks.length<2&&(raw.length<120||!/[;,]|\band then\b/.test(s)))return
  if(!range&&!pause.test(s)&&raw.length<125)return
- const pl=/\b(?:jutro|dzis\w*|pojutrze|dnia|chce|juz|przerw\w*|miedzy|musze)\b/.test(s)
+ const pl=/\b(?:jutro|dzis\w*|pojutrze|dnia|chce|juz|przerw\w*|miedzy|musze|uloz|planowac|rozplanuj|zaplanuj|od|poniedzialek|wtorek|srode|czwartek|piatek)\b/.test(s)
  const first=marks[0].index
  const named=s.slice(0,first).match(/\b(?:gra|gre|projektem|projekt|project|game|book|ksiazka)\s+([^.,!?;]{1,42})/)
  const project=named?trim(slice(named.index!+named[0].length-named[1].length,named.index!+named[0].length)):''
  const work:Work[]=[]
  let date=today,subject='',examDates:string[]=[]
- const cut=s.search(/\b(?:kazdego dnia|codziennie moge|mam czas|i nie wiem|nie wiem ile|jestem dostepn\w*|i(?: am|'m) (?:free|available)|every day i|my availability|pomoz\w* mi|can you help)\b/)
+ const cut=s.slice(first).search(/\b(?:kazdego dnia|codziennie moge|mam czas|i nie wiem|nie wiem ile|jestem dostepn\w*|i(?: am|'m) (?:free|available)|every day i|my availability|pomoz\w* mi|can you help)\b/)
  const breaks=s.search(pause)
- const end=Math.min(...[range?.index,breaks,cut].filter((n):n is number=>n!==undefined&&n>first),s.length)
+ const end=Math.min(...[range?.index,breaks,first+cut].filter((n):n is number=>n!==undefined&&n>first),s.length)
  const limit=s.slice(first,end)
  const final=limit.search(exam)
  const school=limit.search(/\b(?:jeszcze do tego|do tego musze|poza tym|univer\w*|uniwer\w*|na uczelni|college|also (?:i |need |have )?|do konca tygodnia|by (?:the )?end of (?:the )?week)\b/)
  const split=school>=0&&study.test(limit.slice(school))&&/konca tygodnia|end of (?:the )?week/.test(limit.slice(school))?school:-1
  const stop=first+Math.min(...[split,final].filter(n=>n>=0),limit.length)
- if(final>=0)examDates=deadlines(limit.slice(final),today)
+ if(exam.test(s))examDates=deadlines(s,today)
+ if(!examDates.length&&final>=0)examDates=['']
  for(const [i,m] of marks.entries()){
-  if(m.index>=stop)break
+  if(m.index>=stop){
+   // A day after a constraint must never silently disappear from the draft.
+   if(m[0]!=='today'&&!/^dzis/.test(m[0]))work.push({date,description:'',study:false})
+   break
+  }
   const key=m[0]
-  date=dueDate(key,today)??(key.match(/\d+/)?shift(today,Number(key.match(/\d+/)![0])):shift(date,1))
+  date=workDate(key,today,date)
   const from=m.index+key.length,to=Math.min(marks[i+1]?.index??stop,stop)
   const body=s.slice(from,to)
   const prefix=body.match(/^[\s,.:-]*(?:ja |i |potem |then |the |chce |musze |mam |bede |need to |want to |will |have to )*/)?.[0]||''
@@ -113,8 +130,8 @@ function extract(raw:string,today:string):Request|undefined{
   const tail=s.slice(start,end).search(/\b(?:bo mam|mam |do konca tygodnia|by (?:the )?end|for (?:my |an? )?(?:exam|assessment)|my (?:exam|assessment)|egzamin|assessment)\b/)
   subject=trim(slice(start,tail<0?end:start+tail))
   const sunday=shift(monday(today),6)
-  if(sunday<work[0]?.date)return {pl,project,subject,exam:examDates,work:[],start:0,end:0,block:60,rest:10}
-  for(let d=work[0]?.date||today;d<=sunday&&d<=shift(today,6)&&(!examDates.length||d<examDates[0]);d=shift(d,1)){
+  if(sunday<work[0]?.date)work.push({date:today,description:'',study:true})
+  for(let d=work[0]?.date||today;d<=sunday&&d<=shift(today,6);d=shift(d,1)){
    work.push({date:d,description:subject,study:true})
   }
  }
@@ -146,18 +163,20 @@ function schedule(req:Request,p:Plan,now:Date,pulse?:Pulse,adapt=true):Turn{
  if(block<5||block>240||rest>120||rest<1)return retry(t('Jak często i na ile minut chcesz robić przerwy?','How often and for how long should I schedule breaks?'))
  if(exam.length>1||exam[0]===''||exam[0]<today){
   const options=exam.filter(d=>d>=today)
-  const outline=[project||work[0].description.slice(0,55),subject,clock(start)+'–'+clock(end),block+' + '+rest+' min'].filter(Boolean)
-  return retry(outline.join(' · ')+'. '+(options.length>1?
+  const outline=[project||work[0].description.slice(0,55),subject,clock(start)+'–'+clock(end),block+t(' min pracy i ',' min work and ')+rest+t(' min przerwy',' min rest')].filter(Boolean)
+  return retry(t('Mam już zadania i czas na naukę. ','I’ve got the tasks and study time. ')+outline.join(' · ')+'. '+(options.length>1?
    t('Który termin zaliczenia przyjąć? ','Which deadline should I use? ')+options.map(fmt).join(t(' czy ',' or '))+'?':
    t('Jaka jest poprawna data zaliczenia?','What is the correct deadline?')),options.length?options:undefined)
  }
  const items:Item[]=[],summary:string[]=[]
+ const scheduled=work.filter(w=>!subject||!exam[0]||w.description!==subject||w.date<exam[0])
+ if(subject&&!scheduled.some(w=>w.study))return retry(t('Zaliczenie wypada przed nauką. Kiedy jest zaliczenie?','The assessment comes before the study sessions. When is it due?'))
  let studyMinutes=0,total=0
- for(const day of [...new Set(work.map(w=>w.date))].sort()){
+ for(const day of [...new Set(scheduled.map(w=>w.date))].sort()){
   const blocked=busyIntervals({...p,items:p.items.concat(items)},day,rest)
   let cursor=Math.max(start,day===today?now.getHours()*60+now.getMinutes()+1:0)
   let from=-1
-  for(const w of work.filter(w=>w.date===day)){
+  for(const w of scheduled.filter(w=>w.date===day)){
    const timing=readTiming(w.description,day,pl)
    if('error' in timing)return {pl,text:fmt(day)+' · '+timing.error}
    const parts=timing.duration||w.study?[trim(timing.text)]:chunks(w.description)
@@ -183,7 +202,8 @@ function schedule(req:Request,p:Plan,now:Date,pulse?:Pulse,adapt=true):Turn{
      if(items.length>=80)return {pl,text:t('To ponad 80 bloków. Podzielmy plan na tygodnie.','That is over 80 blocks. Let’s plan one week at a time.')}
      const date=shift(day,Math.floor(cursor/1440)),time=clock(cursor)
      const label=w.study?t('Nauka','Study'):project
-     const title=(label?label+' · ':'')+part.replace(/^(?:oraz |and )/i,'')
+     const detail=part.replace(/^(?:oraz |and )/i,'').replace(/^(?:doda[cć]|zrobi[cć]|przygotowa[cć]|stworzy[cć]|zaprojektowa[cć])\s+(?=.{3})/i,'')
+     const title=(label?label+' · ':'')+detail
      const item=blank(w.study?'Study':'Task',date,w.study?'University':project||'Work')
      items.push({...item,title:(title.length>150?title.slice(0,149)+'…':title)+(timing.duration&&timing.duration>block?' · '+(++index):''),notes:title.length>150?part:'',time,duration})
      total+=duration
@@ -203,7 +223,7 @@ function schedule(req:Request,p:Plan,now:Date,pulse?:Pulse,adapt=true):Turn{
  }
  const span=(n:number)=>[n>=60?Math.floor(n/60)+' h':'',n%60?n%60+' min':''].filter(Boolean).join(' ')
  const allocation=[total>studyMinutes?(project||t('Praca','Work'))+' '+span(total-studyMinutes):'',studyMinutes?t('Nauka ','Study ')+span(studyMinutes):''].filter(Boolean)
- const lead=tired?t('Na dziś proponuję krótsze bloki. ','I suggest shorter sessions. '):t('Proponuję taki podział. ','Here’s how I’d split it. ')
+ const lead=tired?t('Proponuję krótsze bloki. ','I suggest shorter sessions. '):t('Proponuję taki podział. ','Here’s how I’d split it. ')
  const text=lead+allocation.join(', ')+'. '+summary.join(', ')+'. '+t('Po każdych ','After every ')+block+t(' min zostawiam co najmniej ',' min I’ve left at least ')+rest+t(' min przerwy.',' min to rest.')+(due?t(' Zaliczenie ',' Assessment ')+fmt(due)+'.':'')+t(' Pasuje Ci taki plan?','Does that work for you?')
  return {pl,text,change:{items},pending:req}
 }
@@ -221,9 +241,9 @@ export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previ
   const date=dueDate(s,today)??previous.exam.find(d=>d&&String(+d.slice(-2))===s.replace(/[.!?]/g,''))
   const range=s.match(hours)
   const pauseChange=pause.test(s)&&/\d/.test(s)
-  if(date&&!s.match(marker)||range||pauseChange){
+  if(!s.match(marker)&&(date&&previous.exam.length||range||pauseChange)){
    const req={...previous,...(range?windowMinutes(range):{}),...(pauseChange?rhythm(s):{})}
-   if(date&&!range&&!pauseChange)req.exam=[date]
+   if(date&&previous.exam.length)req.exam=[date]
    return schedule(req,p,now,pulse)
   }
  }

@@ -1,10 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {sensitiveText} from '../shared/memory.ts'
 import {planningTurn} from '../shared/planning-turn.ts'
 import {approve,talk} from '../shared/tasky.ts'
 import {conflictCount} from '../shared/schedule.ts'
 import {blank,empty,minutes,planSchema,sample} from '../shared/planner.ts'
 
+test('islands are not sleep reports',()=>{
+ assert.equal(sensitiveText('wyspy i drzewa'),false)
+ for(const word of ['wyspany','wyspałam','wyspię','wyspać'])assert.ok(sensitiveText(word),word)
+})
+test('weekdays, dates before the task list and a change of month',()=>{
+ const answer=plan('Help me schedule project Hill. The exam is January 8th. On Monday paint the garden on Tuesday draw birds Wednesday add flowers between 9am and 4pm with breaks every 45 minutes for 10 minutes')
+ assert.deepEqual(answer.change.items.map(i=>i.date),['2026-12-28','2026-12-29','2026-12-30','2027-01-08'])
+ const next=plan('Zaplanuj w srode kolaż w czwartek spotkanie w piatek spacer od 10 do 17 przerwy co godzine na 5 minut')
+ assert.deepEqual(next.change.items.map(i=>i.date),['2026-12-23','2026-12-24','2026-12-25'])
+})
+test('a hundred variations keep every day, respect breaks and avoid fixed events',()=>{
+ for(let n=0;n<100;n++){
+  const start=7+n%5,interval=[20,30,45,60][n%4],rest=5+n%12
+  const pl=n%2===0
+  const input=pl?
+   'pomoz mi zaplanowac projekt Ocean. '+['jutro','jutor','jtro'][n%3]+' szkic, tło, kolor, warstwy pojutrze litery kolejnego dnia postacie od '+start+' do 20 przerwy co '+interval+' minut na '+rest+' minut':
+   'help me plan project Ocean. '+['tomorrow','tomorow','tomororw'][n%3]+' sketches, shadows, textures, layers the day after tomorrow letters the following day figures from '+start+' to 20 breaks every '+interval+' minutes for '+rest+' minutes'
+  const base={...empty(),items:[{...blank('Event','2026-12-23'),title:'Call',time:'10:00',repeat:'Daily',duration:15+n%60}]}
+  const answer=plan(input,base)
+  assert.ok(answer.change,input+' '+answer.text)
+  const {items}=answer.change
+  assert.equal(items.length,4)
+  assert.equal(items[3].date,'2026-12-25')
+  assert.equal(items[0].duration,interval)
+  assert.ok(minutes(items[1].time)-minutes(items[0].time)>=interval+rest)
+  assert.equal(conflictCount(base,items,'2026-12-22'),0)
+ }
+})
 const now=new Date('2026-12-22T21:00')
 const message='pomoz mi zapalnowac projekt Amber. jutro sceny, zamek, smoki, drogi pojutrze postacie, ptaki, questy kolejnego dnia dialogi. do konca tygodnia musze uczyc sie optyki i laserow bo mam egzamin 16 stycznia a nie 12 stycznia kazdego dnia miedzy 9 rano a 1 w nocy przerwy co godzine na 10 minut'
 const plan=(text,p=empty(),last,pulse)=>planningTurn(text,p,now,pulse,last?.pending)
