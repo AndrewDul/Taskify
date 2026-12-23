@@ -74,7 +74,7 @@ export function scenarios(){
    if(family===31){p.items.push(old(topic,90));dates.push(later)}
    if(family===32)prompt=tomorrow+'25-28'
    if(family===33)p.items.push(fixed)
-   if(family===34){p.items=[old(name,60),old(topic,120)];prompt=tomorrow+'9-11, 16-17';earliest='16:00'}
+   if(family===34){dates=[day,day];p.items=[old(name,60),old(topic,120)];prompt=tomorrow+'9-11, 16-17';earliest='16:00'}
    if(family===35){p.items[0].private=true}
    make([re+prompt],[32,35].includes(family)?{reject:true}:{dates,earliest:family===33?String(start+1).padStart(2,'0')+':10':earliest})
   }else if(family<42){

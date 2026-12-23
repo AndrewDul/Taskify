@@ -42,7 +42,7 @@ function clarify(a:Agenda,text:string,choices?:string[]):Result{
  return {pl:a.pl,text,choices,agenda:a}
 }
 
-function readDays(raw:string,today:string,pl:boolean){
+export function readDays(raw:string,today:string,pl:boolean){
  const {s,slice}=normalise(raw)
  const marks=[...s.matchAll(marker)]
  const windows:Record<string,Window[]>={},tasks:Assignment[]=[]
@@ -147,7 +147,7 @@ function readDeadlines(raw:string,today:string,pl:boolean){
 
 // Reserve dated tasks first. Undated preparation uses the earliest deadline first.
 // Every interval, including those after midnight, is checked against the live calendar.
-function build(a:Agenda,p:Plan,now:Date,pulse?:Pulse):Result{
+export function build(a:Agenda,p:Plan,now:Date,pulse?:Pulse):Result{
  const {pl,windows,deadlines,tasks}=a
  const t=(x:string,y:string)=>pl?x:y
  const today=dateKey(now)

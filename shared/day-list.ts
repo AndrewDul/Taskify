@@ -1,4 +1,5 @@
 import {blank,clock,dateKey,freeSlots,minutes,shift,type Item,type Plan} from './planner.ts'
+import {editList,listParts} from './list-edit.ts'
 import {clean,sensitiveText} from './memory.ts'
 import {hours,marker,windowMinutes,workDate} from './calendar-words.ts'
 import {readTiming} from './timing.ts'
@@ -21,7 +22,9 @@ export function dayList(raw:string,p:Plan,now:Date,prior?:DayList):DayReply|unde
  const key=days[0]||(/\bjutrzejsz/.test(s)?'jutro':'')
  const date=key?workDate(key,today,today):prior?.date||today
  const bounds=range?windowMinutes(range):undefined
- let parts=prior?.parts
+ const edited=prior&&editList(raw,prior.parts)
+ if(edited===null)return {pl,list:prior!,text:t('Którą pozycję masz na myśli? Mam ich ','Which item do you mean? There are ')+prior!.parts.length+'.'}
+ let parts=edited??prior?.parts
  if(!parts){
   if(!/^(?:(?:prosze|please|pomoz mi) )?(?:zaplanuj|uloz|rozplanuj|rozpisz|ogarnij|plan|schedule)\b/.test(s)||!/[;,]/.test(s)||/\b(?:egzamin\w*|assessment|deadline|exam|projekt|project|codziennie|daily|zapamietaj|remember|dodaj|add|usun|delete)\b/.test(s))return
   const body=raw.replace(/^(?:(?:prosze|proszę|please|pom[oó][żz] mi) )?(?:zaplanuj|u[łl][oó][żz]|rozplanuj|rozpisz|ogarnij|plan|schedule)\s*(?:mi |my )?(?:na |for )?(?:dzis(?:iaj)?|dzi[sś]|jutro|pojutrze|today|tomorrow)?(?:\s+(?:dzie[nń]|day))?[\s:,-]*/iu,'')
@@ -30,10 +33,10 @@ export function dayList(raw:string,p:Plan,now:Date,prior?:DayList):DayReply|unde
   if(range)text=text.replace(/^(?:od |from )?\d\d?(?::\d\d)?\s*(?:do|to|[-–])\s*\d\d?(?::\d\d)?[\s,:-]*/i,'')
   if(range)text=text.replace(/[,; ]+(?:od |from )?\d\d?(?::\d\d)?\s*(?:do|to|[-–])\s*\d\d?(?::\d\d)?[.! ]*$/i,'')
   if(hours.test(clean(text))||/\b(?:wstaje|ide spac|wake up|go to bed)\b/.test(clean(text)))return
-  parts=text.split(/\s*[,;]\s*|\s+(?:oraz|a potem|and then)\s+/i).map(v=>v.replace(/^(?:i |and )/i,'').trim()).filter(Boolean)
+  parts=listParts(text)
   if(parts.length<2)return
- }else if(!range&&!wake&&!sleep&&!key&&!/termin|deadline|pokaz|show|plan|dlaczego|why/.test(s))return
- const list={pl,date,parts,start:bounds?.start??(wake?hour(wake):prior?.start),end:bounds?.end??(sleep?hour(sleep):prior?.end)}
+ }else if(!edited&&!range&&!wake&&!sleep&&!key&&!/termin|deadline|pokaz|show|plan|dlaczego|why/.test(s))return
+ const list=edited?{...prior!,parts}:{pl,date,parts,start:bounds?.start??(wake?hour(wake):prior?.start),end:bounds?.end??(sleep?hour(sleep):prior?.end)}
  const answer=(text:string):DayReply=>({pl,list,text})
  const {start,end}=list
  if(parts.length>40||parts.some(x=>x.length>150))return answer(t('Podziel listę na krótsze zadania.','Please split the list into shorter tasks.'))

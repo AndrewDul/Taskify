@@ -1,3 +1,4 @@
+import {catchUp} from './continuity.ts'
 import {previewRequest,noDeadline} from './repair.ts'
 import {dayList,type DayList} from './day-list.ts'
 import {agendaTurn,type Agenda} from './agenda.ts'
@@ -193,6 +194,10 @@ export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previ
   return {...result,text:summary+'\n'+result.text}
  }
  if(previous&&noDeadline(s))return schedule({...previous,exam:[]},p,now,pulse)
+ if(!previous&&!agenda&&!list){
+  const overdue=catchUp(input,p,now)
+  if(overdue)return overdue
+ }
  const advanced=agendaTurn(input,p,now,pulse,agenda)
  if(advanced)return advanced
  const loose=dayList(input,p,now,list)
