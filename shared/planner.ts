@@ -12,7 +12,7 @@ export const monday=(d:string)=>shift(d,-((new Date(d+'T12:00').getDay()+6)%7))
 export const clock=(num:number)=>pad(Math.floor(num/60)%24)+':'+pad(num%60)
 export const minutes=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(-2))
 export const gbp=(p:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100)
-export const formatDay=(d:string,opts:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(d+'T12:00').toLocaleDateString(typeof document!=='undefined'&&document.documentElement.lang==='pl'?'pl-PL':'en-GB',opts)
+export const formatDay=(d:string,opts:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(d+'T12:00').toLocaleDateString(typeof document!=='undefined'&&document.documentElement.lang&&document.documentElement.lang!=='en'?document.documentElement.lang:'en-GB',opts)
 export const kinds=['Task','Event','Alarm','Medication','Study','Habit','Shopping','Expense','Goal'] as const
 const day=z.string().check(z.regex(/^\d{4}-\d\d-\d\d$/),z.refine(v=>dateKey(new Date(v+'T12:00'))===v))
 const time=z.string().check(z.regex(/^([01]\d|2[0-3]):[0-5]\d$/))

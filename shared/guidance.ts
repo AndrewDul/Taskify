@@ -36,9 +36,9 @@ export function learningReport(p:Plan,today:string,pl:boolean):Reply{
  }
  return {text:lines.join('\n')}
 }
-export function signals(p:Plan,now=new Date(),pl=true){
+export function signals(p:Plan,now=new Date(),pl=true,translate?:(key:string)=>string){
  const today=dateKey(now),minute=now.getHours()*60+now.getMinutes()+1,start=Math.max(480,minute)
- const t=(a:string,b:string)=>pl?a:b
+ const t=(a:string,b:string)=>pl?a:translate?.(b)??b
  const open=p.items.filter(i=>eligible(i)&&!done(i,i.date))
  const late=open.filter(i=>i.date<today)
  const due=open.filter(i=>i.date===today&&(!i.time||minutes(i.time)+i.duration<=minute))
@@ -83,9 +83,9 @@ export function initiative(p:Plan,now:Date,pl:boolean){
   (pl?'Jedno z zadań było już kilka razy przekładane.':'One task has been postponed several times.')
  return why+(pl?' Chcesz, żebym poszukał wolnego terminu?':' Would you like me to look for a free slot?')
 }
-export function promptLine(p:Plan,now:Date,pl:boolean){
+export function promptLine(p:Plan,now:Date,pl:boolean,translate?:(key:string)=>string){
  if(p.suggestions==='off'||p.snoozeUntil&&dateKey(now)<p.snoozeUntil)return
- return signals(p,now,pl).warnings[0]
+ return signals(p,now,pl,translate).warnings[0]
 }
 export function guidance(p:Plan,now:Date,pl:boolean):Reply{
  const t=(a:string,b:string)=>pl?a:b

@@ -1,4 +1,4 @@
-import {tr,groupLabel,areaLabel,uiLanguage,setUI} from './i18n'
+import {tr,groupLabel,areaLabel,uiLanguage,setUI,interfaceNames,uiLocale} from './i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,AlarmClock,ArrowDownRight,ArrowRight,ArrowUpRight,Bell,BookOpen,CalendarDays,CalendarPlus,Check,CheckCircle2,ChevronDown,ChevronUp,ChevronLeft,ChevronRight,Circle,Clock3,Download,Flag,Folder,GraduationCap,House,Inbox,ListChecks,LockKeyhole,LogOut,Menu,MessagesSquare,Minus,Monitor,MoreHorizontal,PanelLeftClose,PanelLeftOpen,Pause,Pill,Play,Plus,RotateCcw,Search,Settings,ShoppingBag,ShoppingCart,SlidersHorizontal,Sun,Target,Timer,Trash2,UserRound,Wallet,Watch,X,type LucideIcon} from 'lucide-react'
@@ -36,7 +36,7 @@ const nav:[string,LucideIcon][]=[['Today',House],['Calendar',CalendarDays],['Tas
 const symbols:Record<Kind,LucideIcon>={Task:ListChecks,Event:CalendarDays,Study:BookOpen,Medication:Pill,Alarm:AlarmClock,Shopping:ShoppingCart,Expense:Wallet,Goal:Target,Habit:Activity}
 
 const greeting=()=>new Date().getHours()<12?tr('Good morning'):new Date().getHours()<18?tr('Good afternoon'):tr('Good evening')
-const when=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
+const when=()=>new Date().toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit'})
 const homeDay=(d:string)=>formatDay(d,{weekday:'long',day:'numeric',month:'long'})
 export function App(){return <Startup planner={Planner}/>}
 function Planner({user,guest,initial}:Workspace){
@@ -87,7 +87,7 @@ function Planner({user,guest,initial}:Workspace){
   menuTrigger.current?.focus({preventScroll:true})
  }
  const revision=useRef(user.rev??0),writing=useRef(false),to=useRef(0),current=useRef(p)
- const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':'there'))
+ const signed=!!user.email,name=profileName(p.memory)||(signed?user.email!.split('@')[0].split(/[._-]/)[0]:custom|| (demo?'Andrew':''))
  const first=name.charAt(0).toUpperCase()+name.slice(1)
  const matches=React.useMemo(()=>{
   if(popup!=='Search')return []
@@ -350,7 +350,7 @@ function Planner({user,guest,initial}:Workspace){
    <button className="rowBody" onClick={()=>{close();setEdit(i)}}><strong>{i.title}</strong><span className="meta"><i style={{background:groupColour(i.group)}}/>{groupLabel(i.group)}{continuation&&tr(' · From ')+formatDay(d)+' '+i.time}{!timed&&!money&&!i.objective&&tab!=='Today'&&<> · {d?formatDay(d):tr('Ended')} {i.time}</>}{(timed||i.kind==='Study')&&<> · {formatDuration(i.duration)}</>}{i.kind==='Expense'&&<> · {formatDay(i.date)}</>}{i.kind==='Goal'&&<> · {formatDay(i.date,{day:'numeric',month:'short',year:'numeric'})}</>}{i.repeat!=='Once'&&<> · {tr(i.repeat)}</>}{i.remind&&<Bell/>}</span>
    {i.kind==='Goal'&&!i.objective&&<span className="track"><i style={{width:Math.min(100,i.saved/Math.max(i.value,1)*100)+'%'}}/></span>}</button>
    {!timed&&reviewable(i)&&<button className="link" aria-label={tr('Feedback for ')+i.title} onClick={()=>{go('Tasky');requestFeedback({...i})}}>{tr("Feedback")}</button>}
-   {active&&<small className="smallTag">{tr("Now")}</small>}{money?(i.value>0&&<b className="price">{i.kind==='Goal'?gbp(i.saved)+' / ':''}{gbp(i.value)}</b>):timed?<button aria-label={tr(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>:<button aria-label={uiLanguage==='pl'?'Priorytet · '+tr(i.priority):i.priority+' priority'} className={'priority '+i.priority} onClick={()=>setEdit(i)}><Flag/>{tr(i.priority)}</button>}
+   {active&&<small className="smallTag">{tr("Now")}</small>}{money?(i.value>0&&<b className="price">{i.kind==='Goal'?gbp(i.saved)+' / ':''}{gbp(i.value)}</b>):timed?<button aria-label={tr(checked?'Reopen ':'Complete ')+i.title} className="check" onClick={()=>toggle(i,d)}>{checked?<CheckCircle2/>:<Circle/>}</button>:<button aria-label={uiLanguage==='en'?i.priority+' priority':tr('Priority')+' · '+tr(i.priority)} className={'priority '+i.priority} onClick={()=>setEdit(i)}><Flag/>{tr(i.priority)}</button>}
   </div>
  }
  function header(label:string,num?:number,action?:()=>void,actionText=tr('View all')){
@@ -453,13 +453,13 @@ function Planner({user,guest,initial}:Workspace){
  }
  function settingsPanel(){
   return <div className="stack">
-   <div className="line"><span className="avatar">{first[0]}</span><div className="grow"><b>{user.email||tr('On this device')}</b><small>{signed?tr('Private account · local server'):demo?tr('Explore with sample data'):tr('Browser storage only')}</small></div>
+   <div className="line"><span className="avatar">{first[0]||<UserRound/>}</span><div className="grow"><b>{user.email||tr('On this device')}</b><small>{signed?tr('Private account · local server'):demo?tr('Explore with sample data'):tr('Browser storage only')}</small></div>
     {!standalone&&<button className="soft" onClick={()=>signed?act(()=>signout()):open('Account')}>{signed?tr('Sign out'):tr('Sign in')}</button>}
    </div>
    {!signed&&<div className="line wrap"><button className="soft" onClick={async()=>{const val=(await askText(tr('First name'),custom))?.trim().slice(0,30);if(val){localStorage.person=val;rename(val)}}}>{tr("Change name")}</button>{demo&&<button className="soft" onClick={newPlanner}>{tr("Start empty")}</button>}</div>}
    {user.admin&&<button className="soft" onClick={()=>act(async()=>{admin(await api('admin'));open('Usage')})}>{tr("Owner dashboard")}</button>}
    <label className="switch">{tr('Language')}<select className="mini" aria-label={tr('Language')} value={uiLanguage} onChange={e=>{setUI(e.target.value);refreshLanguage(uiLanguage)}}>
-    <option value="pl">Polski</option><option value="en">English</option>
+    {Object.entries(interfaceNames).map(([code,name])=><option key={code} lang={code} value={code}>{name}</option>)}
    </select></label>
    <div className="line wrap"><button className="soft" onClick={customise}><SlidersHorizontal/>{tr("Customise workspace")}</button><button className="soft" onClick={()=>theme(!pearl)}>{pearl?tr('Dark theme'):tr('Pearl theme')}</button></div>
    <hr/><b>{tr("Device & reminders")}</b>
@@ -528,7 +528,7 @@ function Planner({user,guest,initial}:Workspace){
     <small>{tr("Close to keep the timer running in this tab. Only completed sessions are logged.")}</small>
    </div>}
    {popup==='Search'&&<><input aria-label={tr("Search your planner")} autoFocus placeholder={tr("Search tasks, groups and notes")} value={search} onChange={e=>query(e.target.value)}/><PlannerRows key={search} items={matches} row={row}/></>}
-   {popup==='Reminders'&&<div className="stack">{notice&&<button className="link" onClick={()=>{go('Tasky');askAdvice(n=>n+1)}}>{notice}</button>}{invite&&<button className="soft" onClick={check}>{tr("How are you feeling today?")}</button>}<div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> {tr("Alarm")}</button><button className="soft" onClick={()=>create('Medication')}><Plus/> {tr("Medication")}</button></div>{due.length?due.map(x=><div key={x.id}>{x.kind==='Medication'?p.items.find(i=>i.id===x.id.slice(0,36))?.title||x.title:x.title}<small>{new Date(x.at).toLocaleString(uiLanguage==='pl'?'pl-PL':'en-GB')}</small></div>):<p className="hint">{tr("No reminders scheduled for the next 90 days.")}</p>}<button className="link" onClick={()=>open('Settings')}>{tr("Permissions & notifications")} <ArrowRight/></button></div>}
+   {popup==='Reminders'&&<div className="stack">{notice&&<button className="link" onClick={()=>{go('Tasky');askAdvice(n=>n+1)}}>{notice}</button>}{invite&&<button className="soft" onClick={check}>{tr("How are you feeling today?")}</button>}<div className="line"><button className="soft" onClick={()=>create('Alarm')}><Plus/> {tr("Alarm")}</button><button className="soft" onClick={()=>create('Medication')}><Plus/> {tr("Medication")}</button></div>{due.length?due.map(x=><div key={x.id}>{x.kind==='Medication'?p.items.find(i=>i.id===x.id.slice(0,36))?.title||x.title:x.title}<small>{new Date(x.at).toLocaleString(uiLocale())}</small></div>):<p className="hint">{tr("No reminders scheduled for the next 90 days.")}</p>}<button className="link" onClick={()=>open('Settings')}>{tr("Permissions & notifications")} <ArrowRight/></button></div>}
    {popup==='Settings'&&settingsPanel()}
    {popup==='Customise workspace'&&<WorkspaceEditor p={p} change={change} close={()=>{close();go('Tasky')}}/>}
    {popup==='Tasky memory'&&<MemoryPanel p={p} signed={signed} change={change} openGroup={g=>go('Tasks',g)}/>}
@@ -545,7 +545,7 @@ function Planner({user,guest,initial}:Workspace){
  const topGroups=layout.spaces.filter(s=>s.visible&&!areas.some(a=>a.key===areaOf(s)))
  const areaTitle=area?areaLabel(area):tr(tab)
  const currentTab=home&&!dayOpen?'Tasky':tab
- const newItemButton=<button className="white add" aria-label={uiLanguage==='pl'?'Dodaj · '+tr(addType):'New '+addType.toLowerCase()} onClick={()=>create(addType)}><Plus/><span>{uiLanguage==='pl'?'Dodaj · '+tr(addType):'New '+addType.toLowerCase()}</span></button>
+ const newItemButton=<button className="white add" aria-label={uiLanguage==='en'?'New '+addType.toLowerCase():tr('Add')+' · '+tr(addType)} onClick={()=>create(addType)}><Plus/><span>{uiLanguage==='en'?'New '+addType.toLowerCase():tr('Add')+' · '+tr(addType)}</span></button>
  return <><aside id="plannerMenu" ref={menu} aria-label={tr("Planner navigation")} className={side?'visible':''}>
  <div className="brand"><img src={native?'mark.svg':'/mark.svg'}/><span>Taskify</span><button className="icon desk foldNav" aria-label={compact?tr('Expand sidebar'):tr('Collapse sidebar')} title={compact?tr('Expand sidebar'):tr('Collapse sidebar')} aria-expanded={!compact} aria-controls="plannerMenu" onClick={()=>collapseNav(!compact)}>{compact?<PanelLeftOpen/>:<PanelLeftClose/>}</button><button className="icon mobile" aria-label={tr("Close menu")} title={tr("Collapse sidebar")} onClick={closeMenu}><PanelLeftClose/></button></div>
  <button aria-label={tr("Search")} className="search" onClick={()=>open('Search')}><Search/> <span>{tr("Search")}</span> <kbd>Ctrl K</kbd></button>
@@ -560,7 +560,7 @@ function Planner({user,guest,initial}:Workspace){
  {layout.sections.includes('Insights')&&<nav><button aria-label={tr("Insights")} title={tr("Insights")} className={tab==='Insights'?'active':''} onClick={()=>go('Insights')}><Activity/><b>{tr("Insights")}</b></button></nav>}
  <div className="caption"><span>{tr("Groups")}</span><button className="icon" title={tr("Add group")} aria-label={tr("Add group")} onClick={()=>addGroup()}><Plus/></button></div><nav className="groups">{topGroups.map(({name:g})=><button key={g} title={groupLabel(g)} aria-label={groupLabel(g)} className={group===g?'active':''} onClick={()=>go('Tasks',g)}><i style={{background:groupColour(g)}}/><b>{groupLabel(g)}</b><span>{items.filter(i=>i.group===g&&!!listDate(i,today)&&!done(i,listDate(i,today))).length||''}</span></button>)}</nav>
  <button className="link customiseButton" title={tr("Customise workspace")} aria-label={tr("Customise workspace")} onClick={customise}><SlidersHorizontal/><span>{tr("Customise")}</span></button>
- <div className="foot"><button onClick={()=>open('Settings')}><span className="avatar">{first==='there'?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||tr('My planner')}</b><small>{signed?tr('Local account'):demo?tr('Demo workspace'):tr('On this device')}</small></div><Settings/></button></div>
+ <div className="foot"><button onClick={()=>open('Settings')}><span className="avatar">{!first?<UserRound/>:first[0]}</span><div><b>{signed?first:demo?'Andrew Dul':custom||tr('My planner')}</b><small>{signed?tr('Local account'):demo?tr('Demo workspace'):tr('On this device')}</small></div><Settings/></button></div>
  </aside>
  <main className={home?'home':''}><div className="canvas">
  <div className="toolbar">
@@ -570,13 +570,13 @@ function Planner({user,guest,initial}:Workspace){
  </div>
  <Assistant interrupted={!!(popup||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home} dayOpen={dayOpen} setDayOpen={setDayOpen}
-  greeting={greeting()+', '+first} date={homeDay(today)}>
+  greeting={greeting()+(first?', '+first:'')} date={homeDay(today)}>
   {home&&content()}
  </Assistant>
  {!!cheer&&(!home||dayOpen)&&<div className="taskyCheer" key={cheer} role="status"><CheckCircle2/> {tr("Task complete")}</div>}
  {!home&&<>
   <div className="title"><div><p>{homeDay(today)}</p><h1>{group?groupLabel(group):areaTitle}</h1></div>{area&&!nav.some(([key])=>key===tab)&&!childrenOf(tab).length?<button className="white" onClick={()=>addGroup(tab)}>{tr("New group")}</button>:newItemButton}</div>
-  {area&&<div className="line wrap">{childrenOf(area.key).map(s=><button className="soft" key={s.name} aria-label={'Open group '+s.name} onClick={()=>go('Tasks',s.name)}><Folder/>{groupLabel(s.name)}</button>)}<button className="link" onClick={()=>addGroup(tab)}><Plus/>{tr("Add subgroup")}</button></div>}
+  {area&&<div className="line wrap">{childrenOf(area.key).map(s=><button className="soft" key={s.name} aria-label={tr('Open group ')+groupLabel(s.name)} onClick={()=>go('Tasks',s.name)}><Folder/>{groupLabel(s.name)}</button>)}<button className="link" onClick={()=>addGroup(tab)}><Plus/>{tr("Add subgroup")}</button></div>}
   {content()}
   <footer>{tr("Taskify by DevDul")} <span>·</span> {saving?tr('Saving…'):signed?tr('Saved on local server'):tr('Stored on this device')}</footer>
  </>}

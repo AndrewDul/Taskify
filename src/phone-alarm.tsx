@@ -1,3 +1,4 @@
+import {localLabel} from './i18n'
 import React,{useState} from 'react'
 import {AlarmClock,Copy} from 'lucide-react'
 import {alarmShortcut} from '../shared/alarm'
@@ -9,7 +10,7 @@ export function PhoneAlarm({item,pl=false,check}:{item:Item,pl?:boolean,check?:(
  const [status,report]=useState('')
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)
  if(native||(!ios&&!/Android/.test(navigator.userAgent))||!['Alarm','Medication'].includes(item.kind)||!item.remind||!item.time)return null
- const t=(polish:string,english:string)=>pl?polish:english
+ const t=(polish:string,english:string)=>localLabel(pl?polish:english,english)
  const canSend=ios&&!!alarmShortcut(item)
  const manual=t('Ustaw datę i powtarzanie osobno w Zegarze.','Check the date and repeat settings separately in Clock.')
  async function send(){

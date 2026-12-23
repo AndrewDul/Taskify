@@ -13,7 +13,9 @@ export async function checkBundle(browser,url,errors){
  })
  await page.goto(url)
  await page.getByRole('button',{name:'Dodaj · Zadanie',exact:true}).waitFor()
- assert.equal(scripts.length,2)
+ const packs=scripts.filter(r=>/\/interface(West|East|Asia)-/.test(r.url()))
+ assert.equal(packs.length,3)
+ assert.equal(scripts.length-packs.length,2)
  for(const script of scripts){
   assert.equal(script.headers()['content-encoding'],'gzip')
   assert.match(script.headers()['cache-control'],/immutable/)

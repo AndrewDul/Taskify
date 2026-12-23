@@ -1,4 +1,4 @@
-import {tr,groupLabel} from './i18n'
+import {tr,groupLabel,localLabel} from './i18n'
 import React,{useState} from 'react'
 import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
 import {windowFor,minutes,dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
@@ -8,7 +8,7 @@ import {DurationPicker,formatDuration} from './duration'
 type Props={p:Plan,items:Item[],update:(items:Item[])=>void,lang:Language,busy:boolean,onEditing:(b:boolean)=>void}
 export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  const [draft,set]=useState<Item>(),[message,show]=useState('')
- const pl=lang.code==='pl-PL',t=(a:string,b:string)=>pl?a:b
+ const pl=lang.code==='pl-PL',t=(a:string,b:string)=>localLabel(pl?a:b,b)
  const rest={...p,items:p.items.filter(a=>!items.some(b=>a.id===b.id))}
  function edit(i?:Item){set(i);onEditing(!!i);show('')}
  function commit(){

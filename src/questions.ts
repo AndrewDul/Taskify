@@ -1,6 +1,7 @@
 import {tr} from './i18n'
 // Use the browser's modal focus handling, even when a question opens over the editor.
 function ask(message:string,action:string,initial?:string,cancelLabel=tr('Cancel')):Promise<string|null>{
+ message=tr(message);action=tr(action);cancelLabel=tr(cancelLabel)
  const dialog=document.createElement('dialog')
  if(typeof dialog.showModal!=='function'){
   if(initial!==undefined)return Promise.resolve(prompt(message,initial))

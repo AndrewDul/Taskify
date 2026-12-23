@@ -7,6 +7,7 @@ import {feelings,support} from '../shared/wellbeing'
 import {billsDueSoon} from '../shared/bills'
 import {layoutOf} from '../shared/workspace'
 import {type Plan,type Item,formatDay,dateKey} from '../shared/planner'
+import {localLabel,tr,uiLanguage} from './i18n'
 import type {Language} from '../shared/languages'
 
 type Focus=(minutes:number,item?:Item)=>void
@@ -15,9 +16,10 @@ export function Briefing({p,run,focus,pulse,check,pl,invite}:{invite?:boolean,p:
  const now=new Date(),day=dateKey(now),minute=now.getHours()*60+now.getMinutes()
  const bills=React.useMemo(()=>layoutOf(p).sections.includes('Finance')?billsDueSoon(p,day).length:0,[p,day])
  const {all,left,deadlines,free,late,evening,next}=React.useMemo(()=>overview(p),[p,day,minute])
- const warning=React.useMemo(()=>promptLine(p,now,pl),[p,day,minute,pl])
+ const warning=React.useMemo(()=>promptLine(p,now,uiLanguage==='pl',tr),[p,day,minute,uiLanguage])
  const suggested=React.useMemo(()=>suggestTask(p,new Date(),pulse),[p,pulse,day,minute])
- const t=(a:string,b:string)=>pl?a:b
+ const command=(a:string,b:string)=>pl?a:b
+ const t=(a:string,b:string)=>uiLanguage==='pl'?a:tr(b)
  return <div className="briefing">
   {invite&&<button className="link" onClick={check}>{t('Powiesz mi, jak się dziś czujesz?','How are you feeling today?')}</button>}
   <button type="button" className="briefToggle" aria-expanded={!folded} onClick={()=>{localStorage.briefHidden=folded?'no':'yes';set(!folded)}}>
@@ -29,14 +31,14 @@ export function Briefing({p,run,focus,pulse,check,pl,invite}:{invite?:boolean,p:
     <div><Flag/><b>{deadlines.length}</b><small>{t('Terminy · 7 dni','Due in 7 days')}</small></div>
     <div><Clock3/><b>{Math.floor(free/60)}h {free%60}m</b><small>{late?t('Wolne do północy','Free until midnight'):t('Wolne do 21:00','Free until 9 pm')}</small></div>
    </div>
-   {warning&&<button className="link billPrompt" onClick={()=>run(t('Sprawdź mój plan','Check my plan'))}>{warning}<ArrowRight/></button>}
+   {warning&&<button className="link billPrompt" onClick={()=>run(command('Sprawdź mój plan','Check my plan'))}>{warning}<ArrowRight/></button>}
    {next&&<small className="nextLine">{next.time} · {next.private||next.kind==='Medication'?t('Prywatne przypomnienie','Private reminder'):next.title}</small>}
    {deadlines.length>0&&<small className="nextLine">{deadlines[0].title} · {formatDay(deadlines[0].due)}</small>}
-   {bills>0&&<button className="link billPrompt" onClick={()=>run(t('Pokaż rachunki na 7 dni','Show bills for the next seven days'))}>
+   {bills>0&&<button className="link billPrompt" onClick={()=>run(command('Pokaż rachunki na 7 dni','Show bills for the next seven days'))}>
     {t('Rachunki na najbliższe 7 dni','Bills due in the next 7 days')} · {bills}<ArrowRight/>
    </button>}
    <div className="briefActions">
-    <button className="soft" onClick={()=>run(evening?t('Podsumuj dzień','Evening review'):t('Zaplanuj dzień','Plan my day'))}>{evening?t('Podsumuj','Review day'):t('Ułóż plan','Plan my day')}<ArrowRight/></button>
+    <button className="soft" onClick={()=>run(evening?command('Podsumuj dzień','Evening review'):command('Zaplanuj dzień','Plan my day'))}>{evening?t('Podsumuj','Review day'):t('Ułóż plan','Plan my day')}<ArrowRight/></button>
     <button className="soft" onClick={()=>focus(suggested.minutes||pace(pulse),suggested.minutes?suggested.item:undefined)}><Timer/>{t('Skupienie','Focus')}</button>
     <button className="soft" onClick={check}>{t('Samopoczucie','Check in')}</button>
    </div>
@@ -86,11 +88,11 @@ const labels:Record<string,string[]>={
 }
 export function CheckIn({lang,signed,apply,skip,busy}:{lang:Language,signed:boolean,apply:(v:Pulse,save:boolean)=>void,skip:()=>void,busy:boolean}){
  const [values,set]=useState<Pulse>({})
- const l=labels[lang.code]||labels[lang.code.split('-')[0]]||labels.en
+ const l=uiLanguage!=='en'&&uiLanguage!=='pl'?labels.en.map(tr):labels[lang.code]||labels[lang.code.split('-')[0]]||labels.en
  const pl=lang.code==='pl-PL',disabled=busy||!Object.keys(values).length
  function slider(k:keyof Pulse){
-  const i=scales.indexOf(k),name=i<3?l[i+1]:feelings[k][pl?1:0]
-  const value=values[k],label=value?value+' / 10':pl?'Pominięto':'Skipped'
+  const i=scales.indexOf(k),name=i<3?l[i+1]:localLabel(feelings[k][pl?1:0],feelings[k][0])
+  const value=values[k],label=value?value+' / 10':localLabel(pl?'Pominięto':'Skipped','Skipped')
   return <label key={k}><span>{name}<b>{label}</b></span>
    <input type="range" aria-label={name} aria-valuetext={label} min={-1} max={10} step={1} value={value??-1} onChange={e=>{
     const n=+e.currentTarget.value,next={...values}
@@ -102,11 +104,11 @@ export function CheckIn({lang,signed,apply,skip,busy}:{lang:Language,signed:bool
  return <div className="pulseForm" style={{maxHeight:'min(54dvh,510px)',overflowY:'auto'}} lang={lang.code} dir={/^(ar|fa|ur)-/.test(lang.code)?'rtl':'ltr'}>
   <div className="line"><h3 className="grow">{l[0]}</h3><button className="icon" disabled={busy} aria-label={l[6]} onClick={skip}><X/></button></div>
   {scales.slice(0,4).map(slider)}
-  <details><summary>{pl?'Więcej odczuć':'More feelings'}</summary>{scales.slice(4).map(slider)}</details>
-  <small>{pl?'Odpowiedz na wybrane pytania. Wyniki pomagają dobrać tempo i nie trafiają do modelu AI. ':'Answer any questions you like. Scores guide the pace and stay out of AI requests. '}
-   {signed?(pl?'Historia zapisze się na koncie.':'Saved history is kept in your account.'):(pl?'Historia gościa jest jawna w tej przeglądarce.':'Guest history is stored unencrypted in this browser.')}</small>
+  <details><summary>{localLabel(pl?'Więcej odczuć':'More feelings','More feelings')}</summary>{scales.slice(4).map(slider)}</details>
+  <small>{localLabel(pl?'Odpowiedz na wybrane pytania. Wyniki pomagają dobrać tempo i nie trafiają do modelu AI. ':'Answer any questions you like. Scores guide the pace and stay out of AI requests. ','Answer any questions you like. Scores guide the pace and stay out of AI requests. ')}
+   {signed?(localLabel(pl?'Historia zapisze się na koncie.':'Saved history is kept in your account.','Saved history is kept in your account.')):(localLabel(pl?'Historia gościa jest jawna w tej przeglądarce.':'Guest history is stored unencrypted in this browser.','Guest history is stored unencrypted in this browser.'))}</small>
   <div className="line wrap">
-   <button className="white" disabled={disabled} onClick={()=>apply(values,true)}><Check/>{pl?'Zapisz w historii':'Save check-in'}</button>
+   <button className="white" disabled={disabled} onClick={()=>apply(values,true)}><Check/>{localLabel(pl?'Zapisz w historii':'Save check-in','Save check-in')}</button>
    <button className="soft" disabled={disabled} onClick={()=>apply(values,false)}>{l[5]}</button>
    <button className="link" disabled={busy} onClick={skip}>{l[6]}</button>
   </div>
@@ -117,12 +119,12 @@ export function NextStep({p,pulse,focus,pl,reset}:{p:Plan,pulse:Pulse,focus:Focu
  const limit=pace(pulse)
  return <div className="pulseForm">
   <small>{support(pulse,pl)}</small>
-  {!next.minutes&&<small>{pl?'Masz teraz zajęty termin. Wybierz start, kiedy będziesz mieć czas.':'Your calendar is busy. Start when you are ready.'}</small>}
-  <small>{pl?'Proponowana sesja':'Suggested session'} · {next.minutes||limit} min</small>
-  <strong>{next.minutes&&next.item?next.item.title:pl?'Własna sesja skupienia':'Personal focus session'}</strong>
+  {!next.minutes&&<small>{localLabel(pl?'Masz teraz zajęty termin. Wybierz start, kiedy będziesz mieć czas.':'Your calendar is busy. Start when you are ready.','Your calendar is busy. Start when you are ready.')}</small>}
+  <small>{localLabel(pl?'Proponowana sesja':'Suggested session','Suggested session')} · {next.minutes||limit} min</small>
+  <strong>{next.minutes&&next.item?next.item.title:localLabel(pl?'Własna sesja skupienia':'Personal focus session','Personal focus session')}</strong>
   <div className="line wrap">
-   <button className="white" onClick={()=>focus(next.minutes||limit,next.minutes?next.item:undefined)}><Play/>{pl?'Zacznij':'Start focus'}</button>
-   <button className="link" onClick={reset}>{pl?'Zakończ sugestie':'End suggestions'}</button>
+   <button className="white" onClick={()=>focus(next.minutes||limit,next.minutes?next.item:undefined)}><Play/>{localLabel(pl?'Zacznij':'Start focus','Start focus')}</button>
+   <button className="link" onClick={reset}>{localLabel(pl?'Zakończ sugestie':'End suggestions','End suggestions')}</button>
   </div>
  </div>
 }

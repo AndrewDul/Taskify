@@ -1,3 +1,4 @@
+import {localLabel} from './i18n'
 import React,{useState} from 'react'
 import {finishAt,pad} from '../shared/planner'
 
@@ -32,7 +33,7 @@ type Props={
 
 export function DurationPicker(props:Props){
  const {pl,actual}=props
- const t=(en:string,polish:string)=>pl?polish:en
+ const t=(en:string,polish:string)=>localLabel(pl?polish:en,en)
  const [fields,setFields]=useState(()=>split(props.initial))
  const errorId=React.useId()
  const total=durationMinutes(fields.hours,fields.minutes)
