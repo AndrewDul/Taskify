@@ -29,6 +29,36 @@ export function playPainter(photo:HTMLImageElement,canvas:HTMLCanvasElement){
   }
   c.restore()
  }
+ // Turn the visor around the curved skull. The rear uses the plush's
+ // own fur, with a stitched centre line and the plain backs of both ears.
+ function turnedHead(back:number,direction:number){
+  const angle=back*Math.PI,profile=Math.sin(angle)
+  const radius=150-21*profile
+  for(const s of [-1,1]){
+   const x=s*113*Math.cos(angle)-direction*44*profile
+   patch(x,-83,55,60,176,78,24,24,s*.23,.46)
+  }
+  c.save()
+  c.beginPath()
+  c.moveTo(0,-116)
+  c.bezierCurveTo(radius*.68,-116,radius,-40,radius,23)
+  c.bezierCurveTo(radius,100,radius*.57,108,0,108)
+  c.bezierCurveTo(-radius*.57,108,-radius,100,-radius,23)
+  c.bezierCurveTo(-radius,-40,-radius*.68,-116,0,-116)
+  c.clip()
+  patch(0,0,radius*1.12,144,178,78,25,25,0,.42)
+  const seam=-direction*profile*radius
+  c.beginPath();c.moveTo(0,-116);c.bezierCurveTo(seam*1.38,-93,seam*1.38,86,0,109)
+  c.lineWidth=4;c.strokeStyle='#473c494a';c.stroke()
+  c.setLineDash([3,5]);c.lineWidth=2.6;c.strokeStyle='#fffbf6bd';c.stroke()
+  if(back<.53){
+   const width=117*Math.cos(back*Math.PI/.53/2)
+   const center=direction*radius*Math.sin(angle)
+   c.beginPath();c.ellipse(center,16,width,58,0,0,tau);c.clip()
+   c.drawImage(atlas,103,115,234,119,center-width,-42,width*2,116)
+  }
+  c.restore()
+ }
  const limb=(x:number,y:number,tx:number,ty:number,r:number,bend:number)=>{
   const dx=tx-x,dy=ty-y
   // Bend perpendicular to the line of reach so elbows also articulate
@@ -45,7 +75,7 @@ export function playPainter(photo:HTMLImageElement,canvas:HTMLCanvasElement){
  return (f:Frame,act:Action,age:number)=>{
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(canvas.width/1320,0,0,canvas.height/1320,canvas.width/2,canvas.height*2/3)
-  const {stand,hold,kiss,smile,turn,hang,air,wave,offer,pull}=f
+  const {stand,hold,kiss,smile,turn,hang,air,wave,offer,pull,back}=f
   const balloon=act==='balloon'||act==='flight'
   const walking=f.phase==='walk'||f.phase==='buttons'||f.phase==='deliver'
   const side=stand*Math.abs(turn)
@@ -62,7 +92,7 @@ export function playPainter(photo:HTMLImageElement,canvas:HTMLCanvasElement){
   p.pitch=f.nod+stand*.035
   p.gazeX=turn*10+f.shake*8;p.gazeY=f.nod*46
   p.happy=smile;p.blink=Math.max(0,f.phase==='hug'?hold*1.7-.83:0,Math.sin(age*2.1)**70)
-  pixels.data.set(render(p));h.putImageData(pixels,0,0)
+  if(back<.1){pixels.data.set(render(p));h.putImageData(pixels,0,0)}
   function shade(x:number,y:number,w:number,opacity:number){
    c.save();c.translate(x,y);c.scale(w,10)
    const g=c.createRadialGradient(0,0,0,0,0,1)
@@ -127,7 +157,8 @@ export function playPainter(photo:HTMLImageElement,canvas:HTMLCanvasElement){
   const far=turn<0?-1:1,near=-far
   const l=paw(-1),r=paw(1)
   if(stand>.5)leg(far)
-  const behind=side>.6&&!pull&&!hold&&!f.reach
+  const rear=back>.5
+  const behind=!rear&&side>.6&&!pull&&!hold&&!f.reach
   const blossom=(behindBack:boolean)=>{
    if(act!=='flower'||hold<=0)return
    const first=f.phase==='flower'&&f.exchange<.5
@@ -144,13 +175,27 @@ export function playPainter(photo:HTMLImageElement,canvas:HTMLCanvasElement){
   }
   blossom(true)
   if(behind){arm(far,far===1?r:l,false);arm(far,far===1?r:l,true)}
-  patch(hipX,hipY-31,110-11*side,98,219+turn*9,313,54,50,f.roll+f.lean,.3)
-  if(stand<=.5){leg(-1);leg(1)}else leg(near)
-  if(behind)arm(near,near===1?r:l,false)
-  else{arm(-1,l,false);arm(1,r,false)}
+  if(rear){
+   arm(-1,l,false);arm(1,r,false)
+   arm(-1,l,true);arm(1,r,true)
+   leg(near)
+   patch(hipX,hipY-31,110-11*side,98,178,78,25,25,f.roll+f.lean,.39)
+   const tailX=hipX+(turn<0?1:-1)*97*Math.sin(back*Math.PI)
+   shade(tailX,hipY+52,46,.37)
+   patch(tailX,hipY+25,32,31,177,78,22,22,0,.41)
+  }else{
+   patch(hipX,hipY-31,110-11*side,98,219+turn*9,313,54,50,f.roll+f.lean,.3)
+   if(stand<=.5){leg(-1);leg(1)}else leg(near)
+   if(behind)arm(near,near===1?r:l,false)
+   else{arm(-1,l,false);arm(1,r,false)}
+  }
   shade(headX,headY+103,112,.30)
   c.save();c.translate(headX,headY);c.rotate(f.roll*.44+f.shake*.078)
-  c.translate(-220,-158);c.clip(mask);c.drawImage(head,0,0,440,440);c.restore()
+  if(back<.1){
+   c.translate(-220,-158);c.clip(mask);c.drawImage(head,0,0,440,440)
+  }else turnedHead(back,turn<0?-1:1)
+  c.restore()
+  if(rear){c.restore();return}
   if(hold>0){
    c.save()
    c.globalAlpha=fade(hold*3)

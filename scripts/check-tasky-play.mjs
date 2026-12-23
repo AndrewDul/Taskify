@@ -11,6 +11,22 @@ export async function checkTaskyPlay(browser,url,errors){
   await page.locator('[data-gift="'+name+'"]').click()
   await page.locator('[data-play="'+action+'"]').waitFor()
  }
+ const checkClimb=async()=>{
+  for(let i=0;i<45;i++){
+   if(await page.locator('[data-phase="climb"]').count())break
+   await page.clock.fastForward(1000)
+  }
+  const back=page.locator('[data-phase="climb"] .playCanvas')
+  await back.waitFor()
+  // The centre of the head should be opaque silver fur, not the black visor.
+  const fur=await back.evaluate(canvas=>{
+   const data=canvas.getContext('2d').getImageData(canvas.width*.46,canvas.height*.41,44,20).data
+   let light=0
+   for(let i=0;i<data.length;i+=4)if(data[i]>120&&data[i+3]>240)light++
+   return light/(data.length/4)
+  })
+  assert.ok(fur>.9,'Expected to see the back of the head')
+ }
  const seated=()=>page.locator('.taskyAvatar:not([data-play])').waitFor({timeout:23000})
  try{
   await page.clock.install()
@@ -29,6 +45,7 @@ export async function checkTaskyPlay(browser,url,errors){
    if(kind==='flower'){
     await page.clock.fastForward(2900)
     await page.locator('[data-phase="deliver"]').waitFor()
+    await checkClimb()
    }
    await page.clock.fastForward(kind==='flower'?55000:6000)
    await seated()
@@ -95,6 +112,7 @@ export async function checkTaskyPlay(browser,url,errors){
   assert.equal(await field.inputValue(),text+'abcxyz')
   assert.equal(await field.evaluate(el=>getComputedStyle(el).scrollbarWidth),'none')
   assert.equal(await page.locator('[data-play="tour"] .tapTeddy').evaluate(el=>getComputedStyle(el).pointerEvents),'none')
+  await checkClimb()
   await page.clock.fastForward(36000)
   await seated()
   assert.ok(await field.evaluate(el=>document.activeElement===el))

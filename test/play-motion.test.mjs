@@ -19,9 +19,22 @@ for(const width of [280,520,1140]){
   return frames
  }
  const phases=frames=>Array.from(new Set(frames.map(f=>f.phase)))
+ test('Both climbs face the panel until Tasky reaches the rim at width '+width,()=>{
+  for(const name of ['tour','flower']){
+   const frames=clip(name)
+   const pivot=frames.filter(f=>f.phase==='facePanel')
+   const climb=frames.filter(f=>f.phase==='climb')
+   const turn=frames.filter(f=>f.phase==='turn')
+   assert.ok(pivot.length>30&&climb.length>120&&turn.length>30)
+   assert.ok(pivot.every((f,i)=>f.y===track.today.y&&(!i||f.back>=pivot[i-1].back)))
+   assert.ok(climb.every(f=>f.back===1&&f.turn===0))
+   assert.ok(turn.every((f,i)=>f.y===0&&(!i||f.back<=turn[i-1].back)))
+   assert.ok(frames.filter(f=>f.phase==='walk').every(f=>f.back===0))
+  }
+ })
  test('Grounded walk across the buttons and rim at width '+width,()=>{
   const frames=clip('tour')
-  assert.deepEqual(phases(frames),['lower','drop','shake','prepare','jump','land','buttons','climb','turn','walk','sit'])
+  assert.deepEqual(phases(frames),['lower','drop','shake','prepare','jump','land','buttons','facePanel','climb','turn','walk','sit'])
   for(const phase of ['walk','buttons']){
    const steps=frames.filter(f=>f.phase===phase)
    for(const [i,f] of steps.entries()){
@@ -52,7 +65,7 @@ for(const width of [280,520,1140]){
   assert.equal(motion(track,'drag',.3,from).x,track.left)
   assert.deepEqual(phases(clip('return',from)),['balance','walk','sit'])
   const flower=clip('flower')
-  assert.deepEqual(phases(flower),['flower','deliver','offer','slip','recover','climb','turn','walk','sit'])
+  assert.deepEqual(phases(flower),['flower','deliver','offer','slip','recover','facePanel','climb','turn','walk','sit'])
   assert.equal(flower.find(f=>f.phase==='recover').x,track.today.x)
   assert.ok(flower.some(f=>f.offer>.9&&f.hold>.9))
  })

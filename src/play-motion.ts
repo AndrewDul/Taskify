@@ -12,7 +12,7 @@ const mix=(a:Point,b:Point,t:number)=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)})
 const length=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 const paw=()=>({x:0,y:0,pitch:0,load:0})
 function resting(){
- return {...origin,phase:'sit',turn:0,tilt:0,nod:0,shake:0,crouch:0,stand:0,
+ return {...origin,phase:'sit',turn:0,back:0,tilt:0,nod:0,shake:0,crouch:0,stand:0,
   hold:0,kiss:0,fly:0,smile:0,done:false,offer:0,wave:0,reach:0,hang:0,exchange:0,
   sway:0,roll:0,air:0,lean:0,pull:0,steps:0,feet:[paw(),paw()],grip:[0,0]}
 }
@@ -179,13 +179,19 @@ export function motion(track:Track,action:Action,age:number,from=origin,initial=
   }))return f
  }
  const pulls=Math.max(3,Math.ceil(initial.today.y/(initial.size*.32)))
- if(segment('climb',pulls*.65+.6,t=>{
+ // Pivot on the button before either ascent. Only turn back once both
+ // feet have reached the rim.
+ if(segment('facePanel',.72,t=>{
+  on(today);f.stand=1;f.back=smooth(t)
+  f.turn=f.back-1;f.sway=beat(t)*.52
+  f.feet[0].y=-26*beat(t);f.feet[0].load*=1-beat(t)
+ })||segment('climb',pulls*.65+.6,t=>{
   const q=t*(pulls+1),i=Math.min(pulls,Math.floor(q)),u=q-i
   const progress=(i+smooth((u-.31)/.69))/(pulls+1)
   place(mix(today,rim,progress))
-  f.turn=-1+.72*smooth(t/.18)
+  f.back=1
   f.pull=smooth(t/.12)*smooth((1-t)/.16)
-  f.stand=1;f.lean=-.15*f.pull;f.nod=-.16*f.pull
+  f.stand=1;f.lean=.06*f.pull*beat(u)*(i%2?1:-1);f.nod=-.16*f.pull
   f.sway=(i%2?1:-1)*beat(u)*.8
   for(const j of [0,1]){
    const active=j===i%2
@@ -197,13 +203,14 @@ export function motion(track:Track,action:Action,age:number,from=origin,initial=
    const rise=today.y*440/(size*(pulls+1))
    const legHeight=active?smooth((u-.18)/.65)-advance/2:-advance/2
    f.feet[j].y=-lift*45-(legHeight+(active?-.25:.25))*rise*f.pull
-   f.feet[j].x=lift*41
+   f.feet[j].x=lift*(j?27:-27)
    f.feet[j].pitch=-.25*lift
    f.feet[j].load=active?0:(1-smooth(t/.09))*.75
   }
   f.crouch=.72*beat((t-.82)/.18)
  })||segment('turn',.87,t=>{
-  place(rim);f.turn=-.28+1.28*smooth(t);f.stand=1
+  place(rim);f.back=1-smooth(t);f.turn=1-f.back;f.stand=1
+  f.feet[1].y=-26*beat(t);f.sway=-beat(t)*.52
   f.nod=.1*beat(t);f.smile=beat(t)
  })||walk('walk',rim,origin,-firstRim))return f
  return rest()
