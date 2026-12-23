@@ -1,3 +1,4 @@
+import {agendaTurn,type Agenda} from './agenda.ts'
 import {clean,sensitiveText} from './memory.ts'
 import {blank,busyIntervals,clock,dateKey,monday,shift,type Item,type Plan,type Pulse} from './planner.ts'
 import {datePhrase,dueDate} from './organiser.ts'
@@ -8,68 +9,8 @@ import type {Reply} from './tasky.ts'
 export const chatLimit=16000
 type Work={date:string,description:string,study:boolean}
 type Request={pl:boolean,work:Work[],project:string,exam:string[],subject:string,start:number,end:number,block:number,rest:number}
-type Turn=Reply&{pl:boolean,pending?:Request}
-const weekdays=['monday|poniedzialek','tuesday|wtorek','wednesday|sroda|srode','thursday|czwartek','friday|piatek','saturday|sobota|sobote','sunday|niedziela|niedziele']
-const marker=/\b(?:(?:w |we |on )?(?:poniedzialek|wtorek|srod[ae]|czwartek|piatek|sobot[ae]|niedziel[ae]|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:the )?day after tomorrow|jutro|tomorrow|pojutrze|dzis(?:iaj)?|today|(?:the )?(?:next|following) day|(?:kolejnego|nastepnego) dnia|(?:kolejny|nastepny) dzien|za \d+ dni|in \d+ days?)\b/g
-const hours=/(?<![\d.:-])\b(?:(?:miedzy|od|from|between)\s+)?(\d{1,2})(?::(\d\d))?\s*(rano|w nocy|wieczorem|am|pm)?\s*(?:a|do|to|and|[-–])\s*(\d{1,2})(?::(\d\d))?\s*(rano|w nocy|wieczorem|am|pm)?\b/
-const pause=/\b(?:przerw\w*|breaks?|odpoczyn\w*)\b/
-const exam=/\b(?:assessment\w*|assesment\w*|egzamin\w*|kolokwium|zaliczeni\w*|exams?|deadline)\b/
-const study=/\b(?:uczyc sie|powtarzac|ucze sie|nauk[aie]|study|revise|revision|learn|learning|studying)\b/
-function workDate(key:string,today:string,previous:string){
- const day=weekdays.findIndex(names=>names.split('|').includes(key.replace(/^(?:on |w |we )/,'')))
- if(day>=0){
-  const date=shift(monday(previous),day)
-  return date<previous?shift(date,7):date
- }
- const distance=key.match(/\d+/)
- if(distance)return shift(today,Math.min(61,Number(distance[0])))
- return dueDate(key,today)??shift(previous,1)
-}
-const trim=(s:string)=>s.replace(/^[\s,.:;–!?-]+|[\s,.:;–!?-]+$/g,'').trim()
-
-// Correct only structural words. Keep the original offsets to preserve names and free text.
-const cues=['pojutrze','jutro','tomorrow','following','kolejnego','nastepnego','miedzy','between','przerwy','breaks','godzine','godziny','minutes','minut','assessment','egzamin','tygodnia','uczyc','zaplanowac','zaplanuj','schedule']
-function close(a:string,b:string){
- if(Math.abs(a.length-b.length)>1)return false
- if(a.length<b.length)return close(b,a)
- let i=0
- while(i<b.length&&a[i]===b[i])i++
- return a.slice(i+1)===b.slice(i+Number(a.length===b.length))||
-  a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
-}
-function normalise(raw:string){
- const offsets:number[]=[]
- let s='',at=0
- for(const m of clean(raw).matchAll(/[a-z]{4,}/g)){
-  const word=m[0]
-  const fixed=cues.includes(word)?word:cues.find(c=>close(c,word))||word
-  s+=clean(raw.slice(at,m.index))
-  offsets[s.length]=m.index
-  s+=fixed
-  at=m.index+word.length
-  offsets[s.length]=at
- }
- s+=clean(raw.slice(at))
- const pos=(i:number)=>{let j=i;while(j>0&&offsets[j]===undefined)j--;return (offsets[j]||0)+i-j}
- return {s,slice:(from:number,to:number)=>raw.slice(pos(from),pos(to))}
-}
-function windowMinutes(m:RegExpMatchArray){
- const minute=(h:number,min:number,period:string)=>{
-  if(h>23||min>59||period&&h>12&&/am|pm/.test(period))return NaN
-  if(/pm|wieczorem/.test(period)&&h<12)h+=12
-  if(/am|w nocy/.test(period)&&h===12)h=0
-  return h*60+min
- }
- const start=minute(+m[1],+(m[2]||0),m[3]),stop=minute(+m[4],+(m[5]||0),m[6])
- const end=stop<start&&stop<=360?stop+1440:stop
- return {start,end}
-}
-function rhythm(s:string){
- const every=s.match(/\b(?:co|every|after|po)\s+(\d+|jedna|an?|one|each)?\s*(godzin\w*|h(?:ours?)?|min\w*)\b/)
- const block=(Number(every?.[1])||1)*(every?.[2].startsWith('min')?1:60)
- const rest=s.replace(every?.[0]||'','').match(/(\d+)[ -]*(?:min\w*|m)\b/)
- return {block,rest:rest?Number(rest[1]):10}
-}
+type Turn=Reply&{pl:boolean,pending?:Request,agenda?:Agenda}
+import {marker,hours,pause,exam,study,trim,workDate,normalise,windowMinutes,rhythm} from './calendar-words.ts'
 function deadlines(text:string,today:string){
  text=text.replace(/\b(january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})(?:st|nd|rd|th)?(?:,)?\b/g,'$2 $1')
  const dates:string[]=[]
@@ -229,7 +170,7 @@ function schedule(req:Request,p:Plan,now:Date,pulse?:Pulse,adapt=true):Turn{
 }
 
 // A clarification lives only in the open conversation. Always rerun the calendar check.
-export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previous?:Request):Turn|undefined{
+export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previous?:Request,agenda?:Agenda):Turn|undefined{
  const today=dateKey(now)
  const input=raw.normalize('NFC').trim().replace(/\s+/g,' ')
  const s=clean(input)
@@ -237,6 +178,9 @@ export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previ
   const pl=!/^(?:what|how)/.test(s)
   return {pl,text:pl?'Mogę rozłożyć kilka spraw na dni, znaleźć czas na naukę i odpoczynek, przypomnieć o ważnych rzeczach albo sprawdzić budżet. Opowiedz, co masz na głowie. Przed zapisem pokażę Ci propozycję.':'I can fit tasks around your day, make time for study and breaks, set reminders or review your budget. What’s on your mind? I’ll show you a draft before saving.'}
  }
+ if(input.length>chatLimit)return
+ const advanced=agendaTurn(input,p,now,pulse,agenda)
+ if(advanced)return advanced
  if(previous&&input.length<140){
   const date=dueDate(s,today)??previous.exam.find(d=>d&&String(+d.slice(-2))===s.replace(/[.!?]/g,''))
   const range=s.match(hours)

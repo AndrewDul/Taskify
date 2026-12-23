@@ -8,8 +8,11 @@ export function preferenceTurn(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boo
  const s=clean(raw.trim()).replace(/[?!. ]+$/,'')
  const pl=!/^(?:i |what |do |did |when |actually|tell )/.test(s)
  const t=(a:string,b:string)=>pl?a:b
- if(/^(?:kiedy (?:mam|jest) (?:zaliczenie|egzamin|assessment)|when is (?:my |the )?(?:exam|assessment))$/.test(s)){
-  const dates=p.items.filter(i=>i.kind==='Event'&&i.date>=today&&!i.private&&!sensitiveText(i.title)&&/^(?:zaliczenie|assessment|egzamin|exam)\b/i.test(i.title))
+ const deadline=s.match(/^(?:kiedy (?:mam|jest|sa|musze oddac)|jakie mam|when (?:is|are) (?:my |the )?|what are my)\s*(zaliczeni[ae]|egzamin[y]?|kolokwi\w*|termin[y]?|assessment[s]?|exam[s]?|deadlines?|test[s]?)(?: (?:z |na |for |in |of )?(.+))?$/)
+ if(deadline){
+  const needle=deadline[2]?.replace(/\s+/g,' ')
+  const all=/termin|deadline/.test(deadline[1])
+  const dates=p.items.filter(i=>i.kind==='Event'&&i.date>=today&&!i.private&&!sensitiveText(i.title)&&(all?/^(?:termin|deadline|zaliczenie|assessment|egzamin|exam|kolokwium|test|oddanie|submission)\b/:/^(?:zaliczenie|assessment|egzamin|exam|kolokwium|test)\b/).test(clean(i.title))&&(!needle||clean(i.title).includes(needle)))
    .sort((a,b)=>a.date.localeCompare(b.date))
   if(dates.length)return {pl,text:dates.slice(0,8).map(i=>i.title+' · '+i.date+(i.time?' '+i.time:'')).join('\n')}
  }
@@ -18,6 +21,12 @@ export function preferenceTurn(raw:string,p:Plan,today=dateKey()):(Reply&{pl:boo
  const list=/^(?:co (?:najbardziej )?(?:lubie|uwielbiam|lubie jesc)|czego (?:juz )?nie lubie|what do i (?:like|love|enjoy|dislike))$/.test(s)
  const query=ask&&(/^(?:czy |do i |nadal |jeszcze )/.test(s)||raw.includes('?'))?ask[1]:undefined
  const item=opinion(raw)
+ if(/^(?:uwielbiam|lubie|i love|i like|i enjoy|nie lubie|i don.t like) /.test(s)&&!query){
+  if(/\b(?:chyba|albo|moze|raczej|or|perhaps|maybe|not sure|ale|but|jednak)\b|\b(?:i|and) (?:nie |dodaj|zaplanuj|przypomnij|add|schedule|remind|i (?:do|don))/.test(s)||/[?;\n]/.test(raw))
+   return {pl,text:t('Co dokładnie mam zapamiętać? Podaj jedną aktualną preferencję.','Which preference should I remember? Please give one current preference.')}
+  if(/\b(?:dzis|dzisiaj|jutro|tym razem|tylko teraz|just now|this time|today|tomorrow)\b/.test(s))
+   return {pl,text:t('Rozumiem. Zostawiam to w tej rozmowie.','Understood. I’ll keep that in this conversation.')}
+ }
  if(!item&&!earlier&&!list&&!query){
   if(/^(?:uwielbiam|lubie|i love|i like) .+\b(?:nie lubie|i don.t like|no longer|chyba|maybe|albo|or)\b/.test(s))
    return {pl,text:t('Co mam zapamiętać jako aktualną preferencję?','Which preference is current?')}

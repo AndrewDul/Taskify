@@ -305,7 +305,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    return
   }
   const pendingTurn=missing||routine||reviewState||pick||dialog||follow||proposal
-  if(input.length>900&&pendingTurn&&!planning.current?.pending){
+  if(input.length>900&&pendingTurn&&!planning.current?.pending&&!planning.current?.agenda){
    notify(lang.code==='pl-PL'?'Zakończ szkic lub go anuluj, aby wysłać nowy długi plan.':'Finish or cancel the draft before sending a new long plan.')
    return
   }
@@ -360,9 +360,10 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   const locale=confirm||cancel?lang:detectLanguage(q,preferred||lang.code)
   setLang(locale)
   const pendingPlan=planning.current?.pending
+  const agenda=planning.current?.agenda
   planning.current=undefined
-  if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||pendingPlan)){
-   const result=planningTurn(input,p,new Date(),pulse,pendingPlan)
+  if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||pendingPlan||agenda)){
+   const result=planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda)
    if(result){
     planning.current=result
     setSupport(undefined);recallThread.current=undefined;calendar.current=undefined;entity.current=undefined
@@ -648,7 +649,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(planning.current?.pending||missing||routine||reviewState||dialog||follow||proposal)
+ const openDraft=!!(planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null

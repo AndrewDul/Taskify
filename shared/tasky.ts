@@ -192,7 +192,9 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   return answer(t('Zapamiętać tę informację?', 'Remember this preference?'),{memory})
  }
  const purchase=/\b(?:stac (?:mnie|nas)|(?:mnie|nas) stac|afford)\b/.test(s)
- if(/\b(?:zarab\w*|salary|income|earn|motor|save for|oszczedz\w*|buy a|kupic)\b/.test(s)&&!purchase){
+ const timeQuestion=/\b(?:how (?:long|much time)|time (?:spent|left)|spend (?:my )?time|ile (?:czasu|godzin|minut)|czas\w* (?:na|pracy)|oszczedz\w* czas)\b/.test(s)
+ const financialGoal=/\b(?:zarabiam|salary|income|i earn|oszczedz\w* (?:na|pieniadze)|chce kupic|want to buy|i want to save for)\b/.test(s)
+ if(financialGoal&&!purchase&&!timeQuestion){
   const read=(re:RegExp)=>{const a=s.match(re);return a?amount(a[1]):0}
   const inc=read(/(?:zarab\w*|income|salary|earn)\D{0,14}([\d.,]+)/)||budgetAt(p,today).income
   const costs=read(/(?:koszty|wydatki|wydaj\w*|costs|expenses|spend)\D{0,18}([\d.,]+)/)
@@ -218,7 +220,7 @@ export function talk(line:string,p:Plan,now=new Date(),follow='',dialog?:Questio
   const goal={...blank('Goal',targetDate),title:/bike|motor/.test(s)?'Motorcycle':'Savings goal',value:target,saved}
   return answer(t(`Przy tych założeniach możesz odkładać ${gbp(free)} miesięcznie. Do celu pozostało ${months} mies. Zapisać cel i miesięczny budżet?`,`At ${gbp(free)} per month you would need ${months} months. Save this goal and monthly budget?`),{items:[{...goal,notes:gbp(free)+' / month · '+months+' months'}],budgetDate:today,budget:{income:inc,reserve,estimate:costs}})
  }
- if(purchase||/\b(?:spending|spend this|how much (?:money|did i spend|have i spent|is left)|ile wyd\w*|wydatki|budget review|moje finanse)\b/.test(s)){
+ if(!timeQuestion&&(purchase||/^(?:show (?:me )?(?:my )?|my |pokaz (?:moje )?)?(?:spending|how much (?:money|did i spend|have i spent|is left)|ile wyd(?:alem|alam|aje|ajemy|alismy|atkow)|wydatki|budget review|moje finanse)\b/.test(s))){
   const r=report(p,today)
   // Only a price in a purchase phrase or currency is a monetary amount.
   const numeric=s.replace(/\b\d{4}-\d\d-\d\d\b|\b\d{1,2}[:./]\d\d(?:[./]\d{4})?\b|\b\d+\s*(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia|january|february|march|april|may|june|july|august|september|october|november|december|min\w*|godzin\w*|hours?|dni|days?|am|pm)\b/g,' ')
