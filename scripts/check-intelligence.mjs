@@ -101,6 +101,7 @@ export async function checkIntelligence(browser,url,errors){
  assert.equal(requests.filter(r=>r.endsWith('/api/ask')).length,0)
  if(process.env.TASKIFY_TEST_OLLAMA==='yes'){
   const guest=await browser.newContext({serviceWorkers:'block',locale:'pl-PL'})
+  await guest.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
   const tab=await guest.newPage()
   tab.on('pageerror',e=>errors.push(e.message))
   tab.on('request',r=>{if(r.url().endsWith('/api/ask'))errors.push('Guest cloud request')})

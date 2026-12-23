@@ -1,3 +1,4 @@
+import {tr} from './i18n'
 import {budgetLabel} from '../shared/languages'
 import {constraints} from '../shared/constraints'
 import {outreachTurn,feedbackFor,offerAllowed} from '../shared/outreach'
@@ -304,6 +305,10 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    return
   }
   const pendingTurn=missing||routine||reviewState||pick||dialog||follow||proposal
+  if(input.length>900&&pendingTurn&&!planning.current?.pending){
+   notify(lang.code==='pl-PL'?'Zakończ szkic lub go anuluj, aby wysłać nowy długi plan.':'Finish or cancel the draft before sending a new long plan.')
+   return
+  }
   const nextTopic=pendingTurn||shortcut?undefined:afterTopicSwitch(input)
   if(nextTopic){
    recallThread.current=undefined;entity.current=undefined;relativeChoice.current=undefined
@@ -365,7 +370,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
     add(input,true,true);present(result,result.pl);return
    }
    if(input.length>900){
-    const polishInput=locale.code==='pl-PL'
+    const polishInput=locale.code==='pl-PL'||/\b(?:chce|prosze|jutro|musze|moge|zaplanuj)\b/.test(clean(input))
     add(input,true,true);present({text:polishInput?'Nie potrafię jeszcze bezpiecznie rozdzielić wszystkich spraw. Które zadania są na jutro, a które na kolejne dni?':'I could not reliably separate all the details. Which tasks are for tomorrow and which are for later days?'},polishInput);return
    }
   }
@@ -555,7 +560,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
    const history=nextTopic?[]:chatHistory(chat,q)
    const offline=()=>talk(q,p,new Date(),shortcut?'':follow)
    if(!r&&!follow&&!sensitive)r=studyWindow(q,p)
-   if(!r&&(shortcut||follow||sensitive||timedRequest(q)||!!local&&/^(?:dodaj|ustaw|add|create)\s/i.test(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|earn|spending|afford|stać|stac|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
+   if(!r&&(shortcut||follow||sensitive||timedRequest(q)||!!local&&/^(?:dodaj|ustaw|add|create)\s/i.test(q)||/budzik|alarm|wake me|obudź|obudz|zarab|spent|wydal|wydał|income|\bearn\b|spending|afford|\bsta[ćc](?=\s|$)|zapamiętaj|remember|plan my day|zaplanuj dzień|zaplanuj nauk|plan study/i.test(q)))r=offline()
    if(!r&&!shortcut&&!sensitive&&local){
     try{
      const skip=withoutMemory(q)
@@ -643,7 +648,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(missing||routine||reviewState||dialog||follow||proposal)
+ const openDraft=!!(planning.current?.pending||missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
@@ -652,16 +657,16 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
   <div className="taskyTrack">
    <div className="chatPane" inert={dayOpen} aria-hidden={dayOpen}>
     <div className="taskyAvatar"><Teddy mood={mood} active={active&&!dayOpen&&!interrupted}/>
-     <button type="button" title="Tasky options" className="tapTeddy" aria-label="Tasky shortcuts" aria-expanded={menu} onClick={toggleMenu}/>
+     <button type="button" title={tr("Tasky options")} className="tapTeddy" aria-label={tr("Tasky shortcuts")} aria-expanded={menu} onClick={toggleMenu}/>
     </div>
-    {menu&&<div className="taskyMenu" role="group" aria-label="Tasky options">
+    {menu&&<div className="taskyMenu" role="group" aria-label={tr("Tasky options")}>
      <button onClick={focusNext}><Timer/>{pl?'Skupienie':'Focus'}</button>
      <button onClick={quickCheck}><Heart/>{pl?'Samopoczucie':'Check in'}</button>
      {pulse&&<button onClick={forget}>{pl?'Zakończ sugestie':'End suggestions'}</button>}
      <button disabled={busy} onClick={()=>run(pl?'Przeplanuj dzień':'Reschedule my day',true)}><RefreshCw/>{pl?'Zmień plan dnia':'Reschedule my day'}</button>
      <button onClick={()=>{showMenu(false);customise()}}><SlidersHorizontal/>{pl?'Dostosuj menu':'Customise workspace'}</button>
      <label>{pl?'Język Tasky’ego':'Tasky language'}
-      <select aria-label="Tasky language" value={preferred} onChange={e=>{const code=e.target.value;localStorage.taskyLanguage=code;prefer(code);setLang(language(code||navigator.language))}}>
+      <select aria-label={tr("Tasky language")} value={preferred} onChange={e=>{const code=e.target.value;localStorage.taskyLanguage=code;prefer(code);setLang(language(code||navigator.language))}}>
        <option value="">Auto</option>{languages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}
       </select>
      </label>
@@ -680,7 +685,7 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
        <span>{nextPlan.task.title}</span>
       </button>:null)}
     </div>}
-    {messages.length>0&&<div className="thread" ref={scroll} role="log" aria-label="Tasky conversation" aria-live="polite">
+    {messages.length>0&&<div className="thread" ref={scroll} role="log" aria-label={tr("Tasky conversation")} aria-live="polite">
      <div className="transcript">
       {messages.map((m,i)=>m.me
        ?<div dir="auto" className="myMessage" key={i}>{m.text}</div>
@@ -734,14 +739,14 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
      <div className="composerTop">
       <strong>Tasky</strong><span className="modelStatus" title={mode}>{mode}</span>
       <div className="composerTools">
-       <button className="memoryButton" type="button" aria-label="Tasky memory" title="View and edit Tasky memory" onClick={openMemory}>
+       <button className="memoryButton" type="button" aria-label={tr("Tasky memory")} title={tr("View and edit Tasky memory")} onClick={openMemory}>
         <BrainCircuit/><span>{pl?'Pamięć':'Memory'}</span>{!!memorySize&&<b>{memorySize}</b>}
        </button>
-       <button type="button" className="menuButton" title="Tasky options" aria-label="Tasky options" aria-expanded={menu} onClick={toggleMenu}><Ellipsis/></button>
+       <button type="button" className="menuButton" title={tr("Tasky options")} aria-label={tr("Tasky options")} aria-expanded={menu} onClick={toggleMenu}><Ellipsis/></button>
       </div>
      </div>
      <form className="ask" onSubmit={e=>{e.preventDefault();void run(prompt)}}>
-      <textarea ref={area} aria-label="Ask Tasky" rows={1} value={prompt}
+      <textarea ref={area} aria-label={tr("Ask Tasky")} rows={1} value={prompt}
        onFocus={()=>setDayOpen(false)} onClick={()=>setDayOpen(false)}
        onChange={e=>set(e.target.value)}
        onKeyDown={e=>{
@@ -752,22 +757,22 @@ export function Assistant({interrupted,revision,emailStatus,editItem,advice,onSe
        placeholder={pl?'Zaplanuj coś z Taskym…':international?primary(lang.add)+' '+primary(lang.event)+' '+primary(lang.tomorrow)+' 14:00':'Ask Tasky to plan, remind or organise…'} />
      <div className="quickActions">
       <button type="button" className="toggleDay" aria-expanded={dayOpen} aria-controls="dayOverview"
-       aria-label={dayOpen?'Back to chat':'Show today’s plan'} onClick={()=>setDayOpen(!dayOpen)}>
+       aria-label={tr(dayOpen?'Back to chat':'Show today’s plan')} onClick={()=>setDayOpen(!dayOpen)}>
        <LayoutDashboard/><span>{pl?(dayOpen?'Czat':'Dziś'):dayOpen?'Chat':'Today'}</span><ChevronUp className="direction"/>
       </button>
       <div className="presets">{presets.filter(([,Icon])=>Icon!==Wallet||layout.sections.includes('Finance')).map(([label,Icon])=>
        <button type="button" key={label} title={label} disabled={busy} onClick={()=>run(label,true)}><Icon/><span>{label}</span></button>
       )}</div>
       <div className="voiceSend">
-      <button className="icon" aria-label="Dictate message" title="Dictate message" type="button"
+      <button className="icon" aria-label={tr("Dictate message")} title={tr("Dictate message")} type="button"
        onClick={()=>{setDayOpen(false);mic()}}>{listening?<AudioLines/>:<Mic/>}</button>
-      <button type="submit" className="send" disabled={busy||!prompt.trim()} aria-label="Send message"><ArrowUp/></button>
+      <button type="submit" className="send" disabled={busy||!prompt.trim()} aria-label={tr("Send message")}><ArrowUp/></button>
       </div>
      </div>
      </form>
     </div>
    </div>
-   <section className="daySheet" id="dayOverview" aria-label="Today’s plan" inert={!dayOpen} aria-hidden={!dayOpen}>
+   <section className="daySheet" id="dayOverview" aria-label={tr("Today’s plan")} inert={!dayOpen} aria-hidden={!dayOpen}>
     <div className="dayHeading"><h1>{pl?'Dzisiaj':'Today'}</h1><span>{date}</span></div>
     {children}
    </section>

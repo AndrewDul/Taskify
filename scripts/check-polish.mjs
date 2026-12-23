@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto'
 
 export async function checkPolish(browser,url,errors){
  const ctx=await browser.newContext({serviceWorkers:'block',locale:'pl-PL',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ await ctx.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
  const page=await ctx.newPage()
  page.setDefaultTimeout(9000)
  page.on('pageerror',e=>errors.push(e.message))

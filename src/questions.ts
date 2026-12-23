@@ -1,5 +1,6 @@
+import {tr} from './i18n'
 // Use the browser's modal focus handling, even when a question opens over the editor.
-function ask(message:string,action:string,initial?:string,cancelLabel='Cancel'):Promise<string|null>{
+function ask(message:string,action:string,initial?:string,cancelLabel=tr('Cancel')):Promise<string|null>{
  const dialog=document.createElement('dialog')
  if(typeof dialog.showModal!=='function'){
   if(initial!==undefined)return Promise.resolve(prompt(message,initial))
@@ -53,9 +54,9 @@ function ask(message:string,action:string,initial?:string,cancelLabel='Cancel'):
   input?.select()
  })
 }
-export async function confirmAction(message:string,action:string,cancelLabel='Cancel'){
+export async function confirmAction(message:string,action:string,cancelLabel=tr('Cancel')){
  return (await ask(message,action,undefined,cancelLabel))!==null
 }
-export function askText(message:string,initial='',action='Save'){
+export function askText(message:string,initial='',action=tr('Save')){
  return ask(message,action,initial)
 }

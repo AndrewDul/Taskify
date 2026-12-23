@@ -1,3 +1,4 @@
+import {tr} from './i18n'
 import {deviceAlerts} from '../shared/reminders'
 import {confirmAction} from './questions'
 import {calendarItems,eventData,ics,nextAlerts,type Item,type Plan} from '../shared/planner'
@@ -31,10 +32,10 @@ export async function api(route:string,body?:unknown){
  const value=await r.json()
  if(value.code==='SESSION_CHANGED'||r.status===401&&session!=='guest'){
   window.dispatchEvent(new Event('taskify-session-changed'))
-  throw Error('Your session has changed. Reload Taskify.')
+  throw Error(tr('Your session has changed. Reload Taskify.'))
  }
  if(value.code==='STALE_PLAN')throw new PlanConflict()
- if(!r.ok)throw Error(value.error||'Try again later.')
+ if(!r.ok)throw Error(tr(value.error||'Try again later.'))
  return value
 }
 export async function recallSimilar(query:string):Promise<string[]>{
@@ -63,20 +64,20 @@ export async function install(){
  await installEvent.prompt();await installEvent.userChoice;installEvent=null;return true
 }
 export async function enablePush(pub:string,test:boolean,p:Plan){
- if(native){sendDevice('enable',deviceAlerts(p));return 'Follow the permission prompt on your phone.'}
- if(standalone)throw Error('Open the Windows launcher to enable notifications.')
- if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Install Taskify on your Home Screen, then open it to enable alerts.')
- if(await Notification.requestPermission()!=='granted')throw Error('Permission not granted. Reminders stay in Taskify.')
- const reg=await Promise.race([navigator.serviceWorker.ready,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error('Service worker unavailable. Reopen Taskify.')),7000))])
+ if(native){sendDevice('enable',deviceAlerts(p));return tr('Follow the permission prompt on your phone.')}
+ if(standalone)throw Error(tr('Open the Windows launcher to enable notifications.'))
+ if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error(tr('Install Taskify on your Home Screen, then open it to enable alerts.'))
+ if(await Notification.requestPermission()!=='granted')throw Error(tr('Permission not granted. Reminders stay in Taskify.'))
+ const reg=await Promise.race([navigator.serviceWorker.ready,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error(tr('Service worker unavailable. Reopen Taskify.'))),7000))])
  if(!pub||!('PushManager' in window)){
   localStorage.foreground='yes'
-  await reg.showNotification('Taskify',{body:'Foreground alerts are on. Keep this page open.',icon:'/icon192.png'})
-  return 'While open only. Sign in for background push.'
+  await reg.showNotification('Taskify',{body:tr('Foreground alerts are on. Keep this page open.'),icon:'/icon192.png'})
+  return tr('While open only. Sign in for background push.')
  }
  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pub})
  await api('push',{endpoint:sub.endpoint,due:nextAlerts(p)[0]?.at,test})
  localStorage.pushOn=session
- return 'Push subscription saved. Keep the local server running.'
+ return tr('Push subscription saved. Keep the local server running.')
 }
 export async function disablePush(signed:boolean){
  if(native){sendDevice('disable');return}
@@ -92,13 +93,13 @@ export async function refresh(p:Plan,signed:boolean){
 }
 export async function prepareBrowserAI(){
  const model=window.LanguageModel
- if(!model||await model.availability()==='unavailable')throw Error('Device AI unavailable. Use the local model on Windows.')
- if(!await confirmAction('Set up the browser model for English? This can download several GB.','Set up model'))return
+ if(!model||await model.availability()==='unavailable')throw Error(tr('Device AI unavailable. Use the local model on Windows.'))
+ if(!await confirmAction(tr('Set up the browser model for English? This can download several GB.'),tr('Set up model')))return
  const session=await model.create()
  session.destroy()
  localStorage.builtinAI='yes'
  window.dispatchEvent(new Event('modelchange'))
- return 'Device AI is ready.'
+ return tr('Device AI is ready.')
 }
 export async function localAI(p:Plan,prompt:string,history:string[]){
  const model=window.LanguageModel

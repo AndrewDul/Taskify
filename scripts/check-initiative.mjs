@@ -3,6 +3,7 @@ import {blank,empty} from '../shared/planner.ts'
 
 export async function checkInitiative(browser,url,errors){
  const ctx=await browser.newContext({serviceWorkers:'block',locale:'pl-PL',viewport:{width:360,height:640},isMobile:true,hasTouch:true})
+ await ctx.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
  const page=await ctx.newPage()
  page.on('pageerror',e=>errors.push(e.message))
  page.setDefaultTimeout(7500)

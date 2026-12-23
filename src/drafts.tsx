@@ -1,3 +1,4 @@
+import {tr,groupLabel} from './i18n'
 import React,{useState} from 'react'
 import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
 import {windowFor,minutes,dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
@@ -43,21 +44,21 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
  return <div className="drafts">
   {items.map(i=>{
    const timed=scheduled(i)
-   const end=timed&&i.time&&i.duration>1?finishAt(i.date,i.time,i.duration):null
+   const end=timed&&(i.time||i.kind!=='Event'||i.duration!==30)&&i.duration>1?finishAt(i.date,i.time,i.duration):null
    const when=new Date(i.date+'T12:00').toLocaleDateString(lang.code,{weekday:'short',day:'numeric',month:'short',year:'numeric'})
    const patch=(a:Partial<Item>)=>set(old=>old&&({...old,...a}))
    return <div className="draftCard" key={i.id}>
     <div className="line"><b className="grow" dir="auto">{i.title}</b>
-     <button className="icon" disabled={busy||!!draft} aria-label={'Edit '+i.title} title={t('Edytuj','Edit')} onClick={()=>edit(i)}><Pencil/></button>
-     {timed&&i.repeat==='Once'&&!i.private&&['Task','Study','Event'].includes(i.kind)&&<button className="icon" disabled={!!draft||busy} title={t('Inny termin','Find another time')} aria-label={'Reschedule '+i.title} onClick={()=>move(i)}><RefreshCw/></button>}
+     <button className="icon" disabled={busy||!!draft} aria-label={tr('Edit ')+i.title} title={t('Edytuj','Edit')} onClick={()=>edit(i)}><Pencil/></button>
+     {timed&&i.repeat==='Once'&&!i.private&&['Task','Study','Event'].includes(i.kind)&&<button className="icon" disabled={!!draft||busy} title={t('Inny termin','Find another time')} aria-label={tr('Reschedule ')+i.title} onClick={()=>move(i)}><RefreshCw/></button>}
     </div>
-    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}{end&&'–'+end.time+(end.date!==i.date?t(' (+1 dzień)',' (+1 day)'):'')}</>}{timed&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
-    <small>{[i.bill?t('Rachunek','Bill'):i.kind,i.group,timed?i.priority:'',i.repeat!=='Once'?i.repeat:'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
+    <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}{end&&'–'+end.time+(end.date!==i.date?t(' (+1 dzień)',' (+1 day)'):'')}</>}{timed&&(i.time||i.kind!=='Event'||i.duration!==30)&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
+    <small>{[i.bill?t('Rachunek','Bill'):tr(i.kind),groupLabel(i.group),timed?tr(i.priority):'',i.repeat!=='Once'?tr(i.repeat):'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
     {i.kind==='Medication'&&i.notes&&<small>{t('Przedział','Window')} · {i.notes}</small>}
     {draft?.id===i.id&&<div className="fields draftFields">
      <label className="wide">{t('Tytuł','Title')}<input value={draft.title} maxLength={160} onChange={e=>patch({title:e.target.value})}/></label>
      <label>{t('Data','Date')}<input type="date" value={draft.date} onChange={e=>patch({date:e.target.value})}/></label>
-     {timed&&<label>{t('Priorytet','Priority')}<select value={draft.priority} onChange={e=>patch({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v}>{v}</option>)}</select></label>}
+     {timed&&<label>{t('Priorytet','Priority')}<select value={draft.priority} onChange={e=>patch({priority:e.target.value as Item['priority']})}>{['High','Medium','Low'].map(v=><option key={v} value={v}>{tr(v)}</option>)}</select></label>}
      {(i.bill||i.kind==='Alarm'||i.kind==='Medication')?<label>{t('Godzina','Time')}<input type="time" value={draft.time} onChange={e=>patch({time:e.target.value})}/></label>
       :timed&&<DurationPicker pl={pl} initial={draft.duration} date={draft.date} time={draft.time} required={draft.remind}
         onTime={time=>patch({time})} onChange={duration=>patch({duration})}/>}

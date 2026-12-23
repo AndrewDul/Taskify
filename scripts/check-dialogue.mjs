@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {blank,dateKey,empty,shift} from '../shared/planner.ts'
 export async function checkDialogue(browser,url,errors){
  const ctx=await browser.newContext({serviceWorkers:'block',locale:'pl-PL'})
+ await ctx.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
  const page=await ctx.newPage()
  page.setDefaultTimeout(6500)
  const requests=[]

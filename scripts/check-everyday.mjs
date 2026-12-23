@@ -3,6 +3,7 @@ import {blank,empty} from '../shared/planner.ts'
 
 export async function checkEveryday(browser,url,errors){
  const ctx=await browser.newContext({serviceWorkers:'block',locale:'pl-PL',isMobile:true,hasTouch:true,viewport:{width:360,height:640}})
+ await ctx.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
  ctx.on('page',page=>page.on('pageerror',err=>errors.push(err.message)))
  ctx.setDefaultTimeout(7500)
  const page=await ctx.newPage()

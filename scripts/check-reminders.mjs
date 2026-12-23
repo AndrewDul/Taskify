@@ -18,7 +18,7 @@ export async function checkReminders(browser,url,errors){
   },{platform,plan:empty()})
   const field=name=>page.getByLabel(name,{exact:true})
   const click=name=>page.getByRole('button',{name,exact:true}).click()
-  const ask=async s=>{await field('Ask Tasky').fill(s);await click('Send message')}
+  const ask=async s=>{await field('Zapytaj Tasky’ego').fill(s);await click('Wyślij wiadomość')}
   const plan=()=>page.evaluate(()=>JSON.parse(localStorage.guest))
   await page.goto(url)
   const start='Słuchaj muszę brać tabletki rano i wieczorem pomożesz mi pamiętać'
@@ -56,7 +56,7 @@ export async function checkReminders(browser,url,errors){
    assert.doesNotMatch(JSON.stringify(sent),/etykieta/)
   }
   await page.reload()
-  await click('Reminders')
+  await click('Przypomnienia')
   await page.locator('.shade').getByText(/Moja etykieta/).first().waitFor()
   assert.deepEqual(requests,[])
   console.log('Private reminders, consent and masked delivery passed on '+platform+(platform==='browser'?'':' bridge mock'))

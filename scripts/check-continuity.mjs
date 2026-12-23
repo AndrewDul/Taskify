@@ -3,6 +3,7 @@ import {blank,empty} from '../shared/planner.ts'
 
 export async function checkContinuity(browser,url,errors){
  const ctx=await browser.newContext({locale:'pl-PL',viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'})
+ await ctx.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
  const page=await ctx.newPage()
  page.setDefaultTimeout(12000)
  page.on('pageerror',e=>errors.push(e.message))

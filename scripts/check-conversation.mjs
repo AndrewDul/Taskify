@@ -4,6 +4,7 @@ import {writeNote} from '../shared/memory.ts'
 
 export async function checkConversation(browser,url,errors){
  const ctx=await browser.newContext({serviceWorkers:'block',locale:'pl-PL',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ await ctx.addInitScript(()=>{if(location.protocol==='http:')localStorage.taskifyUI='en'})
  const page=await ctx.newPage()
  page.setDefaultTimeout(7000)
  const requests=[]

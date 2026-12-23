@@ -1,8 +1,9 @@
+import {tr} from './i18n.ts'
 import {empty,id,planSchema,sample,type Plan} from '../shared/planner.ts'
 import {entryIssue} from '../shared/schedule.ts'
 
 export class PlanConflict extends Error {
- constructor(){super('Another tab saved this plan. Your changes have not been saved.')}
+ constructor(){super(tr('Another tab saved this plan. Your changes have not been saved.'))}
 }
 
 type Store=Pick<Storage,'getItem'|'setItem'>
@@ -22,7 +23,7 @@ export function readGuest(store:Store):Guest{
 // support IndexedDB. A read/write transaction on one store queues the writers.
 async function exclusive(write:()=>void){
  if(navigator.locks)return navigator.locks.request('taskify-guest',write)
- if(typeof indexedDB==='undefined')throw Error('Safe storage is unavailable in this browser.')
+ if(typeof indexedDB==='undefined')throw Error(tr('Safe storage is unavailable in this browser.'))
  return new Promise<void>((resolve,reject)=>{
   const open=indexedDB.open('taskify-write-lock',1)
   open.onupgradeneeded=()=>open.result.createObjectStore('lock')
@@ -55,7 +56,7 @@ export async function restoreGuest(store:Store,damaged:string,file:string,lock:E
  const plan=planSchema.parse(JSON.parse(file))
  const ids=new Set(plan.items.map(i=>i.id))
  const missing=(key:string)=>!ids.has(key)
- const broken='The backup refers to entries that are missing.'
+ const broken=tr('The backup refers to entries that are missing.')
  if(plan.lastTasks?.some(missing)||plan.projects?.some(p=>p.steps.some(missing)))throw Error(broken)
  for(const item of plan.items){
   const issue=entryIssue(item)
