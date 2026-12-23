@@ -9,7 +9,7 @@ const verbs:Record<string,string>={
  dodasz:'Dodaj',wrzuc:'Dodaj',wrzucisz:'Dodaj',wpiszesz:'Dodaj',zaplanujesz:'Zaplanuj',
  przypomnisz:'Przypomnij',pokazesz:'Pokaż',zapamietasz:'Zapamiętaj',przelozysz:'Przełóż'
 }
-const hours=['zerowej','pierwszej','drugiej','trzeciej','czwartej','piatej','szostej','siodmej','osmej','dziewiatej','dziesiatej','jedenastej','dwunastej','trzynastej','czternastej','pietnastej','szesnastej','siedemnastej','osiemnastej','dziewietnastej','dwudziestej','dwudziestej pierwszej','dwudziestej drugiej','dwudziestej trzeciej']
+export const hours=['zerowej','pierwszej','drugiej','trzeciej','czwartej','piatej','szostej','siodmej','osmej','dziewiatej','dziesiatej','jedenastej','dwunastej','trzynastej','czternastej','pietnastej','szesnastej','siedemnastej','osiemnastej','dziewietnastej','dwudziestej','dwudziestej pierwszej','dwudziestej drugiej','dwudziestej trzeciej']
 const hourPattern=new RegExp('\\b(o|od|do|na|miedzy|a) (?:godzinie |godziny )?('+hours.slice().reverse().join('|')+')(?: (rano|po poludniu|wieczorem))?(?=\\s|$|[?.,!])','g')
 export function spokenHours(text:string){
  let result='',pos=0

@@ -21,7 +21,7 @@ const machine=setup({
    entry:'remember',
    always:[
     {guard:({context})=>!!context.draft?.turn.change,target:'review'},
-    {guard:({context})=>!!(context.draft?.turn.agenda||context.draft?.turn.list||context.draft?.turn.pending),target:'clarify'},
+    {guard:({context})=>!!(context.draft?.turn.story||context.draft?.turn.agenda||context.draft?.turn.list||context.draft?.turn.pending),target:'clarify'},
     {target:'idle',actions:'forget'}
    ]
   },

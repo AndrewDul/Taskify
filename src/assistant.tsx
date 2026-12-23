@@ -32,6 +32,7 @@ import {Drafts} from './drafts'
 import {Teddy} from './mascot'
 import {abandon,previewRequest,noDeadline,switchSubject} from '../shared/repair'
 import {glossary,projectContext,catchUp} from '../shared/continuity'
+import {lines as dayLines} from '../shared/day-actions.ts'
 import {bundle} from '../shared/intent-bundle.ts'
 import {needsInterpretation,interpretPlan} from '../shared/interpret.ts'
 import {createPlanningSession} from '../shared/planning-session'
@@ -303,7 +304,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
     proposal.memory?(localLabel(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.','I’ll use this when planning.')):
     proposal.items?.some(i=>i.kind==='Alarm')?(localLabel(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.','Saved in Taskify. Use your phone clock for a reliable alarm.')):
     (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
-   offer(undefined);question('');add(saved,false,true,'saved');count({reply:true})
+   offer(undefined);question('');add(proposal.removeDay?(polish?'Usunięto wybrane wpisy.':'Selected entries removed.'):saved+(proposal.items&&proposal.items.length>1?'\n'+dayLines(proposal.items,polish,true):''),false,true,'saved');count({reply:true})
    const advice=reminderHelp(proposal.items?.filter(i=>!p.items.some(old=>old.id===i.id&&old.remind&&old.time===i.time&&old.date===i.date&&old.repeat===i.repeat))||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled(),emailStatus)
    if(advice)add(advice,false,true)
   }
@@ -329,6 +330,11 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    add(localLabel(polish||/^(?:odpusc|anuluj|nie|bez|daruj)/.test(intent)?'Odkładam szkic. Niczego nie zapisałem.':'Draft discarded. Nothing was saved.','Draft discarded. Nothing was saved.'),false,true)
    return
   }
+  if(proposal?.removeDay&&!shortcut){
+   set('');add(input,true,true)
+   if(/^(?:anuluj|nie|cancel|no|stop)$/.test(intent)){dismiss();add(polish?'Nic nie usunąłem.':'Nothing removed.',false,true);return}
+   add(polish?'Sprawdź listę i kliknij „Usuń” lub „Anuluj”.':'Check the list and click Remove or Cancel.',false,true);return
+  }
   const preview=previewRequest(intent)&&!/^((otworz|pokaz) (mi )?(kalendarz|plan)|open (my )?(calendar|planner))$/.test(intent)
   const navigate=!shortcut&&!preview&&pendingTurn?guide(input,p):undefined
   if(navigate&&!navigate.ask&&['page','group','theme','panel'].includes(navigate.action.mode)){
@@ -351,7 +357,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
    dismiss();localTurns.current=[];previousNote.current=undefined;calendar.current=undefined;entity.current=undefined;recallThread.current=undefined
    setRestart(input);return
   }
-  if(input.length>900&&pendingTurn&&!planning.current?.pending&&!planning.current?.agenda){
+  if(input.length>900&&pendingTurn&&!current?.story&&!planning.current?.pending&&!planning.current?.agenda){
    notify(localLabel(lang.code==='pl-PL'?'Zakończ szkic lub go anuluj, aby wysłać nowy długi plan.':'Finish or cancel the draft before sending a new long plan.','Finish or cancel the draft before sending a new long plan.'))
    return
   }
@@ -416,7 +422,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   if(!missing&&!dialog&&!follow&&!pick&&!routine&&!reviewState&&!editing&&!shortcut&&!confirm&&!cancel&&(!proposal||unfinished)){
    const combined=!pendingTurn&&!support?bundle(input,p):undefined
    if(combined?.view)control(combined.view)
-   let result:ReturnType<typeof planningTurn>=combined?.reply??planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list)
+   let result:ReturnType<typeof planningTurn>=combined?.reply??planningTurn(input,p,new Date(),pulse,nextTopic?undefined:pendingPlan,nextTopic?undefined:agenda,nextTopic?undefined:list,nextTopic?undefined:current?.story)
    // Explicitly enabled models may interpret an unrecognised plan before
    // a single-topic handler guesses a purchase, reminder or ordinary chat.
    const route=local?'local':signed&&cloud&&cloudEnabled()&&input.length<=2400?'ask':undefined
@@ -743,7 +749,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
   setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
  }
- const openDraft=!!(untitled||planning.current?.list||planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
+ const openDraft=!!(untitled||planning.current?.story||planning.current?.list||planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
  const checkIn=survey?<CheckIn lang={lang} signed={signed} busy={busy} apply={submitCheck} skip={()=>void submitCheck()}/>:
   step&&pulse?<NextStep p={p} pulse={pulse} focus={focus} pl={pl} reset={forget}/>:null
@@ -789,7 +795,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
       {checkIn}
       {alarms.length>0&&p.items.filter(i=>alarms.includes(i.id)).map(i=><PhoneAlarm key={i.id+i.date+i.time+i.repeat} item={i} pl={polish}/>)}
       {busy&&<div className="taskyMessage pending"><ReplyOrb phase="thinking"/>{pl?(proposal?'Zapisuję plan…':'Sprawdzam plan…'):proposal?'Saving your plan…':'Checking your plan…'}</div>}
-      {(untitled||follow||planning.current?.list||planning.current?.pending||planning.current?.agenda)&&!proposal&&!busy&&<button className="link" onClick={()=>run(polish?'Odpuść szkic':'Discard draft')}>{tr('Discard draft')}</button>}
+      {(untitled||follow||planning.current?.story||planning.current?.list||planning.current?.pending||planning.current?.agenda)&&!proposal&&!busy&&<button className="link" onClick={()=>run(polish?'Odpuść szkic':'Discard draft')}>{tr('Discard draft')}</button>}
       {missing&&<button className="link" onClick={()=>run(missing.pl?'Anuluj':'Cancel')}>{missing.pl?'Anuluj':'Cancel'}</button>}
       {pick&&<button className="link" onClick={()=>run(pick.request.pl?'Anuluj':'Cancel')}>{pick.request.pl?'Anuluj':'Cancel'}</button>}
       {routine&&<button className="link" onClick={()=>run(routine.pl?'Anuluj':'Cancel')}>{routine.pl?'Anuluj':'Cancel'}</button>}
@@ -801,6 +807,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
       {proposal&&<div className="preview">
        <b>{(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Pamięć Tasky':'Tasky memory','Tasky memory')):localLabel(polish?'Sprawdź propozycję':international?primary(lang.save)+'?':'Review changes','Review changes')}</b>
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
+       {proposal.removeDay&&p.items.filter(i=>proposal.removeDay!.ids.includes(i.id)).map(i=><p key={i.id}>{dayLines([i],polish,true)}</p>)}
        {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{localLabel(polish?'Usuń':'Remove','Remove')} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
        {proposal.facts?.map(note=><React.Fragment key={note}>
         {replacedNotes(p,note).map(old=><p key={old}>{localLabel(polish?'Zastąp':'Replace','Replace')} · {old}</p>)}
@@ -817,7 +824,7 @@ export function Assistant({compact,reveal,interrupted,revision,emailStatus,editI
         <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items,memory:proposal.memory&&items.some((i,k)=>i.duration!==proposal.items![k].duration||i.title!==proposal.items![k].title)?undefined:proposal.memory})} lang={lang} busy={busy} onEditing={setEditing}/>}
        <div className="line">
-        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Zapamiętaj':'Remember','Remember')):lang.code==='en-GB'?tr('Save plan'):localLabel(primary(lang.save),'Save')}</button>
+        <button className="white" disabled={busy||editing} onClick={apply}><Check/> {proposal.removeDay?(polish?'Usuń':'Remove'):(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Zapamiętaj':'Remember','Remember')):lang.code==='en-GB'?tr('Save plan'):localLabel(primary(lang.save),'Save')}</button>
         <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{localLabel(primary(lang.cancel),'Cancel')}</button>
        </div>
       </div>}

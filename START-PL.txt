@@ -17,6 +17,16 @@ tytuł, kiedy Tasky zapyta. Po zatwierdzeniu zobaczysz dzień z nowym wpisem.
 Kliknij misia, aby zwinąć lub rozwinąć rozmowę. Przewijaj tekst nad nim,
 żeby wrócić do wcześniejszych odpowiedzi. „Otwórz czat” przywraca pełny widok.
 
+Możesz zacząć od „Zorganizuj mi czwartek”, a potem podać czynności po kolei,
+np. „od 9 do 11 warsztaty, potem lunch, potem trening”. Jeśli Tasky zapyta
+o godzinę, podaj ją w formacie 24-godzinnym. Sprawdź szacowane czasy
+w szkicu. Prywatne przypomnienie ustaw osobno z dokładną godziną.
+
+„Wróć do czatu” lub „zamknij kalendarz” przywraca pełną rozmowę.
+„Jak wygląda mój czwartek?” pokazuje otwarte wpisy na ten dzień.
+Przy usuwaniu zadań z całego dnia sprawdź datę i listę. Dopiero przycisk
+Usuń zatwierdza zmianę. Serie, alarmy, wpisy prywatne i ukończone zostają.
+
 Jeżeli czekasz z decyzją, napisz „pokaż szkic”. „Odpuść szkic” anuluje
 bieżącą propozycję. Spróbuj też „przeplanuj zaległe zadania od jutra
 na 3 dni 9–17”. Sprawdź daty i zatwierdź, jeśli plan Ci odpowiada.

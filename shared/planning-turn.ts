@@ -1,3 +1,5 @@
+import {dayStory,type Story} from './day-story.ts'
+import {dayAction} from './day-actions.ts'
 import {catchUp} from './continuity.ts'
 import {previewRequest,noDeadline} from './repair.ts'
 import {dayList,type DayList} from './day-list.ts'
@@ -12,7 +14,7 @@ import type {Reply} from './tasky.ts'
 export const chatLimit=16000
 type Work={date:string,description:string,study:boolean}
 type Request={overrides?:Record<string,{start:number,end:number}>,pl:boolean,work:Work[],project:string,exam:string[],subject:string,start:number,end:number,block:number,rest:number}
-type Turn=Reply&{pl:boolean,list?:DayList,pending?:Request,agenda?:Agenda}
+type Turn=Reply&{pl:boolean,story?:Story,list?:DayList,pending?:Request,agenda?:Agenda}
 import {marker,hours,pause,exam,study,trim,workDate,normalise,windowMinutes,rhythm} from './calendar-words.ts'
 function deadlines(text:string,today:string){
  text=text.replace(/\b(january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})(?:st|nd|rd|th)?(?:,)?\b/g,'$2 $1')
@@ -174,7 +176,7 @@ function schedule(req:Request,p:Plan,now:Date,pulse?:Pulse,adapt=true):Turn{
 }
 
 // A clarification lives only in the open conversation. Always rerun the calendar check.
-export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previous?:Request,agenda?:Agenda,list?:DayList):Turn|undefined{
+export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previous?:Request,agenda?:Agenda,list?:DayList,story?:Story):Turn|undefined{
  const today=dateKey(now)
  const input=raw.normalize('NFC').trim().replace(/\s+/g,' ')
  const s=clean(input)
@@ -184,9 +186,14 @@ export function planningTurn(raw:string,p:Plan,now=new Date(),pulse?:Pulse,previ
  }
  if(input.length>chatLimit)return
  // Never interpret a blocked interval as availability, even during a correction.
- if((list||previous||agenda||/\b(?:plan\w*|zaplanu\w*|rozplanu\w*|schedule|pomoz|help)\b/.test(s))&&hours.test(s)&&/\b(?:nie moge|nie mam czasu|nie jestem (?:woln[ay]|dostepn[ay])|(?:jestem |mam )?zajet[aye]|z wyjatkiem|oprocz|unavailable|busy|not free|not available|can['’]?t|cannot|except)\b/.test(s)){
+ if((list||previous||agenda||story||/\b(?:plan\w*|zaplanu\w*|rozplanu\w*|zorganizuj|rozpisz|uloz|ogarnij|schedule|pomoz|help)\b/.test(s))&&hours.test(s)&&/\b(?:nie moge|nie mam czasu|nie jestem (?:woln[ay]|dostepn[ay])|(?:jestem |mam )?zajet[aye]|z wyjatkiem|oprocz|unavailable|busy|not free|not available|can['’]?t|cannot|except)\b/.test(s)){
   const pl=agenda?.pl??previous?.pl??/\b(?:nie|zajet[aye]|oprocz|wyjatkiem|jutro|pojutrze)\b/.test(s)
-  return {pl,agenda,list,pending:previous,text:pl?'Widzę też zajęte godziny. Podaj proszę tylko wolne przedziały przy każdym dniu.':'I see some blocked hours. Please list only the free times for each day.'}
+  return {pl,agenda,list,story,pending:previous,text:pl?'Widzę też zajęte godziny. Podaj proszę tylko wolne przedziały przy każdym dniu.':'I see some blocked hours. Please list only the free times for each day.'}
+ }
+ if(!previous&&!list&&!agenda){
+  const direct=dayAction(input,p,now)??dayStory(input,p,now,story)
+  if(direct)return direct
+  if(story)return
  }
  if(previous&&previewRequest(s)){
   const result=schedule(previous,p,now,pulse)

@@ -4,6 +4,10 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Following the whole day in chat
+
+Tasky can keep a sequence of activities together while asking about an ambiguous hour or a change of day in Polish. The saved reply lists the entries. Users can ask about missing activities, return to chat from a workspace view and review a day's tasks before removing them.
+
 ### Reviewing a plan across several turns
 
 - Correct one list entry, swap two tasks or change one day's availability while answering a deadline question.

@@ -30,6 +30,13 @@ export function guide(raw:string,p:Plan):Guide|undefined{
  const result=(mode:Action['mode'],target:string,path:string,done=''):Guide=>({
   pl,ask,action:{mode,target},text:ask?path+(pl?'. Mogę to zrobić teraz. Chcesz?':'. Shall I do that for you?'):done||(pl?'Otwieram ':'Opening ')+path+'.'
  })
+ const back=/^(?:wroc(?: do (?:czatu|rozmowy|tasky))?|powrot do czatu|back to (?:the )?chat|go back to (?:the )?chat|return to (?:the )?chat)$/.test(s)
+ const close=s.match(/^(\w+) (?:mi |the )?(.+)$/)
+ if(back||close&&['zamknij','wylacz','schowaj','close','hide'].some(v=>v===close[1]||v[0]===close[1][0]&&near(close[1],v))&&
+  (['calendar','kalendarz','study','nauke','nauka','tasks','zadania','finanse','finance','goals','cele','shopping','zakupy','routines','rutyny','insights','statystyki','today','dzis'].some(n=>n===close[2]||near(close[2],n))||!!findArea(layoutOf(p),close[2]))){
+  const polish=/^(?:wr|pow|za|wy|sch)/.test(s)
+  return {pl:polish,ask:false,action:{mode:'page',target:'Tasky'},text:polish?'Wracam do rozmowy.':'Back to our chat.'}
+ }
  if(/\b(?:e-?maile?m?|mailowo|e-?mails?)\b/.test(s)&&(ask||/^(wlacz|wylacz|enable|disable|turn on|turn off)/.test(s))){
   const enable=!/wylacz|turn off|disable/.test(s)
   return result('mail',enable?'enable':'disable','Settings → Device & reminders → Email reminders',pl?'Sprawdź ustawienia i potwierdź zmianę.':'Check the settings and confirm the change.')

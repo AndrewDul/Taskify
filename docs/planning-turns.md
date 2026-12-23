@@ -6,6 +6,18 @@ The browser accepts up to 16,000 characters. Oversized messages stay in the inpu
 
 The parser in `shared/planning-turn.ts` uses day boundaries, task descriptions, time windows, breaks and assessment dates. It corrects common editing mistakes in control words and keeps names from the original text. It uses ideas from [split parsing for multi-intent detection](https://aclanthology.org/2023.acl-industry.64/) and [incremental dialogue state tracking](https://aclanthology.org/2021.tacl-1.34/). Taskify implements these ideas with local rules. Neither research model is bundled.
 
+## Planning a single day in conversation
+
+A Polish request that names a day without activities opens a question. An ordered description can mix appointments, activities without a time and a finish such as “do dziewiątej”. The browser keeps these points together while the user clarifies an hour or changes the day. It checks existing calendar entries again when it builds the preview. The user can edit estimates in the preview. A range ending after midnight shows “(+1)”.
+
+When a statement about taking medication accompanies ordinary activities, the planner can set the private clause aside and flag the omission. It never turns that clause into a guessed alert. Set the reminder separately with an exact time. If the planner cannot separate the activities safely, it can ask the user to rephrase them. These are local language rules. They do not guarantee coverage of arbitrary prose.
+
+After saving multiple entries Tasky lists their dates, times and titles, masking private names. Asking about a day reads the calendar again. If the user reports missing activities, Tasky asks for the day before comparing titles and offering additions. Spelling variants can still need manual review.
+
+Closing a workspace view by chat returns to the full conversation. A request to remove a day's tasks shows the eligible entries on a dated list. Only the Remove button approves it. A typed “yes” leaves the data unchanged. The operation covers open, one-off tasks, study and events starting that day. Alarms, private entries, completed tasks and repeating series stay in place. The app checks the selection again and clears links to removed items.
+
+Run `node --test test/day-story.test.mjs` for the local rules. The mobile check in `scripts/check-day-story.mjs` runs in the browser suite with synthetic data, a fixed clock and model requests blocked.
+
 ## Interpretation and review
 
 The model quotes tasks, study subjects, availability, durations and deadlines using a strict Zod schema. The extraction request contains no account plan, memory or chat history. The browser resolves relative dates using its own clock, checks the quoted names and numbers against the input, then runs the same agenda builder and conflict checks as other drafts. The model cannot approve a change. This structure catches many invented values but cannot prove that a natural-language request has been fully understood.
