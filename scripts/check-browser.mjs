@@ -27,7 +27,12 @@ import {checkPolish} from './check-polish.mjs'
 import {checkIntelligence} from './check-intelligence.mjs'
 import {checkCoach} from './check-coach.mjs'
 import {checkTaskyPlay} from './check-tasky-play.mjs'
+import {checkChatActions} from './check-chat-actions.mjs'
+import {checkChatSafety} from './check-chat-safety.mjs'
+import {checkChatOperations} from './check-chat-operations.mjs'
+import {checkChatScenarios} from './check-chat-scenarios.mjs'
 import {checkPersonal} from './check-personal.mjs'
+import {checkConfirmations} from './check-confirmations.mjs'
 
 const folder=mkdtempSync(join(tmpdir(),'taskify-browser-'))
 Object.assign(process.env,{TASKIFY_TEST:'yes',TASKIFY_DATA:folder,CF_FREE_ONLY:'no'})
@@ -126,7 +131,7 @@ try{
  assert.match(await say('Zmień czas trwania na 90 minut'),/1 godz\. 30 min/)
  assert.match(await say('Jednak od 19:00 do 20:30'),/19:00–20:30/)
  await button(chat,'Zapisz').click()
- await chat.getByText('Plan zapisany w Taskify.',{exact:true}).waitFor()
+ await chat.getByText(/^Plan zapisany w Taskify\./).waitFor()
  await chat.reload()
  await button(chat,'Study').click()
  await button(chat,'Complete Nauka ROS').waitFor()
@@ -207,6 +212,12 @@ try{
  await checkAccountChat(browser,url,errors)
  await checkCloudRouting(browser,url,errors)
  await checkCloudRouting(browser,url,errors,true)
+ await checkChatActions(browser,url,errors)
+ await checkConfirmations(browser,url,errors)
+ await checkChatActions(browser,url,errors,true)
+ await checkChatSafety(browser,url,errors)
+ await checkChatOperations(browser,url,errors)
+ await checkChatScenarios(browser,url,errors)
  await checkTaskyPlay(browser,url,errors)
  assert.deepEqual(errors,[])
 }finally{

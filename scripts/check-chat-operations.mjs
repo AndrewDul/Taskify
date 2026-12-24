@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import {blank,dateKey,empty,shift} from '../shared/planner.ts'
+import {openChat} from './chat-harness.mjs'
+
+const now=new Date('2030-02-04T09:00:00'),day=dateKey(now),next=shift(day,1)
+// Use the whole planner by chat, then read the saved plan after a reload.
+export async function checkChatOperations(browser,url,errors){
+ const p=empty()
+ p.items.push({...blank('Expense','2030-01-12'),title:'January coffee',value:350})
+ const chat=await openChat(browser,url,errors,{plan:p,now})
+ const {page,board,last,say,save,read}=chat
+ const root=(a,b)=>page.evaluate(([a,b])=>document.documentElement[a]||document.documentElement.classList.contains(b),[a,b])
+ try{
+  await say('interfejs po niemiecku',['Zmieniam język.',['language','de']])
+  assert.equal(await root('lang'),'de')
+  // Notes from the app follow another interface language too.
+  await say('Bitte Milch einkaufen',['Hier.',['Shopping','Milch',day,null,null,'Home']])
+  assert.match(await last.innerText(),/Prüfe den Entwurf vor dem Speichern/)
+  await chat.box.press('Escape')
+  await say('wróć do polskiego i pokaż finanse ze stycznia',['Styczeń.',['language','pl'],['open','Finance','2030-01-01']])
+  assert.equal(await root('lang'),'pl')
+  await board.getByText('January coffee',{exact:true}).waitFor()
+  await say('dochód 1200, rezerwa 100, internet 30 od 20 lutego, kawa 2,40, cel rower 580, mleko, czytanie o 20, budzik jutro o 7, grupa Kapela i w niej próba jutro o 18, dziś spacer o 12',['Oto szkic.',['budget',1200],['reserve',100],['Bill','Internet','2030-02-20',null,null,'Home',30],['Expense','Kawa',day,null,null,null,2.4],['Goal','Rower','2030-12-31',null,null,null,580],['Shopping','Mleko',day,null,null,'Home'],['Habit','Czytanie',day,'20:00',20],['Alarm',null,next,'07:00'],['group','Kapela','Work'],['Task','Próba',next,'18:00',90,'Kapela'],['Task','Spacer',day,'12:00',30,'Health']])
+  await save()
+  await say('finanse',['Finanse.',['open','Finance',day]])
+  // 1200 - 100 reserve - 30 bill - 2.40 coffee
+  await board.locator('.numbers').filter({hasText:'£1,067.60'}).waitFor()
+  await say('ile zostanie po zakupie za 60',['Sprawdzam.',['afford',60]])
+  assert.match(await last.innerText(),/£1,067\.60[\s\S]*£1,007\.60/)
+  // Totals travel only after the model asks, and leave the history at once.
+  assert.ok(chat.inputs.every(i=>!/finance|available|£/.test(JSON.stringify({...i,request:''}))))
+  await say('ile mi zostało?',['',['read','finance']],['Zostało Ci £1,067.60 z £1,200.'])
+  assert.equal(chat.inputs.at(-2).data,undefined)
+  assert.equal(chat.inputs.at(-1).data.finance.available,1067.6)
+  assert.doesNotMatch(JSON.stringify(chat.inputs.at(-1)),/Kawa|Internet|January/)
+  await say('otwórz zakupy',['Otwieram.',['open','Shopping']])
+  assert.doesNotMatch(JSON.stringify(chat.inputs.at(-1)),/1,?067|1,?200/)
+  await say('odłóż 50 na rower, opłać internet, kup mleko, zrobione czytanie',['Oto szkic.',['deposit','Rower',50],['done','Internet','2030-02-20'],['done','Mleko'],['done','Czytanie',day]])
+  await chat.preview.getByText(/odłożone £0.00 → £50.00/).waitFor()
+  await save()
+  await say('pokaż finanse',['Finanse.',['open','Finance',day]])
+  await board.locator('.numbers').filter({hasText:'£1,017.60'}).waitFor()
+  await say('pokaż zrobione zadania',['Zrobione.',['open','Tasks','All']])
+  await board.locator('.segment button.chosen').filter({hasText:'Wszystkie'}).waitFor()
+  await say('kapela',['Grupa.',['open','Kapela']])
+  await board.getByText('Próba',{exact:true}).waitFor()
+  await say('zdrowie',['Zdrowie.',['open','Health']])
+  await board.getByText('Spacer',{exact:true}).waitFor()
+  await say('przerwy 10 minut, dojazd 25, ukryj statystyki',['Szkic.',['setting','rest',10],['setting','travel',25],['section','Insights','hide']])
+  await save()
+  await say('projekt koncert z próbą',['Szkic.',['project','Koncert','2030-03-01','Goal',['Próba']]])
+  await save()
+  await say('koncert jednak 5 marca',['Szkic.',['deadline','Koncert','2030-03-05']])
+  await save()
+  await say('zmień nazwę kapeli',['Szkic.',['rename','Kapela','Zespół']])
+  await save()
+  await say('jak się czuję',['Otwieram.',['open','CheckIn']])
+  await page.locator('.pulseForm').waitFor()
+  await say('zwiń menu',['Zwijam.',['menu','close']])
+  await page.waitForFunction(()=>document.documentElement.classList.contains('miniNav'))
+  await page.reload()
+  const saved=await read(),find=title=>saved.items.find(i=>i.title===title)
+  assert.equal(find('Rower').saved,5000)
+  assert.deepEqual(find('Rower').deposits,[{date:day,amount:5000}])
+  assert.deepEqual(['Internet','Mleko','Czytanie'].map(t=>find(t).checks.length),[1,1,1])
+  assert.equal(find('Próba').group,'Zespół')
+  assert.deepEqual([saved.rest,saved.travel],[10,25])
+  assert.ok(!saved.layout.sections.includes('Insights'))
+  assert.deepEqual(saved.projects,[{kind:'Goal',title:'Koncert',due:'2030-03-05',steps:[find('Próba').id]}])
+  assert.equal(saved.items.length,9)
+  assert.equal(new Set(saved.items.map(i=>i.id)).size,9)
+  // The light theme keeps the menu icon and the selected weekday readable.
+  await say('jasny motyw i tydzień',['OK',['theme','light'],['open','Calendar',day,'Week']])
+  await page.setViewportSize({width:390,height:844})
+  const colour=selector=>page.locator(selector).first().evaluate(el=>getComputedStyle(el).color)
+  await page.waitForFunction(()=>document.querySelector('.openMenu svg')?.getClientRects().length)
+  assert.notEqual(await colour('.openMenu svg'),'rgb(255, 255, 255)')
+  assert.equal(await colour('.gridDates .selected small'),'rgb(220, 229, 243)')
+  await page.setViewportSize({width:1280,height:860})
+  // A gift needs motion, which the other checks turn off.
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.reload()
+  await chat.box.waitFor()
+  await say('daj misiowi kwiatek',['Proszę!',['play','flower']])
+  await page.locator('[data-play="flower"]').waitFor()
+  console.log('Finance, goals, groups, projects, settings, languages and gifts by chat passed')
+ }catch(error){
+  console.error('Chat operation check:',chat.calls.at(-1)?.prompt,(await last.textContent({timeout:800}).catch(()=>''))?.slice(0,300))
+  throw error
+ }finally{await chat.context.close()}
+}
