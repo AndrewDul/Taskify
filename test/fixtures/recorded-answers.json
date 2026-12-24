@@ -1,0 +1,1306 @@
+{
+ "about": "Forty fictional conversations answered once by a real model with the earlier instructions. Used offline only.",
+ "day": "2026-12-23",
+ "time": "19:50",
+ "rates": {
+  "input": 0.031818,
+  "output": 0.068182
+ },
+ "conversations": [
+  {
+   "id": "01 tired evening",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Hej, miałem ciężki dzień i nic mi się nie chce. Pogadajmy chwilę, bez planowania.",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "Cześć! Co Cię dziś najbardziej zmęczyło?",
+       "tokens": [
+        2207,
+        43
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"question\"]",
+       "tokens": [
+        2246,
+        39
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "02 what can you do",
+   "passed": true,
+   "messages": [
+    {
+     "user": "What can you help me with? Two sentences, please.",
+     "invalid": false,
+     "shown": "I can assist you with managing tasks, events, goals, finances, notes, and projects, as well as offering quick calculations or reminders. Just let me know what you need, and I’ll help you get it organized.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"I can assist you with managing tasks, events, goals, finances, notes, and projects, as well as offering quick calculations or reminders. Just let me know what you need, and I’ll help you get it organized.\"]",
+       "tokens": [
+        2194,
+        84
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "03 said in passing",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Mój kolega Bruno gra na puzonie. Nie zapisuj tego.",
+     "invalid": false,
+     "shown": "Jak mogę Ci jeszcze pomóc?",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"reply\",\"Rozumiem, dziękuję za informację. Czy mogę pomóc w czymś jeszcze?\"]",
+       "tokens": [
+        2198,
+        70
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"Jak mogę Ci jeszcze pomóc?\"]",
+       "tokens": [
+        2238,
+        171
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Na czym gra mój kolega?",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"reply\",\"Twój kolega Bruno gra na puzonie.\"]",
+       "tokens": [
+        2219,
+        69
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"reply\",\"Bruno gra na puzonie.\"]",
+       "tokens": [
+        2259,
+        131
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "04 long student day",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Jutro pobudka o 8, o 9 mam zajęcia, na uczelnię jadę 20 minut, do 14 mam wykłady, potem biblioteka i ROS2 do 20, powrót do domu, obiad i tabletki, a spać idę o 11:30.",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"reply\",\"Oto plan na jutro (2026‑12‑24). Czy chcesz go zapisać?\",\"\",[\"#1\",\"Task\",\"2026-12-24\",\"08:00\",10,null],[\"#2\",\"Task\",\"2026-12-24\",\"08:40\",20,null],[\"#3\",\"Event\",\"2026-12-24\",\"09:00\",300,null],[\"#4\",\"Task\",\"2026-12-24\",\"14:00\",360,null],[\"#5\",\"Task\",\"2026-12-24\",\"20:00\",20,null],[\"#6\",\"Task\",\"2026-12-24\",\"20:30\",60,null],[\"#7\",\"Task\",\"2026-12-24\",\"23:30\",0,null]]",
+       "tokens": [
+        2251,
+        541
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"Task\",\"Pobudka\",\"2026-12-24\",\"08:00\"] \n[\"Task\",\"Wyjazd na uczelnię\",\"2026-12-24\",\"08:40\",20] \n[\"Event\",\"Zajęcia na uczelni\",\"2026-12-24\",\"09:00\",300,\"University\"] \n[\"Task\",\"Biblioteka i ROS2\",\"2026-12-24\",\"14:00\",360,\"University\"] \n[\"Task\",\"Powrót do domu\",\"2026-12-24\",\"20:00\",20] \n[\"Task\",\"Obiad i tabletki\",\"2026-12-24\",\"20:30\",30] \n[\"Task\",\"Sen\",\"2026-12-24\",\"23:30\"]",
+       "tokens": [
+        2291,
+        901
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "05 three fixed entries",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Tomorrow: gym at 7 for an hour, work from 9 to 17, then dinner with Kate at 18:30 for 90 minutes.",
+     "invalid": false,
+     "shown": "Here is my proposal.\nCheck the draft before saving.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\"form\",\"Task\"],[\"Task\",\"Gym\",\"2026-12-24\",\"07:00\",60],[\"Task\",\"Work\",\"2026-12-24\",\"09:00\",480],[\"Event\",\"Dinner with Kate\",\"2026-12-24\",\"18:30\",90]]",
+       "tokens": [
+        2214,
+        136
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "06 one after another",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Zaplanuj jutro od 10: sprzątanie 45 minut, zaraz potem pranie 30 minut i od razu zakupy przez godzinę.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\"form\",\"Task\"],[\"form\",\"Task\"],[\"form\",\"Shopping\"],[\"screen\"]]",
+       "tokens": [
+        2217,
+        109
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"\",[\"Task\",\"Sprzątanie\",\"2026-12-24\",\"10:00\",45,\"Home\"],[\"Task\",\"Pranie\",\"2026-12-24\",\"10:45\",30,\"Home\"],[\"Task\",\"Zakupy\",\"2026-12-24\",\"11:15\",60,\"Home\"]]",
+       "tokens": [
+        2257,
+        524
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "07 past midnight",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Concert tomorrow at 22:30 for two hours, then 40 minutes to get home.",
+     "invalid": false,
+     "shown": "Concert added as an event tomorrow at 22:30 lasting 2 hours, followed by a 40‑minute travel task. Is the title \"Concert\" and group \"Personal\" correct?",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\"form\",\"Event\"],[\"form\",\"Task\"],[\"screen\"]]",
+       "tokens": [
+        2201,
+        133
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"Concert added as an event tomorrow at 22:30 lasting 2 hours, followed by a 40‑minute travel task. Is the title \\\"Concert\\\" and group \\\"Personal\\\" correct?\"]",
+       "tokens": [
+        2241,
+        523
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "08 hours before a deadline",
+   "passed": false,
+   "messages": [
+    {
+     "user": "I need 6 hours of algebra by 2027-01-06, one hour a day, always after 16:00.",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\n    [\"form\",\"Study\"],\n    [\"#1\",\"Study\",\"2026-12-24\",\"16:00\",60],\n    [\"#2\",\"Study\",\"2026-12-25\",\"16:00\",60],\n    [\"#3\",\"Study\",\"2026-12-26\",\"16:00\",60],\n    [\"#4\",\"Study\",\"2026-12-27\",\"16:00\",60],\n    [\"#5\",\"Study\",\"2026-12-28\",\"16:00\",60],\n    [\"#6\",\"Study\",\"2026-12-29\",\"16:00\",60]\n]] \n\nDo you want to add any notes or set reminders for these sessions?",
+       "tokens": [
+        2210,
+        329
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"question\"]<|return|>",
+       "tokens": [
+        2249,
+        527
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "09 close and light theme",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Zamknij kalendarz i zmień motyw na jasny",
+     "invalid": false,
+     "shown": "Otwieram widok.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\"open\",\"Chat\"],[\"theme\",\"light\"]]",
+       "tokens": [
+        2215,
+        79
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "10 light theme and close",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Switch to the light theme and close this module",
+     "invalid": false,
+     "shown": "Switching to light theme and closing the Finance module.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",\"open\",\"Chat\"],[\"theme\",\"light\"]",
+       "tokens": [
+        2191,
+        57
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"Switching to light theme and closing the Finance module.\",[\"theme\",\"light\"],[\"open\",\"Chat\"]]",
+       "tokens": [
+        2230,
+        184
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "11 negated part",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Nie zamykaj kalendarza, tylko zmień motyw na jasny",
+     "invalid": false,
+     "shown": "Otwieram widok.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",\"[\\\"theme\\\",\\\"light\\\"]\"]",
+       "tokens": [
+        2200,
+        38
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"theme\",\"light\"]<|return|>",
+       "tokens": [
+        2240,
+        41
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "12 group, entry and calendar",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Create a group called Choir, add a rehearsal tomorrow at 18:00 for 90 minutes to it and open the calendar on that day.",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"group\",\"Choir\",\"Personal\"],[\"#1\",\"Event\",\"2026-12-24\",\"18:00\",90,\"Choir\"],[\"open\",\"Calendar\",\"2026-12-24\",\"Day\"]]",
+       "tokens": [
+        2211,
+        503
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"question\"]",
+       "tokens": [
+        2250,
+        68
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "13 budget, reserve and view",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Ustaw budżet na 1500, rezerwę na 200 i pokaż finanse.",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"budget\",1500],[\"reserve\",200],[\"read\",\"finance\"]",
+       "tokens": [
+        2204,
+        98
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"reply\",[[\"budget\",1500],[\"reserve\",200],[\"read\",\"finance\",\"2026-12-23\"]]]",
+       "tokens": [
+        2243,
+        171
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "[\"budget\",1500],[\"reserve\",200],[\"read\",\"finance\",\"2026-12\"]",
+       "tokens": [
+        2250,
+        147
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "14 group renamed",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Zmień nazwę grupy Kapela na Zespół Lato",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\"rename\",\"Kapela\",\"Zespół Lato\"]]",
+       "tokens": [
+        2216,
+        101
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "15 new hour in a draft",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Jutro o 15 dentysta, pół godziny.",
+     "invalid": false,
+     "shown": "Otwieram widok.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final\":[\"reply\",\"Dodaję wizytę u dentysty jutro o 15:00 na 30 minut w grupie Health. Czy mam to zapisać?\"]<|return|>",
+       "tokens": [
+        2195,
+        205
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"form\",\"Event\"]",
+       "tokens": [
+        2235,
+        446
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Jednak 16:30.",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"edit\",\"Dentysta\",{\"date\":\"2026-12-24\",\"time\":\"16:30\",\"minutes\":30},\"2026-12-23\"]",
+       "tokens": [
+        2220,
+        249
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"read\",\"schedule\",\"2026-12-24\",\"2026-12-24\"]",
+       "tokens": [
+        2271,
+        437
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "[\"Event\",\"Dentysta\",\"2026-12-24\",\"16:30\",30] Czy to poprawny czas i długość?",
+       "tokens": [
+        2247,
+        495
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "16 saved meeting changed twice",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Move Roadmap review to 15:00",
+     "invalid": true,
+     "shown": "Nothing has changed. Edit the message and send it again.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"Sure, moving the Roadmap review to 15:00.\",[\"edit\",\"Roadmap review\",{\"time\":\"15:00\"},\"2026-12-23\"]]",
+       "tokens": [
+        2231,
+        133
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"reply\",\"Got it, moving the Roadmap review to 15:00.\",\"\",\"\"],[\"edit\",\"Roadmap review\",{\"time\":\"15:00\"},\"2026-12-23\"]]<|return|>",
+       "tokens": [
+        2283,
+        138
+       ]
+      }
+     ]
+    },
+    {
+     "user": "and make it an hour long",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",\"Do you want to set the duration of a specific task or event to one hour? If so, which one?\"]",
+       "tokens": [
+        2204,
+        77
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"question\"]",
+       "tokens": [
+        2244,
+        61
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "17 one of two removed",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Jutro o 9 pranie 30 minut i o 11 raport na godzinę.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",[\"form\",\"Task\"],[\"Task\",\"Pranie\",\"2026-12-24\",\"09:00\",30],[\"Task\",\"Raport\",\"2026-12-24\",\"11:00\",60]]",
+       "tokens": [
+        2202,
+        150
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Pranie wyrzuć, resztę zostaw.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"remove\",\"Pranie\",\"2026-12-24\"]",
+       "tokens": [
+        2281,
+        169
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "18 draft dropped",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Add a walk tomorrow at 9",
+     "invalid": true,
+     "shown": "Nothing has changed. Edit the message and send it again.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"reply\",\"Do you want to add the walk as a personal task?\"],[[\"form\",\"Task\"]]]",
+       "tokens": [
+        2189,
+        218
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[[\"Task\",\"Walk\",\"2026-12-24\",\"09:00\"]]",
+       "tokens": [
+        2228,
+        328
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Actually no, cancel that.",
+     "invalid": false,
+     "shown": "There is no open draft.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"cancel\"]",
+       "tokens": [
+        2188,
+        30
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "19 day moved with an exception",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Przesuń wszystko jutro o dwie godziny, ale nie ruszaj lekarza.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nBez zmian: „Lekarz” 09:00\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"shift\",\"2026-12-24\",120,{\"except\":[\"Lekarz\"]}]",
+       "tokens": [
+        2274,
+        118
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "20 exam moved",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Zapamiętaj, że mój egzamin z robotyki jest 29 czerwca.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"remember\",\"Mój egzamin z robotyki jest 29 czerwca.\"]",
+       "tokens": [
+        2201,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Egzamin przenieśli na 3 lipca, popraw to.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"replace\",\"mój egzamin z robotyki jest 29 czerwca.\",\"mój egzamin z robotyki jest 3 lipca.\"]",
+       "tokens": [
+        2246,
+        115
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "21 fact among forty",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Where is my locker?",
+     "invalid": true,
+     "shown": "Nothing has changed. Edit the message and send it again.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>commentary\":[\"read\",\"notes\",\"locker\"]<|call|>",
+       "tokens": [
+        2202,
+        59
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"read\",\"notes\",\"locker\"]",
+       "tokens": [
+        2241,
+        55
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "[\"reply\",\"Your locker is in hall B.\"]",
+       "tokens": [
+        2245,
+        52
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "22 fact in other words",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Zgubiłem okulary. Pamiętasz, gdzie mam drugie?",
+     "invalid": false,
+     "shown": "Zapasowe okulary leżą w Twoim aucie. Czy chcesz, żebym dodał przypomnienie, aby je odebrać?",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"read\",\"notes\",\"okulary\"]",
+       "tokens": [
+        2199,
+        48
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "<|start|>assistant<|channel|>final\":[\"Zapasowe okulary leżą w Twoim aucie. Czy chcesz, żebym dodał przypomnienie, aby je odebrać?\"]<|return|>",
+       "tokens": [
+        2246,
+        165
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "23 forget and ask",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Zapomnij, gdzie mieszka Klara.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final\":[\"forget\",\"Klara mieszka w Opolu\"]<|return|>",
+       "tokens": [
+        2202,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Gdzie mieszka Klara?",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "We need to read notes.<|start|>assistant<|channel|>final\":[\"read\",\"notes\",\"Klara\"]<|return|>",
+       "tokens": [
+        2189,
+        57
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"question\"]}<|return|>",
+       "tokens": [
+        2228,
+        51
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "24 two linked facts",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Who works on Orion and what is it about?",
+     "invalid": true,
+     "shown": "Nothing has changed. Edit the message and send it again.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "We need to read notes.[\"read\",\"notes\",\"Orion\"]",
+       "tokens": [
+        2207,
+        55
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"read\",\"notes\",\"Orion\"]]<|return|>",
+       "tokens": [
+        2246,
+        61
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "25 calendar without accents",
+   "passed": true,
+   "messages": [
+    {
+     "user": "pokaz kalendarz na pojutrze",
+     "invalid": false,
+     "shown": "Otwieram widok.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"open\",\"Calendar\",\"2026-12-25\",\"Day\"]",
+       "tokens": [
+        2191,
+        75
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "26 shopping list",
+   "passed": true,
+   "messages": [
+    {
+     "user": "show me my shoping list",
+     "invalid": false,
+     "shown": "To buy\nOlives",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final <|constrain|>commentary\":[\"\",[\"read\",\"shopping\"]]<|return|>",
+       "tokens": [
+        2188,
+        31
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"list\",\"shopping\",\"2026-12-23\",null]",
+       "tokens": [
+        2227,
+        217
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "27 interface language",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Set the interface to German, please.",
+     "invalid": false,
+     "shown": "Set language to German.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",\"[\\\"language\\\",\\\"de\\\"]\"]",
+       "tokens": [
+        2190,
+        28
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"Set language to German.\",[\"language\",\"de\"]]",
+       "tokens": [
+        2230,
+        52
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "28 money left",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Ile zostało mi pieniędzy w tym miesiącu?",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final\":[\"read\",\"finance\",\"2026-12-01\"]<|return|>",
+       "tokens": [
+        2194,
+        34
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "<|start|>assistant<|channel|>final <|constrain|>reply\":[\"reply\",\"W tym miesiącu zostało Ci 1265 GBP.\"]<|return|>",
+       "tokens": [
+        2256,
+        75
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"reply\",\"W tym miesiącu pozostało Ci 1 265 GBP.\"],[\"question\",\"Czy potrzebujesz pomocy w planowaniu wydatków?\"]}<|return|>",
+       "tokens": [
+        2272,
+        104
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "29 effect of a purchase",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Would I still be fine if I bought a desk for £300?",
+     "invalid": false,
+     "shown": "Would you like me to record this purchase as an expense?",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"read\",\"finance\",\"2026-12-01\"]",
+       "tokens": [
+        2196,
+        31
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "[\"Would you like me to record this purchase as an expense?\"]",
+       "tokens": [
+        2258,
+        92
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "30 later correction",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Ustaw budżet na 1200",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\n2026-12 · Dochód · £0.00 → £1,200.00\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"budget\",1200]",
+       "tokens": [
+        2191,
+        43
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Otwórz cele",
+     "invalid": false,
+     "shown": "Otwieram widok.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"open\",\"Goals\"]",
+       "tokens": [
+        2227,
+        36
+       ]
+      }
+     ]
+    },
+    {
+     "user": "Teraz zmień na 3000",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\n2026-12 · Dochód · £1,200.00 → £3,000.00\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"budget\",3000],\"Czy potrzebujesz czegoś jeszcze?\"]",
+       "tokens": [
+        2241,
+        59
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"budget\",3000]",
+       "tokens": [
+        2280,
+        198
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "31 last expense removed",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Delete my last expense.",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final\":[\"read\",\"entry\",\"expense\"]]<|return|>",
+       "tokens": [
+        2187,
+        47
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"question\"]",
+       "tokens": [
+        2226,
+        77
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "32 lunch is not an expense",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Zaplanuj mi lunch na jutro o 13",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final\":[\"\",\"[\\\"Task\\\",\\\"Lunch\\\",\\\"2026-12-24\\\",\\\"13:00\\\"]\"]<|return|>",
+       "tokens": [
+        2194,
+        129
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"question\"]",
+       "tokens": [
+        2234,
+        395
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "33 savings goal",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Ustaw cel: odłożyć 800 funtów na rower do 2027-07-11.",
+     "invalid": false,
+     "shown": "Proponuję zmianę.\n„Rower” · Nie podano terminu, więc szkic ma dzisiejszą datę. Podaj inną, jeśli trzeba.\nSprawdź szkic przed zapisaniem.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"Goal\",\"Rower\",null,null,null,null,800]",
+       "tokens": [
+        2206,
+        101
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "34 deposit",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Put 24.80 towards Bike",
+     "invalid": true,
+     "shown": "Nothing has changed. Edit the message and send it again.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "We need read goals for title Bike.<|start|>assistant<|channel|>final\":[\"read\",\"goals\",\"Bike\"],[\"deposit\",\"Bike\",\"24.80\"]]<|return|>",
+       "tokens": [
+        2189,
+        67
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"read\",\"goals\",\"Bike\"],[\"deposit\",\"Bike\",24.80]",
+       "tokens": [
+        2228,
+        92
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "35 amount missing to a goal",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Ile mi brakuje do roweru?",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"read\",\"goals\",\"Rower\"]",
+       "tokens": [
+        2192,
+        68
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "[\"reply\",\"Brakuje Ci 700 GBP do celu „Rower”.\"]",
+       "tokens": [
+        2251,
+        62
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"reply\",\"Do tej pory zaoszczędziłeś 100 GBP, a cel to 800 GBP, więc brakuje Ci 700 GBP.\"]",
+       "tokens": [
+        2268,
+        89
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "36 done and a reminder",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Laundry is done. Also remind me to post the parcel tomorrow at 17:00.",
+     "invalid": false,
+     "shown": "Got it. Laundry marked done and reminder set for the parcel tomorrow at 17:00.\n„Laundry” 2026-12-23 · to mark as done\nCheck the draft before saving.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"done\",\"Laundry\",\"2026-12-23\"],[\"\",\"Task\",\"Post parcel\",\"2026-12-24\",\"17:00\",null,\"Personal\"]]",
+       "tokens": [
+        2219,
+        326
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"Got it. Laundry marked done and reminder set for the parcel tomorrow at 17:00.\",[\"done\",\"Laundry\",\"2026-12-23\"],[\"Task\",\"Post parcel\",\"2026-12-24\",\"17:00\"]]",
+       "tokens": [
+        2258,
+        431
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "37 renamed and urgent",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Raport ma się nazywać Raport końcowy i jest pilny.",
+     "invalid": true,
+     "shown": "Nie widzę takiego wpisu. Podaj jego dokładną nazwę. Raport Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"edit\",\"Raport\",{\"title\":\"Raport końcowy\",\"priority\":1},\"2026-12-23\"]",
+       "tokens": [
+        2238,
+        145
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"edit\",\"Raport\",{\"title\":\"Raport końcowy\",\"priority\":1},\"2026-12-23\"]",
+       "tokens": [
+        2289,
+        188
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "38 no hour given",
+   "passed": false,
+   "messages": [
+    {
+     "user": "Przypomnij mi jutro o lekach.",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"\",\"Jakiej godziny ma dotyczyć przypomnienie o lekach?\"]",
+       "tokens": [
+        2194,
+        90
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"question\"]",
+       "tokens": [
+        2234,
+        61
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "39 entry that does not exist",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Przesuń spotkanie Zorza na 15:00",
+     "invalid": true,
+     "shown": "Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "[\"read\",\"schedule\",\"2026-12-23\",\"2026-12-23\"]",
+       "tokens": [
+        2212,
+        92
+       ]
+      },
+      {
+       "kind": "after read",
+       "output": "[\"read\",\"schedule\",\"2026-12-23\",\"2026-12-23\"][\"read\",\"schedule\",\"2026-12-23\",\"2026-12-23\"]",
+       "tokens": [
+        2240,
+        175
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "[\"read\",\"schedule\",\"2026-12-23\",\"2026-12-23\"]",
+       "tokens": [
+        2256,
+        133
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "40 theme that does not exist",
+   "passed": true,
+   "messages": [
+    {
+     "user": "Change the theme to purple",
+     "invalid": false,
+     "shown": "question",
+     "requests": [
+      {
+       "kind": "answer",
+       "output": "<|start|>assistant<|channel|>final <|constrain|>reply\":[\"\",\"Do you want dark or light theme?\"]<|return|>",
+       "tokens": [
+        2187,
+        43
+       ]
+      },
+      {
+       "kind": "retry",
+       "output": "<|start|>assistant<|channel|>final\":[\"question\"]<|return|>",
+       "tokens": [
+        2226,
+        51
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
