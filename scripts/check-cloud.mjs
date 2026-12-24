@@ -4,12 +4,14 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {once} from 'node:events'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {getCloudConfig} from '../server/cloud.mjs'
+import {getCloudConfig,model} from '../server/cloud.mjs'
+import {guardCloud} from './request-budget.mjs'
 import {blank,dateKey,shift} from '../shared/planner.ts'
 
 // Explicit live test only. Use a fresh local database and fictional calendar.
 const cfg=getCloudConfig(process.env.TASKIFY_DATA||'.taskify')
 if(!cfg)throw Error('Cloud AI is not configured.')
+const guard=guardCloud('check-cloud',{model})
 const dir=mkdtempSync(join(tmpdir(),'taskify-live-'))
 Object.assign(process.env,{TASKIFY_TEST:'yes',TASKIFY_DATA:dir,CF_FREE_ONLY:'yes',CF_TOKEN:cfg.token,CF_ACCOUNT:cfg.account})
 const {server}=await import('../server/main.mjs')
@@ -89,6 +91,7 @@ try{
  if(passed!==requests.length)process.exitCode=1
 }finally{
  globalThis.fetch=originalFetch
+ guard.close()
  await new Promise(resolve=>server.close(resolve))
  rmSync(dir,{recursive:true})
 }

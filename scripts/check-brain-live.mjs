@@ -6,9 +6,11 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {empty,dateKey,shift} from '../shared/planner.ts'
 import {getCloudConfig,model} from '../server/cloud.mjs'
+import {guardCloud} from './request-budget.mjs'
 
 const cfg=getCloudConfig(process.env.TASKIFY_DATA||'.taskify')
 if(!cfg)throw Error('Configure Taskify cloud AI first')
+const guard=guardCloud('check-brain-live',{model})
 const folder=mkdtempSync(join(tmpdir(),'taskify-cloud-browser-'))
 Object.assign(process.env,{TASKIFY_DATA:folder,TASKIFY_TEST:'yes',CF_ACCOUNT:cfg.account,CF_TOKEN:cfg.token,CF_FREE_ONLY:'yes'})
 const {server}=await import('../server/main.mjs')
@@ -92,6 +94,7 @@ try{
  if(passed!==selected.length)process.exitCode=1
 }finally{
  globalThis.fetch=request
+ guard.close()
  await browser?.close()
  await new Promise(resolve=>server.close(resolve))
  rmSync(folder,{recursive:true,force:true})

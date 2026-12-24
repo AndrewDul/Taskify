@@ -1,12 +1,14 @@
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {getCloudConfig,requestAI,model} from '../server/cloud.mjs'
-import {readOutput,decodeTurn,instructions} from '../server/brain.mjs'
+import {readAnswer,decodeTurn,instructions} from '../server/brain.mjs'
 import {conversations,plan,clock} from './live-cases.mjs'
 import {createHash} from 'node:crypto'
+import {BudgetStop,guardCloud} from './request-budget.mjs'
 
 // Synthetic cases only. No sessions, actual accounts or planner storage in this runner.
 const cfg=getCloudConfig(process.env.TASKIFY_DATA||'.taskify')
 if(!cfg)throw Error('Missing Cloudflare configuration')
+const guard=guardCloud('live-dialogues',{model})
 const cases=conversations()
 if(cases.length!==500||new Set(cases.map(c=>c.turns.join('\n'))).size!==500)throw Error('Repeated or missing dialogue')
 const size=10,dir='artifacts/live-dialogues'
@@ -39,7 +41,7 @@ async function batch(group,n){
  const rec={start:group[0].id,turn:n,input:result.inputTokens,output:result.tokens-result.inputTokens}
  data.requests.push(rec)
  save()
- const obj=readOutput(result.text)
+ const obj=readAnswer(result.text)
  for(const c of group){
   if(!Array.isArray(obj[c.id]))throw Error('Missing case '+c.id)
   ;(data.rows[c.id]??=[])[n]=obj[c.id]
@@ -59,13 +61,14 @@ async function worker(){
     try{await batch(group,n);break}
     catch(e){
      console.error('Retry or stop',group[0].id,n,e.message.slice(0,45))
-     if(/HTTP 4/.test(e.message)||attempt===2||cost()>=budget){halt=true;return}
+     if(e instanceof BudgetStop||/HTTP 4/.test(e.message)||attempt===2||cost()>=budget){halt=true;return}
     }
    }
   }
  }
 }
 await Promise.all(Array.from({length:5},worker))
+guard.close()
 const complete=cases.filter(c=>data.rows[c.id]?.[1])
 const summary={model,complete:complete.length,passed:complete.filter(c=>score(c,0)&&score(c,1)).length,first:complete.filter(c=>score(c,0)).length,second:complete.filter(c=>score(c,1)).length,requests:data.requests.length,estimatedNeurons:cost(),input:data.requests.reduce((n,r)=>n+r.input,0),output:data.requests.reduce((n,r)=>n+r.output,0)}
 console.log(JSON.stringify(summary))
