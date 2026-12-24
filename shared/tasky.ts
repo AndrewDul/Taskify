@@ -19,7 +19,7 @@ import {dayCommand} from './day.ts'
 import {hasRange,readTiming,withoutDuration} from './timing.ts'
 import {billCommand} from './bills.ts'
 export {clean,sensitiveText} from './memory.ts'
-export type Change={facts?:string[],journey?:{id:string,samples?:Item['journey']},outreach?:Plan['outreach']|null,travel?:number,rest?:number,order?:{id:string,after?:string},history?:boolean,removeGroup?:string,removeDay?:{date:string,ids:string[]},remove?:string,forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
+export type Change={facts?:string[],journey?:{id:string,samples?:Item['journey']},outreach?:Plan['outreach']|null,travel?:number,rest?:number,order?:{id:string,after?:string},history?:boolean,removeGroup?:string,removeDay?:{date:string,ids:string[]},remove?:string,removals?:string[],projectDue?:{title:string,due:string},forget?:string,muteCheck?:boolean,learn?:boolean,nudges?:{mode:'on'|'off',until?:string},grantHealth?:true,budgetDate?:string,layout?:Plan['layout'],rename?:{from:string,to:string},topic?:string,project?:Project,items?:Item[],groups?:string[],budget?:Partial<Pick<Plan,'income'|'costs'|'reserve'|'estimate'>>,memory?:string}
 export type Reply={text:string,explanation?:string,change?:Change,follow?:string,dialog?:Question,choices?:string[]}
 export function approve(p:Plan,c:Change){
  const next=merge(recordChoice(p,c,true),c)
@@ -29,19 +29,21 @@ export function approve(p:Plan,c:Change){
  return next
 }
 export function merge(p:Plan,c:Change){
+ const original=p
  if(c.journey)p={...p,items:p.items.map(i=>i.id===c.journey!.id?{...i,journey:c.journey!.samples}:i)}
  if(c.travel!==undefined)p={...p,travel:c.travel}
  if(c.rest!==undefined)p={...p,rest:c.rest}
  if(c.order)p={...p,items:p.items.map(i=>i.id===c.order!.id?{...i,after:c.order!.after}:i)}
  if(c.history!==undefined)p={...p,past:c.history?p.past||[]:undefined}
- if(c.removeGroup)return removeGroup(p,c.removeGroup)
+ if(c.removeGroup)p=removeGroup(p,c.removeGroup)
  if(c.removeDay){
   const {date,ids}=c.removeDay
   const valid=new Set(p.items.filter(i=>removable(i,date)).map(i=>i.id))
-  if(!ids.length||ids.length!==valid.size||new Set(ids).size!==ids.length||ids.some(id=>!valid.has(id)))return p
-  return ids.reduce(removeItem,p)
+  if(!ids.length||ids.length!==valid.size||new Set(ids).size!==ids.length||ids.some(id=>!valid.has(id)))return original
+  p=ids.reduce(removeItem,p)
  }
  if(c.remove)p=removeItem(p,c.remove)
+ if(c.removals)p=c.removals.reduce(removeItem,p)
  if(c.facts)for(const note of c.facts)p=writeNote(p,note)
  if(c.memory||c.forget)p=writeNote(p,c.memory,c.forget)
  if(c.muteCheck!==undefined)p={...p,muteCheck:c.muteCheck}
@@ -49,6 +51,7 @@ export function merge(p:Plan,c:Change){
  if(c.outreach!==undefined)p={...p,outreach:c.outreach??undefined}
  if(c.nudges)p={...p,suggestions:c.nudges.mode,snoozeUntil:c.nudges.until,...c.nudges.mode==='off'?{outreach:undefined}:{}}
  if(c.grantHealth&&c.items?.some(i=>i.kind==='Medication'))p={...p,health:true}
+ if(c.projectDue)p={...p,projects:p.projects?.map(x=>x.title===c.projectDue!.title?{...x,due:c.projectDue!.due}:x)}
  if(c.budget)p=setBudget(p,c.budgetDate||dateKey(),c.budget)
  const items=c.items||[]
  if(c.layout)p={...p,layout:c.layout}
@@ -58,7 +61,7 @@ export function merge(p:Plan,c:Change){
  }
  return {...p,...(c.topic?{openTopics:[...p.openTopics||[],c.topic]}:{}),...(c.project?{projects:[...p.projects||[],c.project]}:{}),groups:[...new Set([...p.groups,...c.groups||[],...items.map(i=>i.group)])],items:[...p.items.filter(i=>!items.some(n=>n.id===i.id)),...items]}
 }
-const days=['monday|poniedzial','tuesday|wtorek','wednesday|srod','thursday|czwarte','friday|piat','saturday|sobot','sunday|niedziel']
+export const days=['monday|poniedzial','tuesday|wtorek','wednesday|srod','thursday|czwarte','friday|piat','saturday|sobot','sunday|niedziel']
 export function when(s:string,d:string){
  const picked=dueDate(s,d)
  if(picked)return picked

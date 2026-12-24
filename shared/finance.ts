@@ -1,4 +1,4 @@
-import {dateKey,done,id,occurs,shift,type Item,type Plan} from './planner.ts'
+import {dateKey,done,id,occurs,report,shift,type Item,type Plan} from './planner.ts'
 import {clean,foreignCurrency,terms} from './memory.ts'
 
 export function pounds(text:string){
@@ -8,10 +8,20 @@ export function pounds(text:string){
  const pennies=Number(match[1])*100+Number((match[2]||'').padEnd(2,'0'))
  return pennies<=1e10?pennies:0
 }
-export function transfer(goal:Item,amount:number,date=dateKey()):Item{
- if(goal.kind!=='Goal'||goal.objective||!Number.isSafeInteger(amount)||!amount||goal.saved+amount<0||goal.saved+amount>1e10||date>dateKey())
+export function transfer(goal:Item,amount:number,date=dateKey(),today=dateKey()):Item{
+ if(goal.kind!=='Goal'||goal.objective||!Number.isSafeInteger(amount)||!amount||goal.saved+amount<0||goal.saved+amount>1e10||date>today)
   throw Error('Check the amount and date. You can only withdraw money already saved.')
  return {...goal,saved:goal.saved+amount,deposits:[...goal.deposits||[],{date,amount}]}
+}
+// Totals for the assistant. Every value comes from the same report as Finance.
+// Titles and single transactions stay out. Empty fields are omitted.
+export function financeTotals(p:Plan,day:string){
+ const stats=report(p,day),{budget,bills}=stats
+ const values={fixedCosts:budget.costs,reserve:budget.reserve,predictedSpending:budget.estimate,spent:stats.spent,bills:stats.billed,billsUnpaid:stats.unpaid,movedToSavings:stats.transferred}
+ const unpaid=bills.filter(b=>!b.paid).length
+ return {month:day.slice(0,7),currency:'GBP',income:budget.income/100,
+  ...Object.fromEntries(Object.entries(values).filter(([,v])=>v).map(([k,v])=>[k,v/100])),
+  ...unpaid?{unpaidCount:unpaid}:{},available:stats.free/100}
 }
 export type BillScope='once'|'future'
 export function billDraft(old:Item,when:string,scope:BillScope):Item{

@@ -12,7 +12,7 @@ export function dayKey(phrase:string,today:string){
  if(Number(key.match(/\d+/)?.[0]||0)>61||!key||key.match(marker)?.[0]!==key)return
  return workDate(key,today,today)
 }
-const hidden=(i:Item)=>i.private||i.kind==='Medication'||sensitiveText([i.title,i.notes,i.group].join(' '))
+const hidden=(i:Item)=>i.private||i.kind==='Medication'||sensitiveText([i.title,i.notes].join(' '))
 export function lines(items:Item[],pl:boolean,includeDate=false){
  return items.map(i=>{
   const end=i.time&&finishAt(i.date,i.time,i.duration)

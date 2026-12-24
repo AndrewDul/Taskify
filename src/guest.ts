@@ -49,7 +49,10 @@ export async function saveGuest(store:Store,base:Pick<Guest,'raw'|'demo'>,plan:P
   if(store.getItem('guest')!==base.raw)throw new PlanConflict()
   store.setItem('guest',raw)
  })
- return {raw,plan:checked,demo:base.demo}
+ // Return what the browser really holds, not what was meant to be written.
+ const kept=store.getItem('guest')
+ if(kept!==raw)throw kept===base.raw?Error(tr('The save could not be confirmed. Reload to check your plan.')):new PlanConflict()
+ return {raw,plan:planSchema.parse(JSON.parse(kept)),demo:base.demo}
 }
 
 export async function restoreGuest(store:Store,damaged:string,file:string,lock:Exclusive=exclusive){

@@ -2,6 +2,7 @@ import {brain} from './brain.mjs'
 import {staticAsset} from './static.mjs'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
+import {isDeepStrictEqual} from 'node:util'
 import {randomBytes,createHash,timingSafeEqual,scrypt,createCipheriv,createDecipheriv} from 'node:crypto'
 import {promisify} from 'node:util'
 import {spawn} from 'node:child_process'
@@ -228,11 +229,25 @@ export const server=createServer(async(req,res)=>{
    const problem=planIssue(plans.read(u),p.data)
    if(problem)return fail(400,problem)
   }
-  if(!plans.write(uid,b.rev,p.data))return send(409,{code:'STALE_PLAN',error:'A newer plan is available. Reload before editing.'})
-  db.prepare('UPDATE devices SET due=?,retries=0 WHERE uid=?').run(nextAlerts(p.data,now,1)[0]?.at||null,uid)
-  vectors.clear()
-  mail.schedule(uid,p.data)
-  track();return ok({rev:u.rev+1})
+  const wanted=JSON.parse(JSON.stringify(p.data)),written=plans.write(uid,b.rev,p.data)
+  // Read the plan again after the transaction. Only this copy proves the save.
+  // A repeat of the last save, for example after a lost answer, is confirmed
+  // the same way and does not write a second time.
+  const row=db.prepare('SELECT * FROM users WHERE id=?').get(uid)
+  const stored=row?.rev===b.rev+1&&isDeepStrictEqual(JSON.parse(JSON.stringify(plans.read(row))),wanted)
+  if(!written&&!stored)return send(409,{code:'STALE_PLAN',error:'A newer plan is available. Reload before editing.'})
+  if(!stored)return send(500,{code:'UNCONFIRMED',error:'The save could not be confirmed. Reload to check your plan.'})
+  // The plan is safe now. A problem with alerts must not look like a lost save.
+  let alerts=null
+  try{
+   if(written){
+    db.prepare('UPDATE devices SET due=?,retries=0 WHERE uid=?').run(nextAlerts(p.data,now,1)[0]?.at||null,uid)
+    mail.schedule(uid,p.data)
+   }
+   alerts={push:push.status(sid).next,email:mail.status(uid).next}
+  }catch{console.warn('Could not plan alerts')}
+  if(written){vectors.clear();track()}
+  return ok({rev:row.rev,stored,alerts})
  }
  if(path==='/api/activity'){track(+!!b.message,+!!b.reply);return ok({})}
  if(path==='/api/email'){

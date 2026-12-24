@@ -6,6 +6,7 @@ import {planningTurn} from '../shared/planning-turn.ts'
 import {guide} from '../shared/control.ts'
 import {layoutOf,removeGroup,workspaceCommand} from '../shared/workspace.ts'
 import {needsInterpretation} from '../shared/interpret.ts'
+import {lines,removable} from '../shared/day-actions.ts'
 
 const now=new Date('2030-02-04T05:00')
 const day='2030-02-04'
@@ -105,4 +106,12 @@ test('capability and dissatisfaction messages are not requests for the agenda',(
   assert.doesNotMatch(result.text,/Conference/)
   assert.equal(result.change,undefined)
  }
+})
+
+test('a walk in the Health group keeps its name, while a health title stays masked',()=>{
+ const walk={...blank('Task','2030-02-05','Health'),title:'Walk',time:'10:00'}
+ assert.match(lines([walk],false),/Walk/)
+ assert.ok(removable(walk,'2030-02-05'))
+ assert.match(lines([{...walk,title:'Doctor visit'}],false),/Private entry/)
+ assert.match(lines([{...walk,private:true}],true),/Prywatny wpis/)
 })
