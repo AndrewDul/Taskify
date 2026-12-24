@@ -80,6 +80,17 @@ export function detectLanguage(raw:string,preferred=''){
  }
  return best
 }
+// Common function words tell Polish and English apart in ordinary sentences.
+// Words that exist in both, such as "to" and "do", do not count.
+const polishWords=new Set('jest nie sie jak co na za od dla mam ma moj moja moje mi mnie czy ile kiedy gdzie jutro dzis dzisiaj wczoraj teraz potem jeszcze tylko tez oraz albo ale zeby chce prosze daj mozesz pokaz ustaw dodaj zmien usun otworz zamknij przenies przesun zaplanuj zapamietaj zapomnij anuluj tak dobra przypomnij wszystko tego ten ta te ktory po przed przez bez pod przy we ze'.split(' '))
+const englishWords=new Set('the and is are my me you your what when where how for with at of it this that can could please today tomorrow yesterday now then only also but want need show set add change remove open close move plan remember forget cancel yes have has i\'m i\'d all from by not don\'t after before'.split(' '))
+export function messageLanguage(raw:string,current:Language){
+ if(/[ąćęłńśźż]/i.test(raw))return language('pl-PL')
+ const list=norm(raw).split(/[^\p{L}']+/u),count=(set:Set<string>)=>list.filter(w=>set.has(w)).length
+ const pl=count(polishWords),en=count(englishWords)
+ if(pl!==en)return language(pl>en?'pl-PL':'en-GB')
+ return pl?current:detectLanguage(raw,current.code)
+}
 export const exact=(s:string,values:string)=>words(values).includes(norm(s))
 // Only repair the first command, never a title, an amount or a confirmation.
 import {repairCommand} from './repair.ts'

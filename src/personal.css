@@ -183,6 +183,7 @@ aside .caption {margin-bottom:-8px}
 .durationChoices button {min-height:34px;border:1px solid #98adcb38;border-radius:12px;font-size:12px;font-weight:500;background:#9eaec60a}
 .durationChoices button:hover {background:#9eaec622}
 .durationChoices button[aria-pressed=true] {background:#e2e8f1;color:#192131;border-color:transparent;font-weight:600}
+.pearl .gridDates .selected small {color:#dce5f3}
 .pearl .durationChoices button[aria-pressed=true] {background:#263853;color:white}
 .pearl .durationGrid output {color:#263853;background:#e4eaf4}
 .durationPicker .actualGrid {grid-template-columns:1fr 1fr}
@@ -217,6 +218,6 @@ aside .caption {margin-bottom:-8px}
 @media(max-height:560px){.welcome h1:has(+.briefing),.briefNumbers svg {display:none}.briefing {margin-top:0}.welcome {padding-bottom:48px}}
 .home.typing .welcome .briefing {display:none}
 @media(prefers-reduced-motion:no-preference){.taskyMenu,.pulseForm,.draftFields,.teddyHint {animation:panelEnter .18s ease-out}}
-.briefing .billPrompt {margin:8px auto 0;font-size:13px}
+.briefing .billPrompt {margin:8px auto 0;font-size:13px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .taskyMenu button:focus-visible,.tapTeddy:focus-visible,.briefToggle:focus-visible {outline:2px solid #a6bfe6;outline-offset:1px}
 @media(prefers-reduced-transparency:reduce){.taskyMenu {background:#1e2026;backdrop-filter:none}}

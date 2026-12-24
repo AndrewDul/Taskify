@@ -55,7 +55,8 @@ export async function checkTaskyPlay(browser,url,errors){
   await page.clock.fastForward(5000)
   const above=await tap.boundingBox()
   assert.ok(above.y<160&&above.x<seat.x-90)
-  assert.equal(above.width,seat.width)
+  // Layout rounding can differ by a fraction of a pixel between frames.
+  assert.ok(Math.abs(above.width-seat.width)<.01,'Tasky keeps the same size')
   await page.clock.fastForward(6500)
   await seated()
   assert.deepEqual(await tap.boundingBox(),seat)

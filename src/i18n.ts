@@ -35,6 +35,8 @@ export function tr(text:string){
  return table&&Object.hasOwn(table,key)?text.replace(key,()=>table[key]):text
 }
 export const localLabel=(text:string,en:string)=>uiLanguage==='pl'||uiLanguage==='en'?text:tr(en)
+// Notes written by the app arrive one per line. Translate only known sentences.
+export const localLines=(text:string)=>uiLanguage==='pl'||uiLanguage==='en'?text:text.split('\n').map(tr).join('\n')
 function display(){
  if(typeof document==='undefined')return
  document.documentElement.lang=uiLanguage

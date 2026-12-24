@@ -116,6 +116,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   aside.visible {background-color:#191919;-webkit-backdrop-filter:none;backdrop-filter:none}
   .toolbar .openMenu {margin:0;height:36px;width:36px}
   .toolbar .openMenu svg {width:20px;height:20px;color:white}
+  .pearl .toolbar .openMenu svg {color:#24324a}
 }
 @media(max-width:520px) {
   .toolbar {padding-inline:9px 6px}
