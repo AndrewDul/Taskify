@@ -3,6 +3,7 @@ import React,{useState} from 'react'
 import {CalendarDays,Check,Clock3,Pencil,RefreshCw,X} from 'lucide-react'
 import {windowFor,minutes,dateKey,finishAt,freeSlots,gbp,itemSchema,scheduled,shift,type Item,type Plan} from '../shared/planner'
 import {itemIssue,overlaps,horizon} from '../shared/schedule'
+import {describeEdit} from '../shared/draft'
 import {primary,type Language} from '../shared/languages'
 import {DurationPicker,formatDuration} from './duration'
 type Props={p:Plan,items:Item[],update:(items:Item[])=>void,lang:Language,busy:boolean,onEditing:(b:boolean)=>void}
@@ -46,6 +47,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
    const timed=scheduled(i)
    const end=timed&&(i.time||i.kind!=='Event'||i.duration!==30)&&i.duration>1?finishAt(i.date,i.time,i.duration):null
    const when=new Date(i.date+'T12:00').toLocaleDateString(lang.code,{weekday:'short',day:'numeric',month:'short',year:'numeric'})
+   const saved=p.items.find(old=>old.id===i.id)
    const patch=(a:Partial<Item>)=>set(old=>old&&({...old,...a}))
    return <div className="draftCard" key={i.id}>
     <div className="line"><b className="grow" dir="auto">{i.title}</b>
@@ -54,6 +56,7 @@ export function Drafts({p,items,update,lang,busy,onEditing}:Props){
     </div>
     <div className="line wrap draftMeta"><CalendarDays/>{when}{i.time&&<><Clock3/>{i.time}{end&&'–'+end.time+(end.date!==i.date?t(' (+1 dzień)',' (+1 day)'):'')}</>}{timed&&(i.time||i.kind!=='Event'||i.duration!==30)&&i.duration>1&&' · '+formatDuration(i.duration,pl)}</div>
     <small>{[i.bill?t('Rachunek','Bill'):tr(i.kind),groupLabel(i.group),timed?tr(i.priority):'',i.repeat!=='Once'?tr(i.repeat):'',i.end?'→ '+i.end:'',i.remind?'🔔':'',i.value?gbp(i.value):''].filter(Boolean).join(' · ')}</small>
+    {saved&&<small>{describeEdit(saved,i,pl).split(' · ').map(tr).join(' · ')}</small>}
     {i.kind==='Medication'&&i.notes&&<small>{t('Przedział','Window')} · {i.notes}</small>}
     {draft?.id===i.id&&<div className="fields draftFields">
      <label className="wide">{t('Tytuł','Title')}<input value={draft.title} maxLength={160} onChange={e=>patch({title:e.target.value})}/></label>

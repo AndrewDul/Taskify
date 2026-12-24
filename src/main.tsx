@@ -22,12 +22,12 @@ import {Insights} from './insights'
 import {WorkspaceEditor} from './workspace'
 import {areaOf,areaKind,defaultAreas,layoutOf,colours,removeGroup} from '../shared/workspace'
 import {Finance} from './finance'
-import {Assistant,Ribbon} from './assistant'
+import {Assistant,Ribbon,type Saved} from './assistant'
 import {Startup,Conflict,type Workspace} from './startup'
 import {readGuest,saveGuest,PlanConflict} from './guest'
 import {Amount,Dialog,Editor} from './editor'
 import {askText,confirmAction} from './questions'
-import {api,cloudEnabled,disconnectChat,enableChat,pushEnabled,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
+import {api,NoAnswer,cloudEnabled,disconnectChat,enableChat,pushEnabled,calendar,disablePush,download,enablePush,install,native,refresh,sendDevice,standalone,prepareBrowserAI} from './device'
 import './styles.css'
 import './glass.css'
 import './workspace.css'
@@ -123,6 +123,7 @@ function Planner({user,guest,initial}:Workspace){
   go('Calendar','',true);choose(action.target);calScope(action.group||'')
   if(action.view)mode(action.view)
  }
+ const canUndo=()=>!!undo&&current.current===undo.after&&!writing.current
  function control(action:Action){
   const {mode,target}=action
   if(mode==='calendar')openCalendar(action)
@@ -140,7 +141,13 @@ function Planner({user,guest,initial}:Workspace){
   }
   if(mode==='mail')void act(()=>emailAlerts(target==='enable'))
   if(mode==='theme')theme(target==='pearl')
-  if(mode==='page')go(target,'',target!=='Tasky')
+  if(mode==='language'){setUI(target);refreshLanguage(uiLanguage)}
+  if(mode==='check'){check();return}
+  if(mode==='undo'){
+   if(!canUndo())return
+   void confirmAction(tr('Undo last change')+'?',tr('Undo last change')).then(ok=>{if(ok)void undoChange()})
+  }
+  if(mode==='page'){go(target,'',target!=='Tasky');if(action.month)selectMonth(action.month)}
   if(mode==='group')go('Tasks',target,true)
   if(mode==='panel'){
    if(target!=='Account'){dock(true);setDayOpen(false)}
@@ -173,6 +180,17 @@ function Planner({user,guest,initial}:Workspace){
  const [advice,askAdvice]=useState(0)
  const [feedback,requestFeedback]=useState<Item>()
  const [answered,setAnswered]=useState('')
+ // Settings show the last step that is really known about an alert.
+ const [alertNote,noteAlert]=useState('')
+ useEffect(()=>{
+  if(popup!=='Settings'||!signed||!pushEnabled())return
+  let live=true
+  api('alerts').then(({push})=>{
+   const known={accepted:tr('The last alert was accepted by the push service.'),received:tr('The last alert reached this browser.'),failed:tr('The last alert could not be sent.')}
+   if(live)noteAlert(known[push.last?.state as keyof typeof known]||(push.next?tr('The next alert is scheduled.'):''))
+  }).catch(()=>{if(live)noteAlert('')})
+  return ()=>{live=false}
+ },[popup,signed])
  const invite=dueCheck(p,today)&&answered!==today
  const [checkRequest,requestCheck]=useState(0)
  function check(){go('Tasky');requestCheck(n=>n+1)}
@@ -272,9 +290,11 @@ function Planner({user,guest,initial}:Workspace){
   },500)
   return ()=>clearInterval(t)
  },[focus,focusLength])
- async function change(next:Plan,base=p,undoing=false,startEmpty=false){
-  if(base!==current.current){flash(tr('Your plan changed. Please review it and try again.'));return false}
-  if(writing.current){flash(tr('Finishing the previous change. Try again.'));return false}
+ async function change(next:Plan,base=p,undoing=false,startEmpty=false){return (await commit(next,base,undoing,startEmpty)).ok}
+ // Returns the plan as storage holds it, so a caller can check the real result.
+ async function commit(next:Plan,base=p,undoing=false,startEmpty=false):Promise<Saved>{
+  if(base!==current.current){flash(tr('Your plan changed. Please review it and try again.'));return {ok:false,certain:true}}
+  if(writing.current){flash(tr('Finishing the previous change. Try again.'));return {ok:false,certain:true}}
   writing.current=true;busy(true)
   try{
    if(!undoing)next=observeChanges(current.current,next)
@@ -283,10 +303,22 @@ function Planner({user,guest,initial}:Workspace){
    next=valid.data
    const problem=planIssue(base,next)
    if(problem)throw Error(problem)
-   if(signed){const out=await api('state',{plan:next,rev:revision.current});revision.current=out.rev}
+   let alerts:Saved['alerts']
+   if(signed){
+    const request={plan:next,rev:revision.current}
+    // The server confirms a repeat of the same save without writing it again.
+    const out=await api('state',request).catch(async e=>{
+     if(!(e instanceof NoAnswer))throw e
+     await new Promise(done=>setTimeout(done,700))
+     return api('state',request)
+    })
+    if(out.stored!==true)throw new NoAnswer()
+    revision.current=out.rev;alerts=out.alerts
+   }
    else {
     const snapshot=guestSnapshot.current!
     guestSnapshot.current=await saveGuest(localStorage,{...snapshot,demo:!startEmpty&&snapshot.demo},next)
+    next=guestSnapshot.current.plan
    }
    const reversible=!undoing&&base.health===next.health&&base.learnPatterns===next.learnPatterns&&
     JSON.stringify([base.checkins,base.outreach,base.past,base.memory,base.memoryDates,base.openTopics])===JSON.stringify([next.checkins,next.outreach,next.past,next.memory,next.memoryDates,next.openTopics])
@@ -297,11 +329,11 @@ function Planner({user,guest,initial}:Workspace){
     try{localStorage.setItem('taskify-refresh',crypto.randomUUID())}catch{/* also checked on resume */}
    }
    void refresh(next,signed).catch(()=>flash(tr('Saved. Push sync is pending. Check Settings.')))
-   return true
+   return {ok:true,certain:true,plan:next,alerts}
   }catch(e){
    if(e instanceof PlanConflict)setConflict(next)
    else flash((e as Error).message)
-   return false
+   return {ok:false,certain:!(e instanceof NoAnswer)}
   }finally{writing.current=false;busy(false)}
  }
  function create(kind:Kind='Task',d=tab==='Calendar'?day:today,destination?:string){
@@ -408,7 +440,7 @@ function Planner({user,guest,initial}:Workspace){
  function calendarBoard(){
   const firstDay=view==='Month'?monday(day.slice(0,8)+'01'):monday(day)
   const cells=Array.from({length:view==='Month'?42:7},(_,i)=>shift(firstDay,i))
-  const preview=pendingItems.filter(i=>i.date===day&&(!calFilter||i.group===calFilter)&&!p.items.some(old=>old.id===i.id))
+  const preview=pendingItems.filter(i=>i.date===day&&(!calFilter||i.group===calFilter)&&!p.items.some(old=>old.id===i.id&&old.date===i.date&&old.time===i.time&&old.duration===i.duration))
   const dayItems=onDay(p,day).filter(i=>!calFilter||i.group===calFilter)
   const overnight=carried(p,day).filter(i=>!calFilter||i.group===calFilter)
   return <section className="panel full"><div className="line wrap"><div className="segment">{['Day','Week','Month'].map(t=><button key={t} className={view===t?'chosen':''} onClick={()=>mode(t)}>{tr(t)}</button>)}</div><span className="grow"/><button className="soft" onClick={()=>choose(today)}>{tr("Today")}</button><button className="icon" aria-label={tr("Previous")} onClick={()=>moveDay(-1)}><ChevronLeft/></button><strong>{formatDay(day,{month:'long',year:'numeric'})}</strong><button className="icon" aria-label={tr("Next")} onClick={()=>moveDay(1)}><ChevronRight/></button></div>
@@ -502,7 +534,7 @@ function Planner({user,guest,initial}:Workspace){
    <hr/><b>{tr("Device & reminders")}</b>
    {standalone&&!native?<small>{tr("Open Launch-Taskify.cmd for device notifications, installation and account access.")}</small>:<div className="line wrap"><button className="soft" onClick={()=>act(()=>enablePush(signed?user.pub||'':'',true,p))}><Bell/> {tr("Enable alerts")}</button><button className="soft" onClick={()=>act(async()=>{await disablePush(signed);return tr('Alerts disabled here.')})}>{tr("Disable")}</button>
    {native?<button className="soft" onClick={()=>sendDevice('alarms')}>{tr("Alarm permission")}</button>:<button className="soft" onClick={()=>act(async()=>{if(!await install())open('Install Taskify')})}><Download/> {tr("Install Taskify")}</button>}</div>}
-   <div className="hint">{native?tr('Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.'):pushEnabled()?tr('Push subscription saved on this browser.'):localStorage.foreground?tr('Foreground notifications only.'):tr('In-app reminders only. Sign in for background push. On iPhone install Taskify first.')}</div>
+   <div className="hint">{native?tr('Enable alerts and allow alarms to ring. Open Taskify regularly to refresh the next 60 alerts within 90 days. Check your system Clock for important alarms.'):pushEnabled()?tr('Push subscription saved on this browser.')+(alertNote?' '+alertNote:''):localStorage.foreground?tr('Foreground notifications only.'):tr('In-app reminders only. Sign in for background push. On iPhone install Taskify first.')}</div>
    {native&&<><b>{tr("Phone calendar")}</b><div className="hint">{tr("One-way updates for timed tasks, events, study and habits. Edits and deletions in Taskify update those calendar copies. Your calendar provider may sync these titles to its cloud. Alarms and private reminders are excluded.")}</div><div className="line wrap">
     <button className="soft" onClick={async()=>{if(demo)return flash(tr('Start an empty planner first to avoid copying demo data.'));if(await confirmAction(tr('Allow calendar access to keep timed entries updated? New entries will also sync.'),tr('Link calendar')))sendDevice('link',calendarItems(p))}}>{tr("Link calendar")}</button>
     <button className="soft" onClick={()=>sendDevice('unlink')}>{tr("Stop updates")}</button>
@@ -556,7 +588,7 @@ function Planner({user,guest,initial}:Workspace){
     <small>{tr("Future changes are available after the last paid date. A separate single bill keeps its own payment.")}</small>
    </div>}
    {popup==='Focus'&&<div className="focusPanel stack">
-    <small>{focus?tr('Focus in progress'):remain===focusLength*60?'Ready':'Paused'}</small>
+    <small>{focus?tr('Focus in progress'):tr(remain===focusLength*60?'Ready':'Paused')}</small>
     <h3>{focusTask?.title||tr('One thing at a time')}</h3>
     {focusTask&&!done(focusTask,focusTask.date)&&<button className="link" disabled={saving} onClick={async()=>{
      if(await toggle(focusTask,focusTask.date)){focusFor(0);left(focusLength*60);setFocusItem(undefined);close()}
@@ -610,7 +642,7 @@ function Planner({user,guest,initial}:Workspace){
   <div className="crumb"><span className="desk">{tr("Workspace")}</span><ChevronRight className="desk"/>{group?groupLabel(group):area?areaLabel(area):tr(currentTab)}</div><div className="grow"/>{demo&&<button className="demo" onClick={newPlanner}>{tr("Demo · Start empty")}</button>}{(!!focus||remain<focusLength*60)&&<button className="icon timerReturn" aria-label={tr("Open focus timer")} onClick={()=>open('Focus')}><Timer/></button>}{undo&&<button className="icon undo" title={tr("Undo last change")} aria-label={tr("Undo last change")} disabled={saving} onClick={undoChange}><RotateCcw/></button>}<button className="icon bell" aria-label={tr("Reminders")} onClick={()=>open('Reminders')}><Bell/>{(!!due.length||invite||notice)&&<i/>}</button><button aria-label={tr("Settings")} className="icon" onClick={()=>open('Settings')}><Settings/></button>{home&&newItemButton}
   {!home&&<button className="floatAI desk" onClick={()=>go('Tasky')}><MessagesSquare/>{tr("Ask Tasky")}</button>}
  </div>
- <Assistant operate={operate} compact={companion} previewItems={previewItems} selectedDate={day} reveal={date=>{choose(date);calScope('')}} interrupted={!!(popup&&!inline||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} notify={flash} signed={signed} cheering={!!cheer}
+ <Assistant operate={operate} compact={companion} previewItems={previewItems} selectedDate={day} reveal={date=>{choose(date);calScope('')}} interrupted={!!(popup&&!inline||edit||focus||saving)} revision={revision.current} emailStatus={signed&&user.mailConfigured?(emailOn?'enabled':'available'):'off'} editItem={setEdit} advice={advice} onSessionResponse={setAnswered} feedback={feedback} checkRequest={checkRequest} control={control} canUndo={canUndo} focus={startFocus} customise={customise} key={user.email||String(demo)} p={p} change={change} commit={commit} notify={flash} signed={signed} cheering={!!cheer}
   cloud={!!user.ai} openMemory={()=>open('Tasky memory')} openGroup={g=>go('Tasks',g)} active={home||companion} dayOpen={dayOpen} setDayOpen={setDayOpen}
   greeting={greeting()+(first?', '+first:'')} date={homeDay(today)}>
   {home&&content()}

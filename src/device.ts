@@ -26,25 +26,34 @@ let session='guest'
 export function bindSession(value:string){session=value}
 // A previous opt-in covered only selected prompts. All-message mode needs fresh consent.
 const scope=()=>session==='guest'?sessionStorage:localStorage
-const modeKey=()=>'taskify.chat.all.v1.'+session
+// The second version adds monthly totals. Earlier consent does not cover them,
+// so it is asked again. An earlier refusal still counts.
+const modeKey=()=>'taskify.chat.all.v2.'+session
+const refused=()=>scope().getItem('taskify.chat.all.v1.'+session)==='off'
 export const cloudEnabled=()=>scope().getItem(modeKey())==='on'
-export const cloudPending=()=>scope().getItem(modeKey())===null
+export const cloudPending=()=>scope().getItem(modeKey())===null&&!refused()
 export function disconnectChat(){scope().setItem(modeKey(),'off')}
 export async function enableChat(pl:boolean){
  const initial=session
  const ok=await confirmAction(pl?
-  'Wysyłać każdą wiadomość czatu do GPT-OSS 120B przez Cloudflare, także wiadomości o zdrowiu i finansach? Dołączę fragmenty rozmowy, szkic, wybrane wspomnienia, grupy, budżet i wpisy poza prywatnymi przypomnieniami. Nie wpisuj haseł ani kluczy. Możesz wyłączyć to w Ustawieniach.':
-  'Send every chat message to GPT-OSS 120B via Cloudflare, including health and financial messages? Includes recent conversation excerpts, draft, selected memories, groups, budget and entries except private reminders. Do not type passwords or keys. Turn off in Settings.',
+  'Wysyłać każdą wiadomość czatu do GPT-OSS 120B przez Cloudflare, także wiadomości o zdrowiu i finansach? Dołączę fragmenty rozmowy, szkic, wybrane wspomnienia, grupy i wpisy poza prywatnymi przypomnieniami. Gdy pytanie tego wymaga, wyślę też kwoty celów i sumy miesiąca: dochód, koszty, rezerwę, wydatki, rachunki, oszczędności i dostępne środki. Lista pojedynczych wydatków i rachunków zostaje w Taskify. Nie wpisuj haseł ani kluczy. Możesz wyłączyć to w Ustawieniach.':
+  'Send every chat message to GPT-OSS 120B via Cloudflare, including health and financial messages? Includes recent conversation excerpts, draft, selected memories, groups and entries except private reminders. When a question needs them, also goal amounts and totals of a month: income, costs, reserve, spending, bills, savings and money left. The list of single expenses and bills stays in Taskify. Do not type passwords or keys. Turn off in Settings.',
   pl?'Zezwól':'Allow',pl?'Anuluj':'Cancel')
  if(!ok||session!==initial)return false
  scope().setItem(modeKey(),'on')
  return true
 }
 export const pushEnabled=()=>session!=='guest'&&localStorage.pushOn===session
+// The request may have worked although no usable answer came back.
+export class NoAnswer extends Error{
+ constructor(){super(tr('The save could not be confirmed. Reload to check your plan.'))}
+}
 export async function api(route:string,body?:unknown){
  const headers={'Content-Type':'application/json','X-Taskify-Session':session}
- const r=await fetch('/api/'+route,body===undefined?{cache:'no-store',headers}:{method:'POST',headers,body:JSON.stringify(body)})
- const value=await r.json()
+ const lost=(error:unknown):never=>{throw route==='state'?new NoAnswer():error}
+ const r=await fetch('/api/'+route,body===undefined?{cache:'no-store',headers}:{method:'POST',headers,body:JSON.stringify(body)}).catch(lost)
+ const value=await r.json().catch(lost)
+ if(value.code==='UNCONFIRMED')throw new NoAnswer()
  if(value.code==='SESSION_CHANGED'||r.status===401&&session!=='guest'){
   window.dispatchEvent(new Event('taskify-session-changed'))
   throw Error(tr('Your session has changed. Reload Taskify.'))

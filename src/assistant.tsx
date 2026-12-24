@@ -1,5 +1,5 @@
 import {usePlay,PlayMenu} from './tasky-play'
-import {tr,localLabel,uiLanguage} from './i18n'
+import {tr,localLabel,localLines,uiLanguage} from './i18n'
 import {budgetLabel} from '../shared/languages'
 import {constraints} from '../shared/constraints'
 import {outreachTurn,feedbackFor,offerAllowed} from '../shared/outreach'
@@ -29,7 +29,7 @@ import {LayoutPreview} from './workspace'
 import {workspaceCommand,layoutOf} from '../shared/workspace'
 import {billCommand} from '../shared/bills'
 import {dayCommand,focusPlan,pace,suggestTask,type Pulse} from '../shared/day'
-import {detectLanguage,exact,fatigue,help,language,languageCommand,languages,primary,repairInput} from '../shared/languages'
+import {detectLanguage,messageLanguage,exact,fatigue,help,language,languageCommand,languages,primary,repairInput} from '../shared/languages'
 import {dueCheck,logCheck} from '../shared/wellbeing'
 import {Briefing,CheckIn,NextStep} from './briefing'
 import {Drafts} from './drafts'
@@ -44,7 +44,7 @@ import {planningTurn,chatLimit} from '../shared/planning-turn'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,AudioLines,CalendarDays,Check,ChevronUp,Clock3,LayoutDashboard,Mic,Ellipsis,Eraser,Timer,SlidersHorizontal,Heart,BrainCircuit,Wallet} from 'lucide-react'
 import {itemIssue} from '../shared/schedule'
-import {empty,scheduled,formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
+import {empty,nextAlerts,scheduled,formatDay,gbp,minutes,onDay,dateKey,done,planSchema,type Item,type Plan} from '../shared/planner'
 import {approve,merge,explicitEntry,talk,revise,studyWindow,sensitiveText,type Change,type Reply} from '../shared/tasky'
 import {NeuralCorner,ReplyOrb,type ReplyTone} from './neural'
 import {decline,nextQuestion,organise,type Question} from '../shared/organiser'
@@ -57,7 +57,11 @@ import {disruption} from '../shared/disruption'
 import {recordChoice} from '../shared/choices'
 import {timedRequest} from '../shared/timing'
 import {native,pushEnabled,api,cloudEnabled,cloudPending,enableChat,localAI,standalone} from './device'
-import {appendTurn,chatHistory,decisionDraft,emptyChat} from '../shared/conversation'
+import {appendTurn,chatHistory,decisionDraft,emptyChat,forgetChat} from '../shared/conversation'
+import {draftFits,draftPayload,planChanged,settleReply,type ChatReply} from '../shared/draft'
+import {describe,verify,type Delivery} from '../shared/outcome'
+import {createOperation,type Operation} from '../shared/operation'
+import {forgetHistory,historyLines,recordCancel,recordSave,recordTurn,type Exchange} from '../shared/history'
 // Restart the deadline on each edit without restarting the animation on every key.
 function useRecent(value:unknown,duration:number){
  const [recent,setRecent]=useState(false)
@@ -74,16 +78,18 @@ const waves=Array.from({length:86},(_,i)=>{
  return <path key={i} d={`M -5 ${195-f*90} C 110 ${200-f*150} 143 ${150+f*62} 247 ${124+f*50} S 399 ${5+f*100} 490 ${36+f*55} S 649 ${170-f*192} 811 ${33+f*85}`} opacity={.13+.44*(Math.cos(i*.063)**2)}/>
 })
 export function Ribbon(){return <svg className="ribbon" viewBox="0 0 790 225" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="t" x1="0%" x2="95%" y1="0%" y2="10%"><stop stopColor="#989cb1" stopOpacity="0"/><stop offset=".32" stopColor="#a5aabe" stopOpacity=".09"/><stop offset=".62" stopColor="#eef3ff" stopOpacity=".66"/><stop offset=".85" stopColor="white"/><stop offset="1" stopColor="#adbbd1" stopOpacity=".35"/></linearGradient></defs><g stroke="url(#t)" strokeWidth=".66">{waves}</g></svg>}
+export type Saved={ok:boolean,certain:boolean,plan?:Plan,alerts?:{push:number|null,email:number|null}|null}
 type Props={
+ commit:(p:Plan)=>Promise<Saved>
  interrupted:boolean;revision:number;
  emailStatus:'off'|'available'|'enabled';editItem:(i:Item)=>void;advice:number;onSessionResponse:(day:string)=>void;feedback?:Item;checkRequest:number
- control:(command:Action)=>void
+ control:(command:Action)=>void;canUndo:()=>boolean
  focus:(n:number,item?:Item)=>void; customise:()=>void
  p:Plan; change:(p:Plan)=>Promise<boolean>; notify:(msg:string)=>void; signed:boolean; cloud:boolean
  operate:(el:HTMLElement)=>void;selectedDate:string;previewItems:(items:Item[])=>void;compact:boolean; reveal:(date:string)=>void; openMemory:()=>void; openGroup:(group:string)=>void; active:boolean; dayOpen:boolean; setDayOpen:(a:boolean)=>void
  greeting:string; date:string; children:React.ReactNode; cheering:boolean
 }
-export function Assistant({operate,selectedDate,previewItems,compact,reveal,interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,focus,customise,p,change,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
+export function Assistant({operate,selectedDate,previewItems,compact,reveal,interrupted,revision,emailStatus,editItem,advice,onSessionResponse,feedback,checkRequest,control,canUndo,focus,customise,p,change,commit,notify,signed,cloud,openMemory,openGroup,active,dayOpen,setDayOpen,greeting,date,children,cheering}:Props){
  const [chat,log]=useState(emptyChat),[prompt,set]=useState(''),[busy,wait]=useState(false),[proposal,offer]=useState<Change>(),[follow,ask]=useState(''),[listening,listen]=useState(false)
  useEffect(()=>{previewItems(proposal?.items?.filter(i=>scheduled(i)&&!i.private&&i.kind!=='Medication')||[])},[proposal,previewItems])
  const {messages}=chat
@@ -112,7 +118,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
  const [helpOffer,setHelpOffer]=useState<Guide>()
  const [dialog,setDialog]=useState<Question>()
  const [suggestions,suggest]=useState<string[]>()
- const [lastQuestion,question]=useState('')
+ const [lastQuestion,question]=useState(''),[openQuestion,raise]=useState('')
  const [polish,setPolish]=useState(false)
  const [alarms,setAlarms]=useState<string[]>([])
  const [tone,setTone]=useState<ReplyTone>('reply')
@@ -175,8 +181,17 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
  useEffect(()=>{
   localTurns.current=[];recallThread.current=undefined;relativeChoice.current=undefined;entity.current=undefined
  },[p,local])
- const cloudTurns=useRef<string[]>([])
+ const cloudTurns=useRef<Exchange[]>([])
  const cloudBusy=useRef(false)
+ const notesBefore=useRef(p.memory)
+ useEffect(()=>{
+  const before=notesBefore.current
+  notesBefore.current=p.memory
+  const removed=before.filter(n=>!p.memory.includes(n)),added=p.memory.filter(n=>!before.includes(n))
+  if(!removed.length)return
+  cloudTurns.current=forgetHistory(cloudTurns.current,removed,added)
+  log(chat=>forgetChat(chat,removed,added))
+ },[p.memory])
  const wantsCloud=()=>!standalone&&(cloudEnabled()||cloud&&cloudPending())
  const mode=wantsCloud()?'GPT-OSS 120B':local|| (builtin&&localStorage.builtinAI==='yes'?
   (tr('Device AI')):(tr('Local commands')))
@@ -258,10 +273,10 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   return ()=>{clearTimeout(timer);clearInterval(again)}
  },[p,active,interrupted,messages.length,dayOpen,survey,step,menu,prompt,busy,listening,proposal,missing,support,dialog,follow,pick,routine,reviewState,helpOffer,lang.code,signed])
  const count=(b:object)=>{if(signed)api('activity',b).catch(()=>{})}
- function present(result:Reply,pl:boolean){
+ function present(result:Reply,pl:boolean,spoken=language(pl?'pl-PL':'en-GB')){
   explanation.current=result.explanation
   setHelpOffer(undefined);showSurvey(false);showStep(false)
-  setLang(language(pl?'pl-PL':'en-GB'));setPolish(pl);setAlarms([])
+  setLang(spoken);setPolish(pl);setAlarms([])
   if(!result.change||planSchema.safeParse(merge(p,result.change)).success){
    offer(result.change);snapshot.current=p;suggest(result.choices);question(result.text);add(result.text,false,true)
   }else add(localLabel(pl?'Sprawdź dane. Nie udało się przygotować zmian.':'Check the details. I could not prepare those changes.','Check the details. I could not prepare those changes.'),false,true)
@@ -280,6 +295,19 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   setReview(result.next);present(result,result.pl)
  },[feedback])
  const committing=useRef(false)
+ // Each draft has one operation. It can be approved again only after a failure.
+ const operations=useRef(new WeakMap<Change,Operation>())
+ const operationFor=(draft:Change)=>{
+  let run=operations.current.get(draft)
+  if(!run||run.state==='discarded')operations.current.set(draft,run=createOperation())
+  return run
+ }
+ useEffect(()=>{
+  if(!proposal)return
+  const run=operationFor(proposal)
+  run.present()
+  return ()=>{run.discard()}
+ },[proposal])
  const screenIndex=useRef<ScreenIndex>({})
  async function apply(){
   if(committing.current)return
@@ -287,37 +315,63 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   planning.save()
   try{await saveDraft()}finally{planning.retry();committing.current=false}
  }
+ // What storage and the server confirm about the next alert of these entries.
+ function deliveryOf(result:Saved,rings:Item[]):Delivery{
+  if(native)return 'native'
+  if(!signed)return 'open'
+  const at=result.plan&&nextAlerts({...result.plan,items:result.plan.items.filter(i=>rings.some(r=>r.id===i.id))},Date.now(),1)[0]?.at
+  if(!at||!result.alerts)return 'unknown'
+  if(pushEnabled()&&result.alerts.push&&result.alerts.push<=at)return 'push'
+  return result.alerts.email&&result.alerts.email<=at?'email':pushEnabled()?'unknown':'open'
+ }
  async function saveDraft(){
   if(!proposal||busy||editing)return
-  if(snapshot.current!==p||planning.stale(p)){planning.reset();offer(undefined);add(localLabel(polish?'Plan się zmienił. Zapytaj ponownie, żebym mógł sprawdzić aktualne dane.':'Your plan has changed. Please ask again so I can check the latest details.','Your plan has changed. Please ask again so I can check the latest details.'),false,false,'warning');return}
+  // An unrelated save, such as ticking off another task, keeps the draft valid.
+  if(snapshot.current!==p&&!(snapshot.current&&draftFits(proposal,snapshot.current,p))||planning.stale(p)){planning.reset();offer(undefined);add(localLabel(polish?'Plan się zmienił. Zapytaj ponownie, żebym mógł sprawdzić aktualne dane.':'Your plan has changed. Please ask again so I can check the latest details.','Your plan has changed. Please ask again so I can check the latest details.'),false,false,'warning');return}
   for(const item of proposal.items||[]){
    const issue=itemIssue(item,p.items.find(old=>old.id===item.id),new Date(),polish)
    if(issue){add(issue,false,true,'warning');return}
   }
   if(proposal.grantHealth){
-   if(proposal.items?.some(i=>!i.remind)){add(localLabel(polish?'Włącz przypomnienie w szkicu.':'Enable the reminder in your draft.','Enable the reminder in your draft.'),false,true);return}
+   if(proposal.items?.some(i=>i.kind==='Medication'&&!i.remind)){add(localLabel(polish?'Włącz przypomnienie w szkicu.':'Enable the reminder in your draft.','Enable the reminder in your draft.'),false,true);return}
    if(!p.health&&!await confirmAction((localLabel(polish?'Zgadzasz się na zapis prywatnego harmonogramu i etykiety? Zgodę możesz wycofać w Ustawieniach. ':'Store the private schedule and label? You can withdraw consent in Settings. ','Store the private schedule and label? You can withdraw consent in Settings. '))+
     (signed?(localLabel(polish?'Dane zapiszę na Twoim koncie.':'Saved in your local account.','Saved in your local account.')):(localLabel(polish?'Dane gościa są w tej przeglądarce bez szyfrowania.':'Guest storage is unencrypted in this browser.','Guest storage is unencrypted in this browser.'))),localLabel(polish?'Zgadzam się':'I agree','I agree'),localLabel(polish?'Anuluj':'Cancel','Cancel'))){
     offer(undefined);add(localLabel(polish?'Nie zapisuję przypomnień.':'Reminders discarded.','Reminders discarded.'),false,true);return
    }
   }
+  const next=approve(p,proposal),run=operationFor(proposal)
+  if(!planChanged(p,next)){offer(undefined);raise('');add(localLabel(polish?'Plan już tak wygląda, więc niczego nie zmieniłem.':'The plan already looks like this, so nothing has changed.','The plan already looks like this, so nothing has changed.'),false,true);return}
+  if(!run.approve())return
+  // The whole draft is written at once. If a part of it cannot be, nothing is.
+  if(verify(p,proposal,next).state!=='verified'){
+   run.fail()
+   add(localLabel(polish?'Nie mogę wykonać całego szkicu, więc niczego nie zapisałem. Popraw go lub opisz zmianę jeszcze raz.':'I could not carry out the whole draft, so nothing was saved. Correct it or describe the change again.','I could not carry out the whole draft, so nothing was saved. Correct it or describe the change again.'),false,true,'warning')
+   return
+  }
+  run.start()
   wait(true)
-  const ok=await change(approve(p,proposal))
-  if(ok){
-   if(cloudTurns.current.length)cloudTurns.current=[...cloudTurns.current,'Taskify: user approved and saved the draft.'].slice(-12)
+  const result=await commit(next)
+  if(!result.ok||!result.plan){
+   run.fail()
+   if(!result.certain)add(localLabel(polish?'Nie mam potwierdzenia zapisu. Szkic czeka. Możesz zatwierdzić go ponownie, nic się nie powieli.':'I have no proof that this was saved. The draft is waiting. You can approve it again, nothing will be doubled.','I have no proof that this was saved. The draft is waiting. You can approve it again, nothing will be doubled.'),false,true,'warning')
+  }else{
+   const outcome=verify(p,proposal,result.plan)
+   run.stored();run.settle(outcome.state)
+   cloudTurns.current=recordSave(cloudTurns.current,proposal)
    const scheduledItem=proposal.items?.find(scheduled)
    if(scheduledItem)reveal(scheduledItem.date)
    planning.reset()
    setAlarms(proposal.items?.filter(i=>i.remind&&['Alarm','Medication'].includes(i.kind)).map(i=>i.id)||[])
    previousNote.current=proposal.memory&&!briefKey(proposal.memory)?proposal.memory:undefined
-   const saved=proposal.history!==undefined?(proposal.history?(localLabel(polish?'Historia pamięci włączona.':'Memory history enabled.','Memory history enabled.')):(localLabel(polish?'Poprzednie wersje usunięte.':'Older versions erased.','Older versions erased.'))):proposal.forget&&proposal.memory?(localLabel(polish?'Notatka poprawiona.':'Note updated.','Note updated.')):proposal.forget?(localLabel(polish?'Notatka usunięta.':'Note forgotten.','Note forgotten.')):proposal.remove?(localLabel(polish?'Wpis usunięty.':'Entry removed.','Entry removed.')):proposal.memory&&proposal.items?(localLabel(polish?'Plan i preferencja zapisane w Taskify.':'Plan and preference saved in Taskify.','Plan and preference saved in Taskify.')):proposal.topic?(localLabel(polish?'Temat zapisany. Możemy do niego wrócić.':'Saved for our next conversation.','Saved for our next conversation.')):
-    proposal.facts?(localLabel(polish?'Zapisane wpisy w pamięci':'Saved memory entries','Saved memory entries'))+' · '+proposal.facts.length:
-    proposal.memory?(localLabel(polish?'Zapamiętam to przy planowaniu.':'I’ll use this when planning.','I’ll use this when planning.')):
-    proposal.items?.some(i=>i.kind==='Alarm')?(localLabel(polish?'Zapisano w Taskify. Do pobudki użyj też zegara w telefonie.':'Saved in Taskify. Use your phone clock for a reliable alarm.','Saved in Taskify. Use your phone clock for a reliable alarm.')):
-    (polish?'Plan zapisany w Taskify.':lang.code==='en-GB'?'Saved in Taskify.':lang.saved)
-   const message=proposal.budget&&!proposal.items?.length?(polish?'Budżet zapisany w Finansach.':'Budget saved in Finance.'):proposal.items?.length===1&&proposal.items[0].kind==='Goal'?(polish?'Cel zapisany w Celach.':'Goal saved in Goals.'):saved
-   offer(undefined);question('');add(proposal.removeGroup?(polish?'Grupa usunięta. Wpisy pozostały w Personal.':'Group removed. Entries kept in Personal.'):proposal.removeDay?(polish?'Usunięto wybrane wpisy.':'Selected entries removed.'):message+(proposal.items&&proposal.items.length>1?'\n'+dayLines(proposal.items,polish,true):''),false,true,'saved');count({reply:true})
-   const advice=reminderHelp(proposal.items?.filter(i=>!p.items.some(old=>old.id===i.id&&old.remind&&old.time===i.time&&old.date===i.date&&old.repeat===i.repeat))||[],polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled(),emailStatus)
+   // Only entries that ring from now on need a word about their delivery.
+   const rings=proposal.items?.filter(i=>i.remind&&!p.items.some(old=>old.id===i.id&&old.remind&&old.time===i.time&&old.date===i.date&&old.repeat===i.repeat))||[]
+   const delivery=deliveryOf(result,rings)
+   const advice=reminderHelp(delivery==='push'||delivery==='email'?rings.filter(i=>['Alarm','Medication'].includes(i.kind)):rings,polish,native,/Android|iPhone|iPad/.test(navigator.userAgent),standalone,pushEnabled(),emailStatus)
+   const words=(a:string,b:string)=>b==='Saved in Taskify.'&&!['pl-PL','en-GB'].includes(lang.code)&&uiLanguage==='en'?lang.saved:localLabel(polish?a:b,b)
+   offer(undefined);question('');raise('')
+   add(proposal.removeGroup&&outcome.state==='verified'&&outcome.met.length===1?(polish?'Grupa usunięta. Wpisy pozostały w Personal.':'Group removed. Entries kept in Personal.'):
+    describe(outcome,{pl:polish,delivery:advice&&['open','native'].includes(delivery)?undefined:delivery,locale:lang.code,today,words}),false,true,outcome.state==='verified'?'saved':'warning')
+   count({reply:true})
    if(advice)add(advice,false,true)
   }
   wait(false)
@@ -328,57 +382,69 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   if(cloudBusy.current)return
   cloudBusy.current=true
   wait(true)
-  const t=(a:string,b:string)=>lang.code==='pl-PL'?a:b
+  let pl=lang.code==='pl-PL'
+  const t=(a:string,b:string)=>localLabel(pl?a:b,b)
+  // Keep anything typed while the reply was on its way.
+  const restore=(text:string)=>set(typed=>typed.trim()?typed:text)
   try{
-   if(!cloudEnabled()&&!await enableChat(lang.code==='pl-PL'))return
+   if(!cloudEnabled()&&!await enableChat(pl))return
    if(live.current!==p||!cloudEnabled())return
+   // A fresh message sets the language of the reply. A name or a number does not.
+   const spoken=preferred?undefined:messageLanguage(input,['pl','en'].includes(uiLanguage)?lang:language(uiLanguage))
+   if(spoken){setLang(spoken);pl=spoken.code==='pl-PL'}
    set('');add(input,true,true);count({message:true})
-   const draft=proposal&&JSON.stringify({
-    items:proposal.items?.filter(i=>!i.private&&i.kind!=='Medication').map(({kind,title,date,time,duration,group,value,repeat,priority,remind})=>({kind,title,date,time,duration,group,GBP:value/100,repeat,priority,remind})),
-    budgetPennies:proposal.budget,memory:proposal.memory,groups:proposal.groups
-   })
+   const current=proposal&&snapshot.current&&draftFits(proposal,snapshot.current,p)?proposal:undefined
+   if(proposal&&!current){dismiss();add(t('Plan zmienił się w międzyczasie, więc poprzedni szkic jest nieaktualny.','The plan has changed since, so the earlier draft is out of date.'),false,true,'warning')}
+   // Ids and notes reach the local server only, so a correction can find its entry.
+   const draft=draftPayload(current,p)
    const popup=document.querySelector('.commandBoard .popup')
    const currentView=()=>document.querySelector('.commandBoard .popupTitle h2,.commandBoard .title h1')?.textContent||'Chat'
    const view=currentView()
-   const data=await api('chat',{prompt:input,consent:true,history:cloudTurns.current,selected:selectedDate,
+   const data=await api('chat',{prompt:input,consent:true,history:historyLines(cloudTurns.current),selected:selectedDate,
     view,form:!!popup?.querySelector('form'),
-    draft,rev:revision,plan:signed?undefined:p,language:preferred||'auto',pl:lang.code==='pl-PL'})
+    draft,rev:revision,plan:signed?undefined:p,language:preferred||'auto',pl})
    if(live.current!==p||!cloudEnabled()||!area.current)throw Error('Session changed')
    if(data.invalid){
-    add(t('Nie udało się zweryfikować propozycji GPT-OSS. Niczego nie zmieniłem. Możesz poprawić wiadomość i ponowić.','I could not validate the GPT-OSS proposal. No changes made. Edit and retry.'),false,true,'warning')
-    set(input);return
+    add([data.hint,t('Niczego nie zmieniłem. Możesz poprawić wiadomość i wysłać ją ponownie.','Nothing has changed. Edit the message and send it again.')].filter(Boolean).join(' '),false,true,'warning')
+    restore(input);return
    }
-   const result=data as Reply&{view?:Action,screen?:boolean,cancel?:boolean}
+   const result=data as Reply&ChatReply&{views?:Action[],view?:Action,screen?:boolean}
    if(editing){
     add(t('Najpierw zakończ edycję szkicu.','Finish editing the draft first.'),false,true)
-    set(input);return
+    restore(input);return
    }
-   let text=result.text
-   if(result.screen||result.cancel&&popup?.querySelector('form')){
+   const views=result.views||(result.view?[result.view]:[])
+   let text=result.text,settled:ReturnType<typeof settleReply>|undefined
+   if(result.screen||result.cancel&&popup?.querySelector('form')&&!views.length&&!result.change){
     if(view!==currentView()||popup!==document.querySelector('.commandBoard .popup'))throw Error('View changed')
     // A screen action may only use the user's literal command, never model text.
     text=screenCommand(input,screenIndex.current,operate)||t('Podaj nazwę przycisku lub napisz „pokaż przyciski”.','Use the button name or say “show buttons”.')
-   }else if(result.cancel){
-    dismiss()
-    text=t('Odrzuciłem szkic. Nic nie zapisano.','Draft discarded. Nothing saved.')
    }else{
-    if(result.view){
-     if(document.querySelector('.commandBoard .popup form.fields,.commandBoard .popup form.stack')){
-      add(t('Zapisz lub anuluj otwarty formularz.','Submit or cancel the open form first.'),false,true)
-      return
-     }
-     control(result.view)
+    // Settings keep an open form intact. Leaving it needs a decision first, so nothing runs by halves.
+    if(views.some(v=>!['theme','language','menu','play'].includes(v.mode))&&document.querySelector('.commandBoard .popup form.fields,.commandBoard .popup form.stack')){
+     add(t('Zapisz lub anuluj otwarty formularz. Niczego jeszcze nie zmieniłem.','Submit or cancel the open form first. Nothing has changed yet.'),false,true)
+     restore(input);return
     }
-    if(result.change){
-     dismiss()
-     present(result,lang.code==='pl-PL')
+    // Check an undo first. If it cannot run, no other step of the message runs either.
+    const blocked=views.some(v=>v.mode==='undo')&&!canUndo()
+    if(!blocked)for(const action of views){
+     if(action.mode!=='play'){control(action);continue}
+     minimise(false)
+     // Let a closing module leave first, so the walk uses the final layout.
+     window.setTimeout(()=>play.start.current(action.target as Parameters<typeof play.start.current>[0]),80)
     }
+    if(blocked)text=t('Nie ma zapisanej zmiany, którą można teraz cofnąć.','There is no saved change to undo now.')
+    settled=settleReply(current,blocked?{...result,text,said:text}:result,pl)
+    if(settled.replaces)dismiss()
+    if(settled.replaces&&settled.change){present({...result,text:localLines(settled.shown),change:settled.change},pl,spoken||lang);raise(settled.question)}
+    else add(localLines(settled.shown)||t('Gotowe.','Done.'),false,true)
    }
-   if(!result.change)add(text||t('Gotowe.','Done.'),false,true)
-   if(!result.screen)cloudTurns.current=[...cloudTurns.current,'User: '+input,'Tasky: '+text].slice(-12)
+   // Titles, amounts and lists written by the app stay out of the history.
+   if(settled)cloudTurns.current=recordTurn(cloudTurns.current,input,settled)
+   else add(text,false,true)
    count({reply:true})
   }catch{
-   set(input)
+   restore(input)
    add(t('Nie udało się odebrać odpowiedzi GPT-OSS. Sprawdź połączenie, limit i sesję. Wiadomość czeka na ponowienie.','GPT-OSS response unavailable. Check your connection, quota and session. Retry the message.'),false,true,'warning')
   }finally{cloudBusy.current=false;wait(false)}
  }
@@ -389,7 +455,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
    return
   }
   if(wantsCloud()){
-   if(shortcut&&exact(input,lang.cancel)){cloudTurns.current=[...cloudTurns.current,'Taskify: draft cancelled.'].slice(-12);dismiss();add(polish?'Nic nie zapisano.':'Nothing saved.',false,true);return}
+   if(shortcut&&exact(input,lang.cancel)){cloudTurns.current=recordCancel(cloudTurns.current);dismiss();add(polish?'Nic nie zapisano.':'Nothing saved.',false,true);return}
    return submitCloud(input)
   }
   cloudTurns.current=[]
@@ -856,7 +922,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
   planning.reset();setUntitled('');term.current=undefined;explanation.current=undefined;suggest(undefined);setHelpOffer(undefined);invitation.current=undefined
   setMissing(undefined)
   setReview(undefined);setRoutine(undefined);setSupport(undefined);setPick(undefined)
-  setEditing(false);setDialog(undefined);question('');ask('');offer(undefined)
+  setEditing(false);setDialog(undefined);question('');raise('');ask('');offer(undefined)
  }
  const openDraft=!!(untitled||planning.current?.story||planning.current?.list||planning.current?.pending||planning.current?.agenda||missing||routine||reviewState||dialog||follow||proposal)
  const choices=dialog?nextQuestion(dialog).choices:suggestions
@@ -919,7 +985,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
        {proposal.layout&&<LayoutPreview p={p} draft={proposal}/>}
        {proposal.removeGroup&&<p>{polish?'Usuń grupę':'Remove group'} · {proposal.removeGroup} → Personal</p>}
        {proposal.removeDay&&p.items.filter(i=>proposal.removeDay!.ids.includes(i.id)).map(i=><p key={i.id}>{dayLines([i],polish,true)}</p>)}
-       {proposal.remove&&p.items.filter(i=>i.id===proposal.remove).map(i=><p key={i.id}>{localLabel(polish?'Usuń':'Remove','Remove')} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
+       {(proposal.remove||proposal.removals)&&p.items.filter(i=>i.id===proposal.remove||proposal.removals?.includes(i.id)).map(i=><p key={i.id}>{localLabel(polish?'Usuń':'Remove','Remove')} · {i.title} · {i.group} · {i.date} {i.time}</p>)}
        {proposal.facts?.map(note=><React.Fragment key={note}>
         {replacedNotes(p,note).map(old=><p key={old}>{localLabel(polish?'Zastąp':'Replace','Replace')} · {old}</p>)}
         <p>{note}</p>
@@ -929,11 +995,13 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
        {proposal.rename&&<p>{proposal.rename.from} → {proposal.rename.to}</p>}
        {proposal.topic&&<p>{proposal.topic}</p>}
        {proposal.project&&<p>{proposal.project.title} · {proposal.project.due}</p>}
+       {proposal.projectDue&&<p>{proposal.projectDue.title} · {proposal.projectDue.due}</p>}
        {proposal.items?.some(i=>i.private)&&<small>{localLabel(polish?'Prywatna rutyna. Bez udostępniania w kalendarzu i kontekście AI.':'Private routine. Excluded from calendar sharing and AI context.','Private routine. Excluded from calendar sharing and AI context.')}</small>}
        {!proposal.project&&!proposal.layout&&proposal.groups?.map(g=><p key={g}>{localLabel(polish?'Grupa':'Group','Group')} · {g}</p>)}{proposal.memory&&<p>{proposal.memory}</p>}{proposal.budget&&Object.entries(proposal.budget).map(([k,v])=><p key={k}>{budgetLabel(k,polish)} · {gbp(v)}</p>)}
        {native&&proposal.items?.some(i=>i.remind&&i.kind!=='Alarm')&&<label className="switch">{localLabel(polish?'Poproś o dzwoniący budzik na telefonie':'Request a ringing phone alarm','Request a ringing phone alarm')}
         <input type="checkbox" disabled={editing||busy} checked={proposal.items.some(i=>i.ring)} onChange={e=>offer({...proposal,items:proposal.items?.map(i=>i.remind&&i.kind!=='Alarm'?{...i,ring:e.target.checked?true:undefined}:i)})}/></label>}
        {!!proposal.items?.length&&<Drafts p={p} items={proposal.items} update={items=>offer({...proposal,items,memory:proposal.memory&&items.some((i,k)=>i.duration!==proposal.items![k].duration||i.title!==proposal.items![k].title)?undefined:proposal.memory})} lang={lang} busy={busy} onEditing={setEditing}/>}
+       {openQuestion&&<small className="openQuestion">{openQuestion}</small>}
        <div className="line">
         <button className="white" disabled={busy||editing} onClick={apply}><Check/> {(proposal.removeDay||proposal.removeGroup)?(polish?'Usuń':'Remove'):(proposal.memory||proposal.facts||proposal.topic)&&!proposal.items?(localLabel(polish?'Zapamiętaj':'Remember','Remember')):lang.code==='en-GB'?tr('Save plan'):localLabel(primary(lang.save),'Save')}</button>
         <button className="soft" disabled={busy} onClick={()=>run(primary(lang.cancel),true)}>{localLabel(primary(lang.cancel),'Cancel')}</button>
@@ -977,7 +1045,7 @@ export function Assistant({operate,selectedDate,previewItems,compact,reveal,inte
          if(e.repeat||busy||editing||committing.current)return
          if(prompt.trim())void run(prompt)
          else if(proposal){
-          if(proposal.removeGroup||proposal.removeDay||proposal.remove||proposal.forget||proposal.history===false||proposal.grantHealth){
+          if(proposal.removeGroup||proposal.removeDay||proposal.remove||proposal.removals||proposal.forget||proposal.learn===false||proposal.history===false||proposal.grantHealth){
            add(polish?'Sprawdź zmianę i zatwierdź ją przyciskiem.':'Review the change and use the confirmation button.',false,true)
           }else void apply()
          }else if(planning.current?.story?.review)void run('Pokaż szkic')
