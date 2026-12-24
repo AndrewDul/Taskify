@@ -30,6 +30,10 @@ function normalise(text:string){
 export function withoutDuration(text:string){
  return normalise(text).replace(new RegExp(length,'giu'),' ')
 }
+// Every length in a text, in minutes.
+export function durationsIn(text:string){
+ return [...normalise(text).matchAll(new RegExp(length,'giu'))].map(([,number,unit,extra])=>Number(number.replace(',','.'))*(unit?60:1)+Number(extra||0)).filter(n=>n>0)
+}
 export function timedRequest(text:string){
  return /^(?:dodaj|zaplanuj|ustaw|add|schedule|create|study)\s/i.test(text)&&
   (length.test(normalise(text))||hasRange(text))

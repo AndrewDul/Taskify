@@ -1,3 +1,4 @@
+import {alike,kin,wordsOf} from './words.ts'
 import {briefKey,clean,memoryRequest,namedTopics,profileName,relevance,requestsMemory,sensitiveText,terms} from './memory.ts'
 import {dateKey} from './planner.ts'
 import type {Reply} from './tasky.ts'
@@ -138,4 +139,22 @@ export function deadlineOffer(raw:string,memory:string[],today:string):Reply|nul
   return {text:pl?'Sprawdź datę. Jaki jest aktualny termin?':'Please check the date. What is the current deadline?'}
  const command=(pl?'Zapamiętaj ustalenia o projekcie ':'Remember decisions about project ')+match[2]
  return decisionDraft(appendTurn(emptyChat(),{me:true,omit:false,text}),command,memory)
+}
+// Conversation history may repeat a note that is no longer true. A forgotten
+// note clears it. After a correction only lines with the old detail go.
+export function forgetTurns(lines:string[],removed:string[],added:string[]){
+ if(!removed.length)return lines
+ if(!added.length)return []
+ const now=new Set(added.flatMap(wordsOf))
+ const old=removed.flatMap(wordsOf).filter(w=>(w.length>=3||/\d/.test(w))&&![...now].some(v=>kin(v,w)))
+ return lines.filter(line=>{
+  const words=wordsOf(line)
+  const stale=old.some(w=>words.some(v=>kin(v,w)))
+  return !stale||added.some(note=>alike(note,line))
+ })
+}
+export function forgetChat(chat:Chat,removed:string[],added:string[]):Chat{
+ if(!removed.length)return chat
+ const keep=new Set(forgetTurns(chat.messages.map(m=>m.text),removed,added))
+ return {messages:chat.messages.map(m=>keep.has(m.text)?m:{...m,omit:true}),earlier:forgetTurns(chat.earlier,removed,added)}
 }

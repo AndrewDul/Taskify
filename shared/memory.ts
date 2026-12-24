@@ -3,7 +3,8 @@ import {adjustmentFor,adjustments,hasRule} from './feedback.ts'
 
 export const clean=(s:string)=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/\p{Diacritic}/gu,'')
 export const wellbeingText=(s:string)=>/\b(?:tired|exhausted|frustrat\w*|frustrac\w*|irytac\w*|zirytowan\w*|gniew\w*|smut\w*|sad|angry|mood|nastroj|samopoczuc\w*|fatigue|worn out|low energy|zmeczon\w*|wykonczon\w*|brak mi energii|wellbeing|well-being|mental|health|zdrow\w*|psych\w*|stres\w*|leki|lekow\w*|depres\w*|anxi\w*|panic\w*|panik\w*|terapi\w*|therap\w*|burnout|wypalon\w*|bezsenn\w*|insomnia|sleep\w*|sen|snem|snu|spie|spac|sypiam|zasnac|zasyp\w*|wysp(?:a|i|ywa)\w*|oddech\w*|breathing|lekarz\w*|doctor|diagnos\w*)\b/.test(clean(s))
-export const foreignCurrency=(s:string)=>/[$€¥₹₽]|(?:^|[\s\d])(?:zl(?:ot\w*)?|pln|eur|euro|usd|dollars?|dolar\w*|chf|jpy|cad|aud|cny|czk|inr|uah|rub|sek|nok|dkk|huf)(?=\b|\d)/.test(clean(s))
+// CAD is also a common subject, so it only counts as money next to a number.
+export const foreignCurrency=(s:string)=>/[$€¥₹₽]|(?:^|[\s\d])(?:zl(?:ot\w*)?|pln|eur|euro|usd|dollars?|dolar\w*|chf|jpy|aud|cny|czk|inr|uah|rub|sek|nok|dkk|huf)(?=\b|\d)|\d ?cad\b|\bcad ?\d/.test(clean(s))
 export const sensitiveText=(s:string)=>wellbeingText(s)||foreignCurrency(s)||/\bbills?\b|rachun(?:ek|k\w*)|medic|pill|\blek(?:i|ow|u)?\b|tablet|dawk|drugs|prescription|haslo|\bhas(?:l(?:a|em|ami|ach|u)|el)\b|password|passcode|api[ _-]?key|£|\bincome\b|zarab|wydat|saved|konto|salary|bank|zarob|pensj|dochod|oszczed|wyda[lm]|\b(?:token|secret|sekret|pin|private key|klucz api|iban|card number|numer karty)\b|\S+@\S+\.\S+|(?:\d[ -]?){13,}/.test(clean(s))
 export const withoutMemory=(s:string)=>/\b(?:bez pamieci|bez moich danych|without memory|ignore my preferences)\b/.test(clean(s))
 export const memoryRequest=(s:string)=>/^(?:co (?:o mnie )?(?:pamietasz|wiesz o mnie)|co mi ostatnio (?:dodales|zaplanowales)|nad czym pracujemy|co planowalismy|do czego wracamy|co masz w pamieci|kim jestem|who am i|jaki jest moj cel|czy pamietasz|do you remember|o czym (?:rozmawialismy|mowilismy)|co ustalilismy|jakie (?:mam|sa moje) cele|pokaz moje cele|what do you (?:know about me|remember)|what did we (?:discuss|agree|talk about)|what are my goals|show my goals)/.test(clean(s))
@@ -210,7 +211,7 @@ export function recall(p:Plan,pl:boolean,onlyProjects=false){
  return lines.join('\n\n')||(pl?'Nie mam jeszcze zapisanych ustaleń.':'No saved plans or preferences yet.')
 }
 
-const noise=new Set('the for this that with about when what which and have does can from your could please will should jak sie mam dla jest mnie moje co czy kto lub tym przy tylko ten teraz jeszcze jaki jaka kiedy prosze oraz'.split(' '))
+export const noise=new Set('the for this that with about when what which and have does can from your could please will should jak sie mam dla jest mnie moje co czy kto lub tym przy tylko ten teraz jeszcze jaki jaka kiedy prosze oraz'.split(' '))
 export function terms(text:string){
  return new Set((clean(text).match(/[a-z0-9]{2,}/g)||[]).filter(w=>!noise.has(w)&&!(/^\d+$/.test(w))))
 }
@@ -239,7 +240,7 @@ export function topicMatcher(names:string[]){
  }
 }
 // Compact offline vocabulary for common planner topics on devices without the encoder.
-function offlineWord(word:string){
+export function offlineWord(word:string){
  for(const [tag,re] of concepts)if(re.test(word))return tag
  return word
 }

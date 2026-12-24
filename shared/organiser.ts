@@ -17,6 +17,16 @@ const months=['stycznia|january','lutego|february','marca|march','kwietnia|april
 const dated=new RegExp('\\b(\\d{1,2}) ('+months.join('|')+')(?: (\\d{4}))?\\b')
 const iso=/\b(\d{4})-(\d{2})-(\d{2})\b/
 const ukDate=/\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b/
+// Every full or named date in a text and the place where it stands.
+export function datesIn(s:string,today:string){
+ const found:{date:string,at:number,text:string}[]=[]
+ for(const re of [iso,ukDate,dated])for(const m of s.matchAll(new RegExp(re,'g'))){
+  const date=dueDate(m[0],today)
+  if(date)found.push({date,at:m.index,text:m[0]})
+ }
+ for(const m of s.matchAll(/\b(?:pojutrze|day after tomorrow|jutro|jutra|jutrzejsz\w*|tomorrow)\b/g))found.push({date:shift(today,/pojutrze|after/.test(m[0])?2:1),at:m.index,text:m[0]})
+ return found
+}
 export const datePhrase=(s:string)=>s.match(iso)?.[0]||s.match(ukDate)?.[0]||s.match(dated)?.[0]
 export function dueDate(s:string,today:string){
  const named=s.match(dated),uk=s.match(ukDate)

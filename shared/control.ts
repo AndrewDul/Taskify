@@ -3,7 +3,10 @@ import {clean} from './memory.ts'
 import {findArea,layoutOf} from './workspace.ts'
 import {type Plan} from './planner.ts'
 
-export type Action={view?:string,group?:string,minutes?:number,mode:'calendar'|'tasks'|'timer'|'search'|'close'|'mail'|'theme'|'page'|'panel'|'group'|'form'|'menu'|'check',target:string}
+export type Action={month?:string,view?:string,group?:string,minutes?:number,mode:'calendar'|'tasks'|'timer'|'search'|'close'|'mail'|'theme'|'page'|'panel'|'group'|'form'|'menu'|'check'|'language'|'undo'|'play',target:string}
+// Interface languages that a chat command may select. A test keeps this list in
+// step with the available translations.
+export const interfaceCodes=['pl','en','hi','ro','cs','ru','de','bg','lt','zh-CN','fr','es','it','ko','ja']
 export type Guide={action:Action,text:string,pl:boolean,ask:boolean}
 const panels=[
  ['Privacy',/prywatnos|privacy/,'Settings → Privacy'],
