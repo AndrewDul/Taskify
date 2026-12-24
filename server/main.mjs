@@ -56,6 +56,8 @@ const mailTimer=!test&&mail.configured?setInterval(()=>mail.tick().catch(()=>con
 const owner=process.env.TASKIFY_OWNER?.trim().toLowerCase()
 const cloud=getCloudConfig(folder)
 const hasAI=!!cloud
+// The comparison of answer formats switches these on. Nothing else does.
+const answers=()=>{const chosen=process.env.TASKIFY_ANSWER_FORMAT,format=['tools','list-chat'].includes(chosen)?chosen:'list';return {format,strict:format==='tools'||process.env.TASKIFY_STRICT_WISHES==='yes'}}
 if(process.argv.includes('--require-ai')&&!hasAI){
  console.error('Workers AI is not configured for this folder and Windows user. Open the original Taskify folder or use Launch-Taskify.cmd.')
  process.exit(1)
@@ -150,7 +152,7 @@ export const server=createServer(async(req,res)=>{
   const related=u?await vectors.find(u,plan,b.prompt.slice(0,450)).catch(()=>[]):[]
   if(!stillCurrent())return
   let result
-  try{result=await brain(cloud,plan,b,new Date(),related)}
+  try{result=await brain(cloud,plan,b,new Date(),related,answers())}
   catch(e){return fail(/HTTP 429/.test(e.message)?429:502,'Cloudflare unavailable.')}
   if(!stillCurrent())return
   if(u)db.prepare('INSERT INTO stats(uid,day,tokens) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET tokens=tokens+excluded.tokens').run(u.id,today(),result.tokens)

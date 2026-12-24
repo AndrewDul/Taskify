@@ -7,7 +7,7 @@ import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 import {blank,empty,dateKey} from '../shared/planner.ts'
 import {approve} from '../shared/tasky.ts'
-import {turnInput,decodeTurn,readOutput,brain} from '../server/brain.mjs'
+import {turnInput,decodeTurn,readAnswer,brain} from '../server/brain.mjs'
 import {conversations} from '../scripts/live-cases.mjs'
 
 const now=new Date('2031-02-03T05:30')
@@ -28,7 +28,8 @@ test('tool responses cannot directly persist changes or run arbitrary UI command
  }
  assert.throws(()=>parse(['Task','Sketch'],['unknown']))
  assert.throws(()=>decodeTurn(['Zapisano.'],empty()))
- assert.throws(()=>readOutput('arbitrary text ["hi"]'))
+ // Words before the list are the model's own notes, not a message.
+ assert.deepEqual(readAnswer('arbitrary text ["hi"]'),['hi'])
  assert.equal(parse(['screen']).screen,true)
  assert.equal(parse(['open','Study'],['open','Chat']).view.target,'Study')
  assert.equal(decodeTurn(['open','Study'],empty()).view.target,'Study')
@@ -36,7 +37,7 @@ test('tool responses cannot directly persist changes or run arbitrary UI command
 })
 
 test('real provider output shapes are normalised without guessing a time or money',()=>{
- const wrapped=readOutput('<|start|>assistant<|channel|>final<|constrain|>":["Hi"]<|return|>')
+ const wrapped=readAnswer('<|start|>assistant<|channel|>final<|constrain|>":["Hi"]<|return|>')
  assert.deepEqual(wrapped,['Hi'])
  const plan=empty()
  const r=decodeTurn(['OK',[['Plan',['Task','Travel',day,'07:35',25,'Personal','Once']],['Event','Lecture',day,'08:00',180,'University']]],plan,now)
@@ -89,7 +90,7 @@ test('the latest message is preserved and private stored alerts do not enter cal
 })
 
 test('a malformed tool response gets one validation retry, never a local interpretation',async t=>{
- const answers=[['OK',['bad']],['OK',['open','Shopping']]]
+ const answers=[['OK',['bad']],['OK',['open','Calendar']]]
  const seen=[]
  t.mock.method(globalThis,'fetch',async(url,opts)=>{
   seen.push(JSON.parse(JSON.parse(opts.body).input).request)
@@ -97,7 +98,7 @@ test('a malformed tool response gets one validation retry, never a local interpr
  })
  const req={prompt:'Otwórz kalendarz'}
  const first=await brain(config,empty(),req,now)
- assert.equal(first.reply.view.target,'Shopping')
+ assert.equal(first.reply.view.mode,'calendar')
  assert.equal(first.tokens,30)
  assert.equal((await brain(config,empty(),req,now)).reply.invalid,true)
  assert.deepEqual(seen,Array(4).fill(req.prompt))
@@ -130,15 +131,17 @@ test('chat forwards every consented turn for guest and account, checks identity 
  await call('chat',{...payload,consent:false},503)
  await call('chat',{...payload,prompt:'x'.repeat(16001)},400)
  assert.equal(requests.length,0)
- for(const prompt of ['hej','otwórz kalendarz','tak','Anuluj','ustaw budżet 710 GBP','przypomnij o tabletkach','a'.repeat(16000)]){
-  assert.equal((await call('chat',{...payload,prompt})).change.budget.income,38000)
+ for(const prompt of ['hej','otwórz kalendarz','tak','Anuluj','ustaw budżet 380 GBP','przypomnij o tabletkach','a'.repeat(16000)]){
+  // Only the message that names the amount may lead to this change.
+  assert.equal((await call('chat',{...payload,prompt})).change?.budget.income,prompt.includes('380')?38000:undefined)
   assert.equal(requests.at(-1).request,prompt)
  }
  const user=await call('register',{email:'fiction@example.invalid',password:randomUUID()})
  await call('chat',payload,409)
  session=user.session
  await call('chat',{...payload,rev:user.rev+1},409)
- assert.equal(requests.length,7)
+ // Six messages say nothing about the amount, so each of them is asked once more.
+ assert.equal(requests.length,13)
  await call('chat',{...payload,rev:user.rev,plan:{...empty(),groups:['guest only']}})
  assert.ok(!requests.at(-1).groups.includes('guest only'))
  assert.deepEqual((await call('me')).plan,user.plan)

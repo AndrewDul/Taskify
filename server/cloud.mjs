@@ -53,6 +53,21 @@ export async function requestAI(config,body){
  if(!text?.trim())throw Error('Empty model response.')
  return {text,tokens:Number(result.usage?.total_tokens)||0,inputTokens:Number(result.usage?.input_tokens)||0}
 }
+// The second endpoint, for native tools. Used only by the experimental format.
+export async function requestTools(config,body){
+ if(!valid(config))throw Error('Cloud AI is off.')
+ const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+config.account+'/ai/v1/chat/completions',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(45000),
+  headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},
+  body:JSON.stringify({model,stream:false,...body})
+ })
+ if(!response.ok)throw Error('Workers AI HTTP '+response.status)
+ const data=await response.json(),result=data.result||data,choice=result.choices?.[0]
+ if(data.success===false||result.error||!choice?.message)throw Error('Incomplete model response.')
+ const usage=result.usage||{},input=Number(usage.prompt_tokens)||0
+ return {text:typeof choice.message.content==='string'?choice.message.content:'',calls:Array.isArray(choice.message.tool_calls)?choice.message.tool_calls:[],finish:String(choice.finish_reason||''),
+  tokens:Number(usage.total_tokens)||input+(Number(usage.completion_tokens)||0),inputTokens:input}
+}
 export const cloudInstructions=instructions+'\nUse the recent conversation in order. Follow corrections. Keep all proposals tentative. Respond directly with the requested JSON. Reasoning: low.'
 export async function cloudReply(config,plan,prompt,history){
  if(!prompt?.trim()||sensitiveText(prompt))throw Error('Use local commands.')

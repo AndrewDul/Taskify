@@ -5,7 +5,8 @@ import {existsSync,statSync,writeFileSync,readFileSync,unlinkSync} from 'node:fs
 import {resolve,join} from 'node:path'
 import {homedir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
-import {profileName,saveCloudProfile,getCloudConfig,requestAI} from '../server/cloud.mjs'
+import {profileName,saveCloudProfile,getCloudConfig,model,requestAI} from '../server/cloud.mjs'
+import {guardCloud} from './request-budget.mjs'
 
 const account=process.argv[2]
 const demo=process.argv.includes('--trial')
@@ -59,6 +60,7 @@ if(demo){
  if(getCloudConfig(folder,{})?.token!==token)throw Error('Could not confirm the Windows profile.')
  console.log('Taskify profile protected by Windows and verified.')
  try{
+  guardCloud('pair-cloud',{model})
   const result=await requestAI(config,{instructions:'Respond with READY.',input:'Planner check.',max_output_tokens:1100})
   if(result.text)console.log('GPT-OSS 120B replied.')
  }catch(error){console.log(/^Workers AI HTTP \d+$/.test(error.message)?error.message:'No complete model response.')}
