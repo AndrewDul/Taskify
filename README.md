@@ -136,7 +136,7 @@ flowchart LR
     P["Relevant schedule and budget"] --> C
 ```
 
-For cloud chat I limit recent history to 12 excerpts of up to 700 characters each, the draft extract to 4,000 characters and the schedule to 24 entries. Other fields include selected notes, groups, projects, budget figures and the current view. The [context builder](server/brain.mjs) excludes private entries and medication from that schedule list. **The full message you type still goes to Cloudflare**, and details can reappear in recent history. The [local Ollama adapter](server/local-model.mjs) has its own context rules.
+For cloud chat I limit recent history to 12 excerpts of up to 700 characters each, and notes to 6 that match the message. The calendar is reduced to the busy times of the next seven days, without titles. Names of entries, projects and own groups appear only when the message contains them, and an open draft is a numbered list. For titles, money or goals the model can ask the app [once per message](docs/cloud-chat.md#data-on-request). Single expenses and bills are never sent. The [context builder](server/brain.mjs) excludes private entries and medication. **The full message you type still goes to Cloudflare**, and details can reappear in recent history. The [local Ollama adapter](server/local-model.mjs) has its own context rules.
 
 ### System architecture and tools
 
@@ -163,9 +163,9 @@ I changed the local planner to carry the ordered activities through questions ab
 
 In Polish, *włącz* means switch on and *wyłącz* means switch off. One extra letter reverses the instruction. I made the local controls check the exact verb before looking for a possible typo. Then I [tested six ways back to chat](docs/engineering.md#i-could-open-the-calendar-but-i-could-not-close-it), including a misspelt English command. Each time I checked that the panel actually closed.
 
-### Why two simple commands can still fail together
+### Why two simple commands used to fail together
 
-I can ask for several appointments in a cloud draft. Asking Tasky to close the calendar **and** switch to the light theme can still fail. I traced this to a limit in my own code. The decoder accepts one interface action at a time. Reversing the order can even change which action survives. I [tested both orders](docs/engineering.md#two-commands-worked-separately-and-failed-together) so I could separate that behaviour from the model’s answer.
+Asking Tasky to close the calendar **and** switch to the light theme used to fail. I traced this to a limit in my own code. The decoder accepted one interface action at a time, and reversing the order changed which action survived. A reply can now carry an ordered list. The server checks all of it before anything runs. I [tested both orders](docs/engineering.md#two-commands-worked-separately-and-failed-together) in the decoder and in the interface. See [what Tasky can do through chat](docs/chat-operations.md).
 
 <details>
 <summary>More problems I ran into and how I tested the changes</summary>
@@ -182,15 +182,18 @@ I can ask for several appointments in a cloud draft. Asking Tasky to close the c
 
 </details>
 
-[Read all fifteen investigations](docs/engineering.md), including how I handled changes to a draft, outdated memories, competing saves and Tasky’s sliding feet.
+[Read all nineteen investigations](docs/engineering.md), including how I handled changes to a draft, outdated memories, competing saves and Tasky’s sliding feet.
 
 ## Testing and evaluation
 
 | Check | Observed result | What it tells me |
 | --- | --- | --- |
-| `npm test` | 282 tests passed in this local review | The covered rules, adapters, storage and animation checks passed. |
+| `npm test` | 365 tests passed in this local review | The covered rules, adapters, storage and animation checks passed. |
 | `npm run test:memory` | 164 messages and 60 calendar entries. Input fell from 9,195 to 2,570 bytes excluding instructions. | This synthetic example kept the corrected evidence. It measures payload size. A [separate model run](docs/memory.md#a-reproducible-check) measured tokens. |
-| Chromium | The browser suite includes 58 simulated cloud messages on each of two layouts. | It exercises the real action decoder and UI with a controlled transport. |
+| Chromium | The browser suite includes 58 simulated cloud messages on each of two layouts, and one conversation from each of 77 scenario families. | It exercises the real action decoder and UI with a controlled transport. |
+| [Scripted conversations](docs/cloud-chat.md#scripted-conversations) | 674 Polish and English conversations end in the expected plan. Two control sets were written after the code was frozen. On their first runs they passed 231 of 250 and 94 of 100. | The application handles these answers. It says nothing about how often a model gives them. |
+| [Live check of the current version](docs/cloud-chat.md#first-live-result) | 40 fictional conversations with the real model. The automatic check passed 19. After reading every reply I count 15 as fully useful. | The model usually understood the request. The app refused its first answer in 29 of 49 messages, mostly over the format. This needs work before daily use. |
+| [Replay of those answers](docs/answer-replay.md) | The current code meets every wish in 23 of the 40 conversations instead of 15, with 10 retries instead of 32. Eight conversations need the real model again. | Offline only. The answers come from the earlier instructions. |
 | [Historical cloud evaluation](docs/cloud-chat.md) | Both turns passed in 228 of 500 fictional dialogues initially and 294 of 500 after decoder changes. | I replayed the same model outputs. The final single-message prompt has yet to face a fresh full run. |
 
 The cloud benchmark grouped ten independent examples per request. A dialogue had to pass **both** turns. Dates, returning from search and editing several items were particularly difficult. Those results describe a specific benchmark. They can’t predict the success rate of an individual conversation. The [offline browser comparison](docs/dialogue-comparison.md) is a different experiment.

@@ -1,0 +1,9 @@
+{
+ "scripts/format-cases.mjs": "9b90ab456ed50519e6d1525ab2da2f5d2e2a125b1767ccc8185af72bf6049b77",
+ "scripts/format-score.mjs": "c7f367e978a4c97ced581c2833a6ab6e166d4f6187e28d48d127b931068bdbfe",
+ "server/guide.mjs": "8f15d8d4055c0eb147e30b8ec6ec8d6947bc9c57e3115d5a8ace09b963713e43",
+ "server/tools.mjs": "3378f63b091af5c3cbde752056a40b6c697f185a0f1dd317ccbfbad4c2d3524a",
+ "server/intents.mjs": "acf6573ccd6be3a77a8ace38cc376cb7814ef73c10a199a186f38dbd31192878",
+ "server/formats/list.mjs": "86ef18e06155724aea178e20963c609bff8587ae0df8d49b3cf252dc9c442ba4",
+ "server/formats/tools.mjs": "a8e2c2313d018b251cffb505de82367b620ba231ddb5a933f7cbb83fd9d06e98"
+}

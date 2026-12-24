@@ -102,9 +102,9 @@ The examples below use sample data. I’ve shortened the requests and written th
 
 **What I found** · I tested the model’s proposed actions directly. The [decoder](../server/brain.mjs) can collect several scheduled entries. Opening a page, setting a theme, starting a timer, searching and opening a form all compete for **one** interface action in a reply. There was no clash in the calendar.
 
-**What I changed** · I moved interpretation to the model first for consented cloud chat. I normalise supported response formats, resolve references to the active draft and check actions before passing them to the interface. The model can propose a list of appointments. I also handle the case where it appends a needless return to chat. That last fix has a cost.
+**What I changed** · I moved interpretation to the model first for consented cloud chat. At first I only dropped a needless return to chat at the end of a reply, which also dropped a deliberate one. Now a reply carries an [ordered list of interface actions](../server/turn.mjs). The server checks every action before the browser receives any of them. Two different themes, or a page that does not exist, stop the whole list.
 
-**Why I chose it** · If Tasky opens Study and immediately returns to chat without being asked, the page seems to have failed to open. Dropping a redundant final return fixes that case. It can also drop a deliberate second instruction.
+**Why I chose it** · If Tasky opens Study and immediately returns to chat without being asked, the page seems to have failed to open. A return to chat is therefore redundant only after a module was opened in the same reply. After a theme, a timer or a new draft it is a request of its own.
 
 **How I tested it** · I passed these combinations directly to the decoder with a blank plan and a fixed date. This isolates the application’s behaviour from the model’s choice of words.
 
@@ -112,13 +112,15 @@ The examples below use sample data. I’ve shortened the requests and written th
 | --- | --- |
 | Return to chat | Tasky became the target page. |
 | Switch to light mode | The light theme was selected. |
-| Return to chat, then switch to light mode | The decoder rejected the second interface action and returned no plan. |
-| Switch to light mode, then return to chat | Only the theme action survived. |
+| Return to chat, then switch to light mode | Before: the reply was rejected. Now: both happen. |
+| Switch to light mode, then return to chat | Before: only the theme changed. Now: both happen. |
+| Open Study, then return to chat | Study stays open. |
+| Return to chat, then use a theme that does not exist | Nothing changes, and the message can be edited and sent again. |
 | Open Calendar, draft 30 minutes of writing at 09:00, then 25 minutes of reading | One calendar action and two proposed tasks at 09:00 and 09:30. |
 
-**The result** · I can explain why several tasks can work while two simple controls fail. The [decoder tests](../test/brain.test.mjs) also cover a change to one unsaved journey, consecutive tasks across midnight and invalid actions. In a [separate live check](cloud-chat.md), four travel and lunch entries survived a reload.
+**The result** · Closing a module and changing the theme work in either order, with one request to the model. The [browser check](../scripts/check-chat-actions.mjs) reads the theme, the open module and the stored plan on desktop and phone sizes. An open form keeps its text when only the theme changes. The [decoder tests](../test/brain.test.mjs) also cover a change to one unsaved journey, consecutive tasks across midnight and invalid actions. In a [separate live check](cloud-chat.md), four travel and lunch entries survived a reload.
 
-**What still needs work** · This is a partial fix. I want to distinguish an intended sequence of controls from a redundant action, validate the whole sequence and report what actually happened. The current decoder can’t reliably carry out both controls in either order.
+**What still needs work** · These checks use scripted answers. I still need a fresh run with the real model to see how often it returns both actions. One view fits on the screen at a time, so a request for two modules opens the last one and says so.
 
 ## Asking for help brought up my appointments
 
@@ -247,6 +249,70 @@ The examples below use sample data. I’ve shortened the requests and written th
 **The result** · The competing write was rejected and the pending form was retained. The account checks kept the workspaces separate.
 
 **What still needs work** · I still need to exercise recovery on separate physical devices, interrupted connections and real backups.
+
+## Tasky reported a reminder that would never ring
+
+**The problem** · I said the laundry was done and asked for a reminder about a parcel. The reply said that the reminder was set. The entry had the right hour and no alert.
+
+**What I found** · The app removed success claims with a list of phrases, and this one was not on it. The confirmation after a save only proved that the plan had changed. A lost answer from the server also left a saved plan looking like a failed one.
+
+**What I changed** · Each approved draft becomes a [list of conditions](../shared/outcome.ts). The app checks them against the plan read back from storage and builds the message from the result. A reminder is now its own tool. The server confirms a repeated save without writing it twice.
+
+**Why I chose it** · A longer list of phrases would always miss the next one. The stored plan cannot be talked into anything.
+
+**How I tested it** · I [replayed 89 recorded answers](answer-replay.md#replaying-the-recorded-answers), damaged the answers of 674 older conversations and [cut the connection](../scripts/check-confirmations.mjs) after the server had saved.
+
+**The result** · Every save in the replay and in the scripted conversations was proven. The recorded parcel conversation still ends without an alert, but Tasky now says so.
+
+**What still needs work** · The new instructions have not met a real model yet. A wish that the model leaves out of its own list can still go unnoticed.
+
+## The draft looked right and meant something else
+
+**The problem** · I asked for a goal and got a task. I asked to be reminded at five and the entry moved to five without an alert. A lunch at 17:00 was drafted for 15:00, and the sentence beside it still said 17:00.
+
+**What I found** · The app checked that every wish had an action. It did not check what the action did. The right hour in the message of the model was enough to hide the wrong one in the draft. After a save, a new group or a changed income outside the draft was not noticed either.
+
+**What I changed** · Each wish is now compared with [the result of its own action](../server/intent.mjs). The words of the model no longer count as evidence, and [only the app reports results](../server/speech.mjs). Every field of the plan has [a rule](../shared/plan-rules.ts) for what one approval may change.
+
+**Why I chose it** · A longer list of phrases or of numbers would pass the same mistakes in other words. The draft and the stored plan can be compared exactly.
+
+**How I tested it** · I wrote [one hundred hard cases](../scripts/integrity-cases.mjs) after freezing the code, a second set after the fixes, and [pairs of right and changed actions](../test/integrity-generated.test.mjs).
+
+**The result** · The first run stopped 89 of 100, the earlier version 21. After fixing the causes the second set passed 42 of 43 at once.
+
+**What still needs work** · If the model misreads a wish and then acts on the same reading, the app sees no contradiction. Only the draft shows it. I want to compare native tools before relying on this list.
+
+## One wish could change more than it asked for
+
+**The problem** · I asked to remove one task and the draft removed the whole day. A request for dinner also changed my income. When the first answer was refused, the second one left out the list of wishes and passed.
+
+**What I found** · Every wish had an action, but not every action had a wish. The table of similar tools let one entry stand for a day. The retry was judged alone, without the wishes it had to repair.
+
+**What I changed** · Each operation now has a [scope that no other action may exceed](../server/intents.mjs), and a change without a reason in the message is left out. The wishes of a refused answer stay in force. Two readings of the same words become a question.
+
+**Why I chose it** · Approving a draft is only safe when it holds nothing unexpected. The scope of an operation is known to the app, so the model does not have to be right about it.
+
+**How I tested it** · [Varied cases](../scripts/scope-cases.mjs) add removals, amounts, settings and notes that nobody asked for. [Browser checks](../scripts/check-confirmations.mjs) approve the drafts and reload the page as a guest and with an account.
+
+**The result** · The first run of the new cases passed 32 of 34, the earlier version 15. One of the two failures was a fault of the check, the other a removal named in another language.
+
+**What still needs work** · A single wish still comes without a list, so its kind is not checked. The [planned comparison](answer-formats.md) uses one contract for every wish.
+
+## The right hour let a wrong entry through
+
+**The problem** · I asked for lunch at 17:00, and a training at the same hour joined the draft. An income of £500 also became a reserve of £500. "Remove the laundry tomorrow" could remove the report of tomorrow as well.
+
+**What I found** · All three had one cause. A day, an hour or an amount that matched the message counted as a reason for a change. A value can show that something is wrong, but it does not say what the person wanted.
+
+**What I changed** · [One piece of the message now justifies one change](../server/intent.mjs). Once the lunch has used 17:00, nothing else can refer to it. An erasure needs a name or a wish. The same rules serve both [answer formats](answer-formats.md), the present list and experimental native tools.
+
+**Why I chose it** · A plan often needs travel or a break that nobody spelled out, so blocking every extra entry would make Tasky useless. The app allows what the rest of the plan explains and points out what it does not.
+
+**How I tested it** · I gave [24 frozen conversations](../scripts/format-cases.mjs) right answers through the interface and [wrong ones](../test/format-cases.test.mjs) in both formats. I also started the [Windows package](../scripts/check-package.mjs) outside the repository.
+
+**The result** · None of 646 wrong answers changed more than the request, except for ideas inside a requested plan, which Tasky points out. The first runs found four further gaps, such as a wish in words that I never wrote.
+
+**What still needs work** · All these answers were written by hand. Only a run with the real model can show which format it handles better.
 
 ## Tasky’s feet slid across the controls
 

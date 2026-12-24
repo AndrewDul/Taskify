@@ -60,6 +60,12 @@ Tasky asks for pounds when it recognises another currency. Costs and savings tar
 
 Keep only unlisted amounts in Other fixed costs. The monthly total uses the higher of the spending estimate and the sum of purchases, named charges and other fixed costs. Marking a charge paid does not add an expense. Reminders hide the bill name. Ask “Show my bills” or “Dodaj rachunek za internet £35 co miesiąc 15 dnia” to review records or create a draft.
 
+## One reply from cloud chat
+
+The server module [turn.mjs](../server/turn.mjs) turns a model answer into a checked result: an ordered list of view actions, a proposed change and a text. [draft.ts](../shared/draft.ts) combines that change with the open draft, and both the browser and the scripted conversations use it. The browser sends draft entries with their identifiers to the local server, so a correction finds its entry. The provider receives neither identifiers nor notes attached to entries. [context.mjs](../server/context.mjs) decides what the provider may see and answers one [read](cloud-chat.md#data-on-request) per message. [context-notes.ts](../shared/context-notes.ts) selects saved notes, [finance.ts](../shared/finance.ts) prepares the monthly totals and [history.ts](../shared/history.ts) keeps amounts and private titles out of later requests.
+
+A draft survives an unrelated save, such as ticking off another task. It is refused once an entry that it edits has changed.
+
 ## Where data lives
 
 **Guest workspace.** Plans and approved notes use local browser storage without additional encryption. Each browser origin has separate guest data. A different port can therefore show a different guest workspace.
@@ -107,6 +113,8 @@ Insights counts checked activities, logged focus time and completed study sessio
 The local account server can send generic reminders through Nodemailer with TLS on port 465 or required STARTTLS on other ports. SMTP is opt-in. Set TASKIFY_SMTP_HOST, TASKIFY_SMTP_PORT, TASKIFY_SMTP_FROM, TASKIFY_SMTP_USER and TASKIFY_SMTP_PASSWORD in the launch environment. Only a signed-in user can request a code. The recipient comes from the account record. Verification is bound to that user and session for ten minutes with five guesses. The database retains the account reference and schedule, not an email copy or verification code.
 
 The worker checks every fifteen seconds. Simultaneous alerts share a single message without titles, amounts, dates or health details. A failed delivery has three short retries. The five-minute catch-up window limits stale alerts. Disabling, deleting or locking an account stops future deliveries. Sign-out leaves a verified subscription active. A provider may still deliver an in-flight message. The test transport only accepts loopback and fictional recipients.
+
+The server plans the next alert itself after each one and keeps the [last known step](answer-replay.md#reminders) of a delivery in memory.
 
 ## Local generation
 

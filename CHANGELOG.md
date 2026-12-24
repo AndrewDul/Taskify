@@ -4,6 +4,32 @@
 
 Taskify now combines the daily planner and Tasky in a browser workspace. This entry covers the development preview. The older hosted demo has a separate release cycle.
 
+### Confirming what really happened
+
+- Read the stored plan again after each approval and write the confirmation from it. Tasky names every completed, added and removed entry, and says when a new entry has no reminder.
+- Save a draft completely or not at all, and carry out one approval once, also after two quick clicks or a lost connection.
+- Tell a saved reminder from a scheduled one. Later alerts no longer stop after a push that never arrived.
+- Read answers with lost brackets or internal marks, answer plain conversation directly, and refuse a cut or ambiguous answer as a whole. See [checked results](docs/answer-replay.md).
+- Name a part of the message that got no action, question or explanation.
+- Compare each wish with the real result. A goal cannot become a task, a reminder needs an active alert, and a wrong hour, day, amount or entry is left out of the draft.
+- Leave out every change without a wish. Removing one entry can no longer remove a day, another entry or a group, and a retry cannot drop a wish.
+- Accept an hour, a day or an amount as a reason for one change only. A wish in words that you never wrote counts for nothing, and an idea added to a plan is pointed out.
+- Prepare a comparison with native tools. It stays switched off, and the present format does not change. See [the comparison](docs/answer-formats.md).
+- Open only the view, theme and language that were named. Name every result after a save, also amounts, notes, groups and settings.
+- Let only the app report results. Check every field of the stored plan against the approved draft.
+
+### Handling several requests in one message
+
+- Ask for several things at once, such as closing the calendar and changing the theme, in any order. Tasky checks the whole list before anything happens.
+- Correct a draft without losing the rest of it. Tasky keeps omitted fields and private reminders, names entries that leave the draft and shows its open question beside the buttons.
+- Keep a day plan when one part needs an answer. A repeated wake-up, a past alarm or a reminder without an hour no longer blocks the other entries. A draft can combine a private reminder with ordinary tasks.
+- Move a whole day with exceptions, split work into sessions before a deadline, change a project deadline and edit one payment of a repeating bill from chat. See [all operations](docs/chat-operations.md).
+- Send busy times without titles, and keep money, goals, draft names and unrelated notes out of ordinary chat requests. Tasky asks for monthly totals or goals only when a question needs them, and single expenses stay in Taskify. The app asks for new consent first.
+- Point out an entry chosen from an incomplete name, leave entries that have already started when a day moves, and report a save only when the plan has changed.
+- Replace a saved fact in one step, and stop using earlier messages after a note is forgotten.
+- Follow the language of the conversation in app messages. Translate common draft notes in all interface languages.
+- Fix the hidden menu icon and selected weekday in the light theme, the evening card on narrow phones, and Health entries that were labelled private in a draft.
+
 ### Showing the local preview
 
 I added an English screenshot tour, documented the model and memory paths and wrote up fifteen engineering problems with their checks and limitations. I included the cases where the local planner and the cloud model still behave differently.
