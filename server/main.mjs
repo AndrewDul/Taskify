@@ -44,7 +44,10 @@ db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS stats(uid INTEGER,day TEXT,messages INTEGER DEFAULT 0, replies INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, PRIMARY KEY(uid,day));`)
 const plans=planStore(db,seal,open)
 const vectors=semanticIndex(folder)
-const push=setupPush(folder,db)
+const push=setupPush(folder,db,{next(uid,after){
+ const u=db.prepare('SELECT * FROM users WHERE id=?').get(uid)
+ return u&&nextAlerts(plans.read(u),after,1)[0]?.at||null
+}})
 const port=Number(process.env.PORT||4173),base='http://127.0.0.1:'+port,root=resolve('dist')
 const test=process.env.TASKIFY_TEST==='yes'
 export const mail=emailService(db,plans)
@@ -182,6 +185,7 @@ export const server=createServer(async(req,res)=>{
   }
   return ok(db.prepare('SELECT u.id,u.created,u.last,u.logins,u.locked,count(s.day) days,coalesce(sum(messages),0) messages,coalesce(sum(replies),0) replies,coalesce(sum(tokens),0) tokens FROM users u LEFT JOIN stats s ON s.uid=u.id WHERE u.id!=? GROUP BY u.id').all(uid))
  }
+ if(path==='/api/alerts'&&!write)return ok({push:push.status(sid),email:mail.status(uid)})
  if(path==='/api/bell'&&!write){
    if(!db.prepare('SELECT endpoint FROM devices WHERE sid=?').get(sid))return fail(403,'Push disabled')
    const plan=plans.read(u)
@@ -189,6 +193,7 @@ export const server=createServer(async(req,res)=>{
    const next=nextAlerts(plan,now,1)[0]
    db.prepare('UPDATE devices SET due=?,retries=0 WHERE sid=?').run(next?.at||null,sid)
    const latest=alerts.at(-1)
+   push.received(sid)
    const messages=alerts.filter(a=>a.at===latest?.at).map(a=>({text:a.title,tag:a.id}))
    return ok({messages,text:latest?.title||'Open your planner to check your day.',tag:latest?.id})
  }

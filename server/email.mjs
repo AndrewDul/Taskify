@@ -24,12 +24,18 @@ export function transport(env=process.env){
 export function emailService(db,plans,send=transport(),now=Date.now){
  db.exec('CREATE TABLE IF NOT EXISTS mail_alerts(uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,due INTEGER,retry INTEGER DEFAULT 0,attempts INTEGER DEFAULT 0)')
  const pending=new Map()
+ // The last known step, in memory only. SMTP can accept a message, not deliver it.
+ const last=new Map(),note=(uid,state)=>{last.set(uid,{state,at:now()})}
+ const status=uid=>{
+  const row=db.prepare('SELECT due FROM mail_alerts WHERE uid=?').get(uid)
+  return {on:!!row,next:row?.due||null,last:last.get(uid)||null}
+ }
  const enabled=uid=>!!db.prepare('SELECT 1 FROM mail_alerts WHERE uid=?').get(uid)
  const schedule=(uid,p,at=now())=>{
   if(enabled(uid))db.prepare('UPDATE mail_alerts SET due=?,retry=0,attempts=0 WHERE uid=?').run(nextAlerts(p,at,1)[0]?.at||null,uid)
  }
  const disable=uid=>{
-  pending.delete(uid)
+  pending.delete(uid);last.delete(uid)
   db.prepare('DELETE FROM mail_alerts WHERE uid=?').run(uid)
  }
  async function request(u,sid){
@@ -66,19 +72,23 @@ export function emailService(db,plans,send=transport(),now=Date.now){
     if(!u)continue
     const at=now(),p=plans.read(u)
     // Deliver a single generic notice even if several private reminders coincide.
-    if(at-u.due<=300000&&nextAlerts(p,u.due-1,1,at).length){
+    const wanted=nextAlerts(p,u.due-1,1,at).length>0
+    if(wanted&&at-u.due>300000)note(uid,'missed')
+    else if(wanted){
      try{
       await send(u.email,'Taskify reminder','You have a reminder in Taskify. Open your planner to see the details.')
+      note(uid,'accepted')
      }catch{
       if(u.attempts<3){
        db.prepare('UPDATE mail_alerts SET attempts=attempts+1,retry=? WHERE uid=? AND due=?').run(at+30000,uid,u.due)
        continue
       }
+      note(uid,'failed')
      }
     }
     db.prepare('UPDATE mail_alerts SET due=?,retry=0,attempts=0 WHERE uid=? AND due=?').run(nextAlerts(p,at,1)[0]?.at||null,uid,u.due)
    }
   }finally{busy=false}
  }
- return {configured:!!send,enabled,request,verify,schedule,disable,tick,cancel:uid=>pending.delete(uid)}
+ return {configured:!!send,enabled,status,request,verify,schedule,disable,tick,cancel:uid=>pending.delete(uid)}
 }
